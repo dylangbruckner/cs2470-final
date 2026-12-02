@@ -39,3 +39,33 @@
 **Decision:** Worker submits successor 3 hours before its time limit. When successor reaches state R, old worker finishes current job, stops claiming, and exits. `gpu_alloc.sh` (called by every `remote.sh submit`) is the backup: if no worker exists when submitting a job, it submits one. This covers the case where the compute-node sbatch fails.  
 **Alternatives considered:** Submitting from laptop only (rejected: requires SSH connectivity at the right time). Submitting at the last minute (rejected: 1-2h queue gap).  
 **Consequences:** Near-continuous GPU access with brief overlap of two allocations during handoff. Worker log records handoff including new node and gpu_model.
+
+## ADR-006: Chunked FP32 reference oracle
+**Date:** 2026-12-02  
+**Context:** `selective_scan_ref` from mamba-ssm materializes a B×D×L×N FP32 intermediate via einsum. For the largest shapes (B=8, D=5120, L=8192, N=16), this is 20 GB — exceeds 23 GB A10G VRAM after accounting for inputs and outputs. The reference cannot run unchunked on these shapes.  
+**Decision:** The correctness oracle (`harness/ref.py:run_ref_fp32`) chunks over the d_inner dimension. Channels d are independent in the selective scan recurrence: each d computes x[d,n] from only u[d], delta[d], A[d,n], B[n], C[n], D[d], z[d]. Chunking over d is therefore exact (bitwise identical to unchunked, verified by self-test). Chunk size chosen so B×D_chunk×L×N×4 ≤ 3 GB.  
+**Timing baselines:** Unchunked ref and torch.compile ref are timed only on shapes where they fit. Shapes where they OOM are recorded as "OOM (materializes B×D×L×N)" — this is itself a finding about why a fused kernel matters.  
+**Alternatives considered:** Processing one batch element at a time (rejected: batch is also independent but d is the larger dimension). Reducing shapes (rejected: large d_inner is a key measurement point).  
+**Consequences:** Tolerances and correctness checks work on all shapes. Self-test must pass before any use.
+
+## ADR-007: Baseline timing split into separate queued jobs
+**Date:** 2026-12-02  
+**Context:** Eager ref and torch.compile ref are very slow on large shapes. The eager ref materializes B×D×L×N in an einsum, so it OOMs on large shapes. torch.compile has multi-minute compilation overhead per shape. A single monolithic baseline job ran for 75+ min without completing.  
+**Decision:** Split Phase B timing into separate queued jobs with explicit timeouts:
+- CUDA kernel: all shapes, 5 trials, 50 reps (the important baseline). Runs first.
+- Eager ref: 1 trial, 3 reps, only L≤2048 and shapes that fit unchunked, 60s per-shape cap.
+- torch.compile ref: only L≤512, 5 min per-shape cap (compile time recorded separately).
+- Shapes without eager/compile numbers recorded as "OOM" or "timeout" in BASELINE.md. This is itself a finding about why a fused kernel matters.  
+**Consequences:** CUDA baseline completes quickly. Ref baselines have partial coverage, which is expected and documented.
+
+## ADR-009: Include results/baselines/ in code snapshots
+**Date:** 2026-12-02  
+**Context:** bench.py and check.py need peak.json and tolerances.json at runtime. Code snapshots previously excluded all of results/. On the cluster, the code runs from $RROOT/runs/<run_id>/code/, which has no access to the laptop's results/.  
+**Decision:** rsync now excludes `results/runs/` and `results/agent_logs/` but includes `results/baselines/`, `results/SCHEMA.md`, etc. This puts frozen baseline data into every code snapshot. Missing peak.json or tolerances.json is a hard error in bench.py and check.py (except during the baseline creation runs themselves).  
+**Consequences:** Each snapshot carries ~1KB of baselines data. All harness lookups work on the cluster.
+
+## ADR-008: Shape set
+**Date:** 2026-12-02  
+**Context:** Need to cover the range of real Mamba model dimensions while keeping the benchmark tractable.  
+**Decision:** Per PLAN.md §6: d_inner ∈ {1536, 2048, 4096, 5120}, L ∈ {512, 2048, 8192}, B ∈ {1, 8}, N=16. Plus d_state sweep N ∈ {16, 32, 64, 128} at d_inner=2048, L=2048, B=8. BF16 inputs, FP32 for A and D. Total: 24 main + 4 sweep = 28 shapes.  
+**Consequences:** Covers mamba-130m (D=1536) through mamba-2.8b (D=5120), short to long sequences, single and batched. The d_state sweep tests scaling beyond the default N=16.

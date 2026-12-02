@@ -1,0 +1,8 @@
+GPU: NVIDIA A10G (NVIDIA_A10G)
+Shapes: 28
+=== Measuring tolerances ===
+  B1_D1536_L512_N16: cuda_abs=9.660339e-01 tol=1.932068e+00
+  B8_D1536_L512_N16: cuda_abs=9.262695e-01 tol=1.852539e+00
+  B1_D1536_L2048_N16: cuda_abs=1.907288e+00 tol=3.814575e+00
+  B8_D1536_L2048_N16: cuda_abs=1.979797e+00 tol=3.959595e+00
+  B1_D1536_L8192_N16: cuda_abs=2.039795e+00 tol=4.079590e+00

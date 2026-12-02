@@ -1,0 +1,30 @@
+=== Timing CUDA kernel (all shapes) ===
+  cuda B1_D1536_L512_N16                    98.3 us      65.4 GB/s    0.0%  cv=0.0535
+  cuda B8_D1536_L512_N16                   328.7 us     154.2 GB/s    0.0%  cv=0.0078
+  cuda B1_D1536_L2048_N16                  210.9 us     120.4 GB/s    0.0%  cv=0.0134
+  cuda B8_D1536_L2048_N16                 1243.1 us     162.9 GB/s    0.0%  cv=0.0034
+  cuda B1_D1536_L8192_N16                  700.4 us     144.6 GB/s    0.0%  cv=0.0043
+  cuda B8_D1536_L8192_N16                 4995.1 us     162.1 GB/s    0.0%  cv=0.0022
+  cuda B1_D2048_L512_N16                   102.4 us      83.6 GB/s    0.0%  cv=0.0259
+  cuda B8_D2048_L512_N16                   375.8 us     179.6 GB/s    0.0%  cv=0.0320
+  cuda B1_D2048_L2048_N16                  271.4 us     124.7 GB/s    0.0%  cv=0.0086
+  cuda B8_D2048_L2048_N16                 1628.2 us     165.6 GB/s    0.0%  cv=0.0027
+  cuda B1_D2048_L8192_N16                  954.4 us     141.3 GB/s    0.0%  cv=0.0036
+  cuda B8_D2048_L8192_N16                 6660.1 us     161.9 GB/s    0.0%  cv=0.0021
+  cuda B1_D4096_L512_N16                   158.2 us     108.0 GB/s    0.0%  cv=0.0178
+  cuda B8_D4096_L512_N16                   730.1 us     184.6 GB/s    0.0%  cv=0.0415
+  cuda B1_D4096_L2048_N16                  478.2 us     141.2 GB/s    0.0%  cv=0.0053
+  cuda B8_D4096_L2048_N16                 3134.5 us     171.7 GB/s    0.0%  cv=0.0157
+  cuda B1_D4096_L8192_N16                 1804.3 us     149.2 GB/s    0.0%  cv=0.0025
+  cuda B8_D4096_L8192_N16                13174.8 us     163.3 GB/s    0.0%  cv=0.0015
+  cuda B1_D5120_L512_N16                   171.1 us     124.8 GB/s    0.0%  cv=0.0181
+  cuda B8_D5120_L512_N16                   802.8 us     209.7 GB/s    0.0%  cv=0.0399
+  cuda B1_D5120_L2048_N16                  584.7 us     144.3 GB/s    0.0%  cv=0.0066
+  cuda B8_D5120_L2048_N16                 3890.2 us     172.9 GB/s    0.0%  cv=0.0058
+  cuda B1_D5120_L8192_N16                 2222.1 us     151.4 GB/s    0.0%  cv=0.0023
+  cuda B8_D5120_L8192_N16                16498.7 us     163.0 GB/s    0.0%  cv=0.0016
+  cuda B8_D2048_L2048_N16                 1627.1 us     165.7 GB/s    0.0%  cv=0.0027
+  cuda B8_D2048_L2048_N32                 2631.7 us     102.9 GB/s    0.0%  cv=0.0027
+  cuda B8_D2048_L2048_N64                 4780.0 us      57.1 GB/s    0.0%  cv=0.0030
+  cuda B8_D2048_L2048_N128                8994.8 us      30.9 GB/s    0.0%  cv=0.0018
+Wrote 28 CUDA records

@@ -46,13 +46,16 @@ def load_gpu_specs(gpu_model):
     return gpus.get(key, {})
 
 
-def load_peak_bw(gpu_model):
+def load_peak_bw(gpu_model, allow_missing=False):
     key = gpu_model.replace(" ", "_")
     peak_path = RESULTS_DIR / "baselines" / key / "peak.json"
     if peak_path.exists():
         with open(peak_path) as f:
             return json.load(f).get("measured_bandwidth_gbps")
-    return None
+    if allow_missing:
+        return None
+    print(f"ERROR: {peak_path} not found. Run 'python -u scripts/run_baselines.py bandwidth' first.")
+    sys.exit(1)
 
 
 def get_gpu_model():
@@ -208,11 +211,13 @@ def main():
     gpu_model = get_gpu_model()
     print(f"GPU: {gpu_model}")
     specs = load_gpu_specs(gpu_model)
-    peak_bw = load_peak_bw(gpu_model)
+    # Baseline runs create peak.json; all other runs require it
+    is_baseline = args.kind == "baseline" or args.all_baselines or args.cuda_only
+    peak_bw = load_peak_bw(gpu_model, allow_missing=is_baseline or args.profile_only)
     if peak_bw:
         print(f"Measured bandwidth: {peak_bw:.1f} GB/s")
-    elif specs:
-        print(f"Spec bandwidth: {specs.get('spec_bandwidth_gbps', '?')} GB/s (no measured peak yet)")
+    elif is_baseline:
+        print(f"Spec bandwidth: {specs.get('spec_bandwidth_gbps', '?')} GB/s (baseline run, peak not yet measured)")
 
     shapes = load_shapes()
     print(f"Shapes: {len(shapes)}")

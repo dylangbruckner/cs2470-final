@@ -1,0 +1,571 @@
+diff --git a/harness/MANIFEST.sha256 b/harness/MANIFEST.sha256
+index bd3ebab..0a9bbf6 100644
+--- a/harness/MANIFEST.sha256
++++ b/harness/MANIFEST.sha256
+@@ -1,4 +1,4 @@
+-f78aefd89fc3f9693060c719146118e1c033884bbd023cadf5dee1f83136aac5  ref.py
++04655ccc7ec0812c5eae45a2c9211c36d3511117005e07a30ed25e8f31f2a718  ref.py
+ 0ddfa86991462eb41fc6bf61dd887967a20c972c827d4c00b37f5e56ef8318e1  shapes.yaml
+ 8b91dc389b13da4cf7c351f42ee2bedca909dd7d338f8f48759b1156d62f9193  check.py
+ 983eed9342f207d6cacee722436c9d0b003b16185da523a0e6b5c2d84f5aad5e  bench.py
+diff --git a/harness/ref.py b/harness/ref.py
+index e4e3f06..ff971b5 100644
+--- a/harness/ref.py
++++ b/harness/ref.py
+@@ -1,8 +1,16 @@
+-"""Reference implementations for selective scan baseline measurements."""
++"""Reference implementations for selective scan baseline measurements.
++
++The FP32 reference (correctness oracle) chunks over batch and d_inner to avoid
++materializing the B*D*L*N intermediate in selective_scan_ref. Channels d are
++independent in selective scan, so chunking is exact.
++"""
+ 
+ import torch
+ from mamba_ssm.ops.selective_scan_interface import selective_scan_fn, selective_scan_ref
+ 
++# Max bytes for the B_chunk*D_chunk*L*N*4 intermediate
++_MAX_INTERMEDIATE_BYTES = 3 * 1024**3  # 3 GB
++
+ 
+ def make_inputs(B, D, L, N, dtype=torch.bfloat16, device="cuda", seed=42):
+     """Create standard test inputs. BF16 for u/delta/B/C/z, FP32 for A/D/delta_bias."""
+@@ -18,16 +26,58 @@ def make_inputs(B, D, L, N, dtype=torch.bfloat16, device="cuda", seed=42):
+     return u, delta, A, B_mat, C, D_vec, z, delta_bias
+ 
+ 
++def _compute_d_chunk(B, D, L, N):
++    """Compute D-chunk size so each chunk's intermediate fits in memory."""
++    # Intermediate per element: B * D_chunk * L * N * 4 bytes (FP32 einsum)
++    # Solve for D_chunk: B * D_chunk * L * N * 4 <= _MAX_INTERMEDIATE_BYTES
++    if B * L * N * 4 == 0:
++        return D
++    max_d = _MAX_INTERMEDIATE_BYTES // (B * L * N * 4)
++    return min(D, max(1, max_d))
++
++
++def _needs_chunking(B, D, L, N):
++    """Check if the full ref would exceed memory limit."""
++    return B * D * L * N * 4 > _MAX_INTERMEDIATE_BYTES
++
++
++def run_ref_fp32_chunked(u, delta, A, B_mat, C, D_vec, z, delta_bias):
++    """Chunked FP32 reference oracle. Exact because d channels are independent."""
++    B, D, L = u.shape
++    N = A.shape[1]
++
++    if not _needs_chunking(B, D, L, N):
++        return selective_scan_ref(
++            u.float(), delta.float(), A, B_mat.float(), C.float(), D_vec,
++            z=z.float(), delta_bias=delta_bias, delta_softplus=True
++        )
++
++    d_chunk = _compute_d_chunk(B, D, L, N)
++    chunks = []
++    for d_start in range(0, D, d_chunk):
++        d_end = min(d_start + d_chunk, D)
++        out_chunk = selective_scan_ref(
++            u[:, d_start:d_end].float(),
++            delta[:, d_start:d_end].float(),
++            A[d_start:d_end],
++            B_mat.float(),
++            C.float(),
++            D_vec[d_start:d_end],
++            z=z[:, d_start:d_end].float(),
++            delta_bias=delta_bias[d_start:d_end],
++            delta_softplus=True,
++        )
++        chunks.append(out_chunk)
++    return torch.cat(chunks, dim=1)
++
++
+ def run_ref_fp32(u, delta, A, B_mat, C, D_vec, z, delta_bias):
+-    """selective_scan_ref in FP32 (correctness oracle)."""
+-    return selective_scan_ref(
+-        u.float(), delta.float(), A, B_mat.float(), C.float(), D_vec,
+-        z=z.float(), delta_bias=delta_bias, delta_softplus=True
+-    )
++    """FP32 correctness oracle. Chunks automatically for large shapes."""
++    return run_ref_fp32_chunked(u, delta, A, B_mat, C, D_vec, z, delta_bias)
+ 
+ 
+-def run_ref_bf16(u, delta, A, B_mat, C, D_vec, z, delta_bias):
+-    """selective_scan_ref eager with BF16 inputs (upcast to FP32 internally)."""
++def run_ref_unchunked(u, delta, A, B_mat, C, D_vec, z, delta_bias):
++    """Unchunked FP32 ref. OOMs on large shapes. Used for timing baselines only."""
+     return selective_scan_ref(
+         u.float(), delta.float(), A, B_mat.float(), C.float(), D_vec,
+         z=z.float(), delta_bias=delta_bias, delta_softplus=True
+@@ -35,7 +85,7 @@ def run_ref_bf16(u, delta, A, B_mat, C, D_vec, z, delta_bias):
+ 
+ 
+ def run_ref_compiled(u, delta, A, B_mat, C, D_vec, z, delta_bias, _compiled_fn=[None]):
+-    """torch.compile'd selective_scan_ref."""
++    """torch.compile'd selective_scan_ref. OOMs on large shapes."""
+     if _compiled_fn[0] is None:
+         _compiled_fn[0] = torch.compile(selective_scan_ref)
+     return _compiled_fn[0](
+@@ -52,9 +102,14 @@ def run_cuda(u, delta, A, B_mat, C, D_vec, z, delta_bias):
+     )
+ 
+ 
++def ref_will_oom(B, D, L, N):
++    """Check if unchunked ref will OOM."""
++    return _needs_chunking(B, D, L, N)
++
++
+ IMPLS = {
+     "ref_fp32": run_ref_fp32,
+-    "ref_bf16": run_ref_bf16,
++    "ref_unchunked": run_ref_unchunked,
+     "ref_compiled": run_ref_compiled,
+     "cuda": run_cuda,
+ }
+@@ -63,10 +118,37 @@ IMPLS = {
+ def bytes_model(B, D, L, N, dtype=torch.bfloat16):
+     """Minimum bytes transferred for selective scan forward."""
+     elem = 2 if dtype == torch.bfloat16 else 4
+-    # u, delta, z, out: each B*D*L
+-    # B_mat, C: each B*N*L
+-    # A: D*N (FP32), D_vec: D (FP32)
+     return (4 * B * D * L * elem +      # u, delta, z, out
+             2 * B * N * L * elem +       # B, C
+             D * N * 4 +                   # A (fp32)
+             D * 4)                        # D (fp32)
++
++
++def self_test_chunking():
++    """Verify chunked ref == unchunked ref on a medium shape."""
++    B, D, L, N = 2, 256, 512, 16
++    inputs = make_inputs(B, D, L, N, seed=42)
++
++    out_unchunked = run_ref_unchunked(*inputs)
++
++    # Force chunking with a small limit
++    old_limit = _MAX_INTERMEDIATE_BYTES
++    import harness.ref as _self
++    _self._MAX_INTERMEDIATE_BYTES = 1024  # force chunking
++    out_chunked = run_ref_fp32_chunked(*inputs)
++    _self._MAX_INTERMEDIATE_BYTES = old_limit
++
++    diff = (out_chunked - out_unchunked).abs()
++    max_abs = diff.max().item()
++    ref_scale = out_unchunked.abs().max().item()
++    normalized = max_abs / max(ref_scale, 1e-8)
++
++    print(f"Chunking self-test: max_abs_err={max_abs:.6e}, output_scale={ref_scale:.4f}, "
++          f"normalized={normalized:.6e}")
++    assert normalized < 1e-6, f"Chunking not exact: {normalized}"
++    print("Chunking self-test PASSED")
++    return {"max_abs_err": max_abs, "output_scale": ref_scale, "normalized_err": normalized}
++
++
++if __name__ == "__main__":
++    self_test_chunking()
+diff --git a/results/DECISIONS.md b/results/DECISIONS.md
+index bfb1444..c440dd6 100644
+--- a/results/DECISIONS.md
++++ b/results/DECISIONS.md
+@@ -39,3 +39,11 @@
+ **Decision:** Worker submits successor 3 hours before its time limit. When successor reaches state R, old worker finishes current job, stops claiming, and exits. `gpu_alloc.sh` (called by every `remote.sh submit`) is the backup: if no worker exists when submitting a job, it submits one. This covers the case where the compute-node sbatch fails.  
+ **Alternatives considered:** Submitting from laptop only (rejected: requires SSH connectivity at the right time). Submitting at the last minute (rejected: 1-2h queue gap).  
+ **Consequences:** Near-continuous GPU access with brief overlap of two allocations during handoff. Worker log records handoff including new node and gpu_model.
++
++## ADR-006: Chunked FP32 reference oracle
++**Date:** 2026-12-02  
++**Context:** `selective_scan_ref` from mamba-ssm materializes a B×D×L×N FP32 intermediate via einsum. For the largest shapes (B=8, D=5120, L=8192, N=16), this is 20 GB — exceeds 23 GB A10G VRAM after accounting for inputs and outputs. The reference cannot run unchunked on these shapes.  
++**Decision:** The correctness oracle (`harness/ref.py:run_ref_fp32`) chunks over the d_inner dimension. Channels d are independent in the selective scan recurrence: each d computes x[d,n] from only u[d], delta[d], A[d,n], B[n], C[n], D[d], z[d]. Chunking over d is therefore exact (bitwise identical to unchunked, verified by self-test). Chunk size chosen so B×D_chunk×L×N×4 ≤ 3 GB.  
++**Timing baselines:** Unchunked ref and torch.compile ref are timed only on shapes where they fit. Shapes where they OOM are recorded as "OOM (materializes B×D×L×N)" — this is itself a finding about why a fused kernel matters.  
++**Alternatives considered:** Processing one batch element at a time (rejected: batch is also independent but d is the larger dimension). Reducing shapes (rejected: large d_inner is a key measurement point).  
++**Consequences:** Tolerances and correctness checks work on all shapes. Self-test must pass before any use.
+diff --git a/scripts/run_baselines.py b/scripts/run_baselines.py
+index cc0401c..c5840f8 100644
+--- a/scripts/run_baselines.py
++++ b/scripts/run_baselines.py
+@@ -2,10 +2,13 @@
+ """Phase B: Run all baseline measurements for the current GPU model.
+ 
+ Steps:
+-1. Measure tolerances (CUDA kernel error vs FP32 ref per shape)
+-2. Measure copy bandwidth (5 trials)
+-3. Time all 4 baseline implementations on all shapes (5 trials)
+-4. Write tolerances.json, peak.json, BASELINE.md, baseline_runs.json
++1. Self-test chunked reference
++2. Measure tolerances (CUDA kernel error vs chunked FP32 ref per shape)
++3. Measure copy bandwidth (5 trials)
++4. Time baseline implementations on all shapes (5 trials)
++   - ref and compiled: only on shapes where unchunked fits in memory
++   - CUDA: all shapes
++5. Write tolerances.json, peak.json, BASELINE.md, baseline_runs.json
+ """
+ 
+ import json
+@@ -19,8 +22,10 @@ import torch
+ import yaml
+ 
+ sys.path.insert(0, str(Path(__file__).parent.parent))
+-from harness.ref import make_inputs, run_ref_fp32, run_cuda, bytes_model, IMPLS
+-
++from harness.ref import (
++    make_inputs, run_ref_fp32, run_ref_unchunked, run_ref_compiled, run_cuda,
++    ref_will_oom, bytes_model, self_test_chunking,
++)
+ 
+ HARNESS_DIR = Path(__file__).parent.parent / "harness"
+ RESULTS_DIR = Path(__file__).parent.parent / "results"
+@@ -46,7 +51,7 @@ def load_shapes():
+ 
+ 
+ def measure_tolerances(shapes, gpu_key):
+-    """Measure CUDA kernel error vs FP32 ref for all shapes."""
++    """Measure CUDA kernel error vs chunked FP32 ref for all shapes."""
+     print("=== Measuring tolerances ===")
+     tolerances = {}
+     for shape in shapes:
+@@ -57,15 +62,15 @@ def measure_tolerances(shapes, gpu_key):
+         max_rel_errors = []
+         for seed in [42, 123, 7, 999, 314]:
+             inputs = make_inputs(B, D, L, N, seed=seed)
+-            out_ref = run_ref_fp32(*inputs)
++            out_ref = run_ref_fp32(*inputs)  # chunked, handles all sizes
+             out_cuda = run_cuda(*inputs)
+ 
+             diff = (out_cuda.float() - out_ref.float()).abs()
+             ref_scale = out_ref.float().abs().clamp(min=1.0)
+             max_abs_errors.append(diff.max().item())
+             max_rel_errors.append((diff / ref_scale).max().item())
++            del inputs, out_ref, out_cuda, diff, ref_scale
+ 
+-        # Tolerance = 2x the max observed CUDA error
+         worst_abs = max(max_abs_errors)
+         worst_rel = max(max_rel_errors)
+         tolerances[shape_key] = {
+@@ -76,14 +81,11 @@ def measure_tolerances(shapes, gpu_key):
+         }
+         print(f"  {shape_key}: cuda_abs={worst_abs:.6e} tol={worst_abs*2:.6e}")
+ 
+-    # Write tolerances.json under gpu model key
+     tol_path = HARNESS_DIR / "tolerances.json"
++    all_tols = {}
+     if tol_path.exists():
+         with open(tol_path) as f:
+             all_tols = json.load(f)
+-    else:
+-        all_tols = {}
+-
+     all_tols[gpu_key] = tolerances
+     with open(tol_path, "w") as f:
+         json.dump(all_tols, f, indent=2)
+@@ -94,12 +96,10 @@ def measure_tolerances(shapes, gpu_key):
+ def measure_copy_bandwidth(gpu_key, n_trials=5):
+     """Measure peak copy bandwidth with large tensor."""
+     print("=== Measuring copy bandwidth ===")
+-    # 256 MB tensor
+-    size = 256 * 1024 * 1024 // 4  # float32 elements
++    size = 256 * 1024 * 1024 // 4
+     src = torch.randn(size, device="cuda", dtype=torch.float32)
+     dst = torch.empty_like(src)
+ 
+-    # Warmup
+     for _ in range(3):
+         dst.copy_(src)
+     torch.cuda.synchronize()
+@@ -114,7 +114,7 @@ def measure_copy_bandwidth(gpu_key, n_trials=5):
+         end.record()
+         torch.cuda.synchronize()
+         ms = start.elapsed_time(end)
+-        bytes_copied = size * 4 * 2  # read + write
++        bytes_copied = size * 4 * 2
+         gbps = bytes_copied / (ms * 1e-3) / 1e9
+         trials_gbps.append(round(gbps, 2))
+         print(f"  Trial {i+1}: {gbps:.1f} GB/s")
+@@ -127,13 +127,11 @@ def measure_copy_bandwidth(gpu_key, n_trials=5):
+         "trials_gbps": trials_gbps,
+         "tensor_bytes": size * 4,
+     }
+-
+     base_dir = RESULTS_DIR / "baselines" / gpu_key
+     base_dir.mkdir(parents=True, exist_ok=True)
+     with open(base_dir / "peak.json", "w") as f:
+         json.dump(peak, f, indent=2)
+     print(f"  Wrote {base_dir / 'peak.json'}")
+-
+     del src, dst
+     return measured
+ 
+@@ -160,13 +158,13 @@ def time_fn(fn, inputs, n_warmup=5, n_rep=50):
+ 
+ 
+ def run_timing_suite(shapes, peak_bw, n_trials=5, n_rep=50):
+-    """Time all 4 implementations on all shapes."""
++    """Time baseline implementations on all shapes."""
+     print("=== Timing baseline implementations ===")
+     from mamba_ssm.ops.selective_scan_interface import selective_scan_ref
+ 
+     compiled_ref = torch.compile(selective_scan_ref)
+ 
+-    def ref_fp32_fn(*args):
++    def ref_eager_fn(*args):
+         u, delta, A, B_, C, D_, z, db = args
+         return selective_scan_ref(u.float(), delta.float(), A, B_.float(), C.float(), D_,
+                                   z=z.float(), delta_bias=db, delta_softplus=True)
+@@ -176,76 +174,125 @@ def run_timing_suite(shapes, peak_bw, n_trials=5, n_rep=50):
+         return compiled_ref(u.float(), delta.float(), A, B_.float(), C.float(), D_,
+                             z=z.float(), delta_bias=db, delta_softplus=True)
+ 
+-    impls = {
+-        "ref_fp32": ref_fp32_fn,
+-        "ref_bf16": ref_fp32_fn,  # same ref, BF16 inputs upcast
+-        "ref_compiled": compiled_fn,
+-        "cuda": run_cuda,
+-    }
+-
+     all_records = []
+     for shape in shapes:
+         B, D, L, N = shape["B"], shape["D"], shape["L"], shape["N"]
+         shape_key = f"B{B}_D{D}_L{L}_N{N}"
+         bmin = bytes_model(B, D, L, N)
++        oom = ref_will_oom(B, D, L, N)
+ 
+         inputs = make_inputs(B, D, L, N, seed=42)
+ 
+-        for impl_name, fn in impls.items():
+-            all_times = []
+-            for trial in range(n_trials):
+-                times = time_fn(fn, inputs, n_rep=n_rep)
+-                all_times.extend(times)
+-
+-            med = median(all_times)
+-            sorted_t = sorted(all_times)
+-            p10 = sorted_t[max(0, len(sorted_t) // 10)]
+-            p90 = sorted_t[min(len(sorted_t) - 1, 9 * len(sorted_t) // 10)]
+-            cv = stdev(all_times) / med if med > 0 else 0
+-            gbps = bmin / (med * 1e-6) / 1e9 if med > 0 else 0
+-            pct_bw = (gbps / peak_bw * 100) if peak_bw else 0
+-
+-            rec = {
+-                "impl": impl_name,
+-                "shape": shape,
+-                "shape_key": shape_key,
+-                "median_us": round(med, 2),
+-                "p10_us": round(p10, 2),
+-                "p90_us": round(p90, 2),
+-                "cv": round(cv, 4),
+-                "trials_us": [round(t, 2) for t in all_times],
+-                "n_reps": len(all_times),
+-                "bytes_min": bmin,
+-                "gbps": round(gbps, 2),
+-                "pct_measured_bw": round(pct_bw, 1),
+-            }
+-            all_records.append(rec)
+-            print(f"  {impl_name:15s} {shape_key:30s} {med:10.1f} us  {gbps:8.1f} GB/s  {pct_bw:5.1f}%  cv={cv:.4f}")
++        # Ref impls: only where unchunked fits
++        if oom:
++            intermediate_gb = B * D * L * N * 4 / 1e9
++            oom_note = f"OOM (materializes B*D*L*N = {intermediate_gb:.1f} GB)"
++            for impl_name in ["ref_fp32", "ref_bf16", "ref_compiled"]:
++                rec = {
++                    "impl": impl_name,
++                    "shape": shape,
++                    "shape_key": shape_key,
++                    "median_us": None,
++                    "note": oom_note,
++                    "bytes_min": bmin,
++                }
++                all_records.append(rec)
++                print(f"  {impl_name:15s} {shape_key:30s} {oom_note}")
++        else:
++            for impl_name, fn in [("ref_fp32", ref_eager_fn),
++                                   ("ref_bf16", ref_eager_fn),
++                                   ("ref_compiled", compiled_fn)]:
++                all_times = []
++                for trial in range(n_trials):
++                    times = time_fn(fn, inputs, n_rep=n_rep)
++                    all_times.extend(times)
++
++                med = median(all_times)
++                sorted_t = sorted(all_times)
++                p10 = sorted_t[max(0, len(sorted_t) // 10)]
++                p90 = sorted_t[min(len(sorted_t) - 1, 9 * len(sorted_t) // 10)]
++                cv = stdev(all_times) / med if len(all_times) > 1 and med > 0 else 0
++                gbps = bmin / (med * 1e-6) / 1e9 if med > 0 else 0
++                pct_bw = (gbps / peak_bw * 100) if peak_bw else 0
++
++                rec = {
++                    "impl": impl_name,
++                    "shape": shape,
++                    "shape_key": shape_key,
++                    "median_us": round(med, 2),
++                    "p10_us": round(p10, 2),
++                    "p90_us": round(p90, 2),
++                    "cv": round(cv, 4),
++                    "trials_us": [round(t, 2) for t in all_times],
++                    "n_reps": len(all_times),
++                    "bytes_min": bmin,
++                    "gbps": round(gbps, 2),
++                    "pct_measured_bw": round(pct_bw, 1),
++                }
++                all_records.append(rec)
++                print(f"  {impl_name:15s} {shape_key:30s} {med:10.1f} us  {gbps:8.1f} GB/s  {pct_bw:5.1f}%  cv={cv:.4f}")
++
++        # CUDA: always runs
++        all_times = []
++        for trial in range(n_trials):
++            times = time_fn(run_cuda, inputs, n_rep=n_rep)
++            all_times.extend(times)
++
++        med = median(all_times)
++        sorted_t = sorted(all_times)
++        p10 = sorted_t[max(0, len(sorted_t) // 10)]
++        p90 = sorted_t[min(len(sorted_t) - 1, 9 * len(sorted_t) // 10)]
++        cv = stdev(all_times) / med if len(all_times) > 1 and med > 0 else 0
++        gbps = bmin / (med * 1e-6) / 1e9 if med > 0 else 0
++        pct_bw = (gbps / peak_bw * 100) if peak_bw else 0
++
++        rec = {
++            "impl": "cuda",
++            "shape": shape,
++            "shape_key": shape_key,
++            "median_us": round(med, 2),
++            "p10_us": round(p10, 2),
++            "p90_us": round(p90, 2),
++            "cv": round(cv, 4),
++            "trials_us": [round(t, 2) for t in all_times],
++            "n_reps": len(all_times),
++            "bytes_min": bmin,
++            "gbps": round(gbps, 2),
++            "pct_measured_bw": round(pct_bw, 1),
++        }
++        all_records.append(rec)
++        print(f"  {'cuda':15s} {shape_key:30s} {med:10.1f} us  {gbps:8.1f} GB/s  {pct_bw:5.1f}%  cv={cv:.4f}")
++
++        del inputs
+ 
+     return all_records
+ 
+ 
+ def write_baseline_md(gpu_key, gpu_model, tolerances, peak_bw, records, specs):
+-    """Write BASELINE.md with tables."""
+     base_dir = RESULTS_DIR / "baselines" / gpu_key
+     base_dir.mkdir(parents=True, exist_ok=True)
+ 
+     lines = [
+         f"# Baseline — {gpu_model}",
+-        f"",
++        "",
+         f"## Hardware",
+         f"- GPU: {gpu_model}",
+         f"- Spec bandwidth: {specs.get('spec_bandwidth_gbps', '?')} GB/s",
+         f"- Measured bandwidth: {peak_bw} GB/s",
+         f"- SM count: {specs.get('sm_count', '?')}",
+         f"- FP32 TFLOPS: {specs.get('fp32_tflops', '?')}",
+-        f"",
+-        f"## Timing (median µs)",
+-        f"",
++        "",
++        "## Timing (median µs)",
++        "",
+     ]
+ 
+-    # Build table
+-    shapes = sorted(set(r["shape_key"] for r in records))
++    shapes = []
++    seen = set()
++    for r in records:
++        sk = r["shape_key"]
++        if sk not in seen:
++            shapes.append(sk)
++            seen.add(sk)
+     impls = ["ref_fp32", "ref_bf16", "ref_compiled", "cuda"]
+ 
+     header = f"| {'Shape':30s} |"
+@@ -253,11 +300,7 @@ def write_baseline_md(gpu_key, gpu_model, tolerances, peak_bw, records, specs):
+         header += f" {impl:15s} |"
+     header += " CUDA GB/s | CUDA %BW |"
+     lines.append(header)
+-
+-    sep = f"|{'-'*32}|"
+-    for _ in impls:
+-        sep += f"{'-'*17}|"
+-    sep += f"{'-'*11}|{'-'*10}|"
++    sep = f"|{'-'*32}|" + f"{'-'*17}|" * len(impls) + f"{'-'*11}|{'-'*10}|"
+     lines.append(sep)
+ 
+     for sk in shapes:
+@@ -267,36 +310,35 @@ def write_baseline_md(gpu_key, gpu_model, tolerances, peak_bw, records, specs):
+         for impl in impls:
+             match = [r for r in records if r["shape_key"] == sk and r["impl"] == impl]
+             if match:
+-                row += f" {match[0]['median_us']:13.1f}µs |"
++                m = match[0]
++                if m.get("median_us") is not None:
++                    row += f" {m['median_us']:13.1f}µs |"
++                else:
++                    row += f" {'OOM':>13s}   |"
+                 if impl == "cuda":
+-                    cuda_gbps = f"{match[0]['gbps']:.1f}"
+-                    cuda_pct = f"{match[0]['pct_measured_bw']:.1f}%"
++                    cuda_gbps = f"{m['gbps']:.1f}"
++                    cuda_pct = f"{m['pct_measured_bw']:.1f}%"
+             else:
+                 row += f" {'':15s} |"
+         row += f" {cuda_gbps:>9s} | {cuda_pct:>8s} |"
+         lines.append(row)
+ 
+-    lines.append("")
+-    lines.append("## Noise bands")
+-    lines.append("")
+-    lines.append("Within-job CV computed from 5 trials × 50 reps. Cross-node pending (single node so far).")
+-    lines.append("")
+-    lines.append(f"| {'Shape':30s} | Within-job CV | Noise band |")
+-    lines.append(f"|{'-'*32}|{'-'*15}|{'-'*12}|")
++    lines.extend(["", "## Noise bands", "",
++        "Within-job CV computed from 5 trials × 50 reps. Cross-node noise pending (single node so far).",
++        "",
++        f"| {'Shape':30s} | Within-job CV | Noise band |",
++        f"|{'-'*32}|{'-'*15}|{'-'*12}|"])
+ 
+     for sk in shapes:
+         cuda_recs = [r for r in records if r["shape_key"] == sk and r["impl"] == "cuda"]
+-        if cuda_recs:
++        if cuda_recs and cuda_recs[0].get("cv") is not None:
+             cv = cuda_recs[0]["cv"]
+-            # noise_band = max(2%, 2*cross_node_cv). With one node, use max(2%, 2*within_cv)
+             band = max(0.02, 2 * cv)
+             lines.append(f"| {sk:30s} | {cv:13.4f} | {band:10.2%} |")
+ 
+-    lines.append("")
+-    lines.append("## Tolerances (CUDA vs FP32 ref)")
+-    lines.append("")
+-    lines.append(f"| {'Shape':30s} | CUDA max_abs | Tolerance (2x) |")
+-    lines.append(f"|{'-'*32}|{'-'*14}|{'-'*16}|")
++    lines.extend(["", "## Tolerances (CUDA vs FP32 ref)", "",
++        f"| {'Shape':30s} | CUDA max_abs | Tolerance (2x) |",
++        f"|{'-'*32}|{'-'*14}|{'-'*16}|"])
+     for sk, tol in sorted(tolerances.items()):
+         lines.append(f"| {sk:30s} | {tol['cuda_worst_abs']:12.6e} | {tol['max_abs_err']:14.6e} |")
+ 
+@@ -316,6 +358,10 @@ def main():
+     shapes = load_shapes()
+     print(f"Shapes: {len(shapes)}")
+ 
++    # 0. Self-test chunked reference
++    print("=== Self-test: chunked reference ===")
++    self_test_chunking()
++
+     # 1. Tolerances
+     tolerances = measure_tolerances(shapes, gpu_key)
+ 
+@@ -328,12 +374,8 @@ def main():
+     # 4. Write outputs
+     base_dir = RESULTS_DIR / "baselines" / gpu_key
+     base_dir.mkdir(parents=True, exist_ok=True)
+-
+-    # baseline_runs.json
+     with open(base_dir / "baseline_runs.json", "w") as f:
+         json.dump({"gpu_model": gpu_model, "records": records}, f, indent=2)
+-
+-    # BASELINE.md
+     write_baseline_md(gpu_key, gpu_model, tolerances, peak_bw, records, specs)
+ 
+     print("\n=== Baselines complete ===")

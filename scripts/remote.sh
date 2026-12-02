@@ -4,7 +4,7 @@ set -euo pipefail
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 RROOT=/shared/home/dyb587/mamba-opt
 ENV_FILE="$REPO_DIR/.env"
-RSYNC_EXCLUDE=".git/ results/ third_party/ labs/ .env"
+RSYNC_EXCLUDE=".git/ results/runs/ results/agent_logs/ third_party/ labs/ .env"
 SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=15"
 RSYNC_SSH="ssh $SSH_OPTS"
 

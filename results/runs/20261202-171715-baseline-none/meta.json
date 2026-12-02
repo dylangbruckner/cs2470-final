@@ -1,0 +1,9 @@
+{
+  "run_id": "20261202-171715-baseline-none",
+  "kind": "baseline",
+  "exp_id": "none",
+  "cmd": "python -u scripts/run_baselines.py bandwidth",
+  "git_sha": "b863ebb3bd453d1f3f477b41f494af8cf310f94d",
+  "dirty": true,
+  "submit_time": "2026-12-02T17:17:27-05:00"
+}

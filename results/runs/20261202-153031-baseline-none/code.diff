@@ -1,0 +1,112 @@
+diff --git a/scripts/run_baselines.py b/scripts/run_baselines.py
+index cc0401c..ded7bf4 100644
+--- a/scripts/run_baselines.py
++++ b/scripts/run_baselines.py
+@@ -48,6 +48,7 @@ def load_shapes():
+ def measure_tolerances(shapes, gpu_key):
+     """Measure CUDA kernel error vs FP32 ref for all shapes."""
+     print("=== Measuring tolerances ===")
++    os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
+     tolerances = {}
+     for shape in shapes:
+         B, D, L, N = shape["B"], shape["D"], shape["L"], shape["N"]
+@@ -56,14 +57,31 @@ def measure_tolerances(shapes, gpu_key):
+         max_abs_errors = []
+         max_rel_errors = []
+         for seed in [42, 123, 7, 999, 314]:
++            torch.cuda.empty_cache()
+             inputs = make_inputs(B, D, L, N, seed=seed)
+-            out_ref = run_ref_fp32(*inputs)
++            try:
++                out_ref = run_ref_fp32(*inputs)
++            except torch.cuda.OutOfMemoryError:
++                # For large shapes, run ref one batch element at a time
++                torch.cuda.empty_cache()
++                u, delta, A, B_mat, C, D_vec, z, delta_bias = inputs
++                refs = []
++                for b in range(B):
++                    r = run_ref_fp32(
++                        u[b:b+1], delta[b:b+1], A, B_mat[b:b+1], C[b:b+1],
++                        D_vec, z[b:b+1], delta_bias
++                    )
++                    refs.append(r)
++                out_ref = torch.cat(refs, dim=0)
++                del refs
+             out_cuda = run_cuda(*inputs)
+ 
+             diff = (out_cuda.float() - out_ref.float()).abs()
+             ref_scale = out_ref.float().abs().clamp(min=1.0)
+             max_abs_errors.append(diff.max().item())
+             max_rel_errors.append((diff / ref_scale).max().item())
++            del inputs, out_ref, out_cuda, diff, ref_scale
++            torch.cuda.empty_cache()
+ 
+         # Tolerance = 2x the max observed CUDA error
+         worst_abs = max(max_abs_errors)
+@@ -162,6 +180,7 @@ def time_fn(fn, inputs, n_warmup=5, n_rep=50):
+ def run_timing_suite(shapes, peak_bw, n_trials=5, n_rep=50):
+     """Time all 4 implementations on all shapes."""
+     print("=== Timing baseline implementations ===")
++    os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
+     from mamba_ssm.ops.selective_scan_interface import selective_scan_ref
+ 
+     compiled_ref = torch.compile(selective_scan_ref)
+@@ -176,32 +195,48 @@ def run_timing_suite(shapes, peak_bw, n_trials=5, n_rep=50):
+         return compiled_ref(u.float(), delta.float(), A, B_.float(), C.float(), D_,
+                             z=z.float(), delta_bias=db, delta_softplus=True)
+ 
+-    impls = {
+-        "ref_fp32": ref_fp32_fn,
+-        "ref_bf16": ref_fp32_fn,  # same ref, BF16 inputs upcast
+-        "ref_compiled": compiled_fn,
+-        "cuda": run_cuda,
+-    }
+-
+     all_records = []
+     for shape in shapes:
+         B, D, L, N = shape["B"], shape["D"], shape["L"], shape["N"]
+         shape_key = f"B{B}_D{D}_L{L}_N{N}"
+         bmin = bytes_model(B, D, L, N)
+ 
++        # Check if ref will OOM (B*D*L*N*4 > ~8GB intermediate)
++        ref_intermediate = B * D * L * N * 4
++        skip_ref = ref_intermediate > 4 * 1024**3  # >4GB intermediate
++
++        impls = {}
++        if not skip_ref:
++            impls["ref_fp32"] = ref_fp32_fn
++            impls["ref_bf16"] = ref_fp32_fn
++            impls["ref_compiled"] = compiled_fn
++        else:
++            print(f"  Skipping ref impls for {shape_key} (OOM risk: {ref_intermediate/1e9:.1f} GB intermediate)")
++        impls["cuda"] = run_cuda
++
++        torch.cuda.empty_cache()
+         inputs = make_inputs(B, D, L, N, seed=42)
+ 
+         for impl_name, fn in impls.items():
+             all_times = []
+             for trial in range(n_trials):
+-                times = time_fn(fn, inputs, n_rep=n_rep)
+-                all_times.extend(times)
++                try:
++                    times = time_fn(fn, inputs, n_rep=n_rep)
++                    all_times.extend(times)
++                except torch.cuda.OutOfMemoryError:
++                    torch.cuda.empty_cache()
++                    print(f"  OOM: {impl_name} {shape_key} trial {trial}")
++                    break
++
++            if not all_times:
++                print(f"  {impl_name:15s} {shape_key:30s} SKIPPED (OOM)")
++                continue
+ 
+             med = median(all_times)
+             sorted_t = sorted(all_times)
+             p10 = sorted_t[max(0, len(sorted_t) // 10)]
+             p90 = sorted_t[min(len(sorted_t) - 1, 9 * len(sorted_t) // 10)]
+-            cv = stdev(all_times) / med if med > 0 else 0
++            cv = stdev(all_times) / med if len(all_times) > 1 and med > 0 else 0
+             gbps = bmin / (med * 1e-6) / 1e9 if med > 0 else 0
+             pct_bw = (gbps / peak_bw * 100) if peak_bw else 0
+ 

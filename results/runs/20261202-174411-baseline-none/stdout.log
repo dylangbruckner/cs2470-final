@@ -1,0 +1,30 @@
+=== Timing eager ref (L<=2048, 1 trial, 3 reps, 60s cap) ===
+  ref_fp32 B1_D1536_L512_N16                 56740.9 us
+  ref_fp32 B8_D1536_L512_N16                 56548.3 us
+  ref_fp32 B1_D1536_L2048_N16               224462.8 us
+  ref_fp32 B8_D1536_L2048_N16               226709.5 us
+  ref_fp32 B1_D1536_L8192_N16             skipped (L>2048)
+  ref_fp32 B8_D1536_L8192_N16             skipped (L>2048)
+  ref_fp32 B1_D2048_L512_N16                 55059.5 us
+  ref_fp32 B8_D2048_L512_N16                 57416.7 us
+  ref_fp32 B1_D2048_L2048_N16               225350.7 us
+  ref_fp32 B8_D2048_L2048_N16               228028.4 us
+  ref_fp32 B1_D2048_L8192_N16             skipped (L>2048)
+  ref_fp32 B8_D2048_L8192_N16             skipped (L>2048)
+  ref_fp32 B1_D4096_L512_N16                 59852.8 us
+  ref_fp32 B8_D4096_L512_N16                 74592.2 us
+  ref_fp32 B1_D4096_L2048_N16               237804.5 us
+  ref_fp32 B8_D4096_L2048_N16             OOM (4.3 GB intermediate)
+  ref_fp32 B1_D4096_L8192_N16             skipped (L>2048)
+  ref_fp32 B8_D4096_L8192_N16             skipped (L>2048)
+  ref_fp32 B1_D5120_L512_N16                 60248.1 us
+  ref_fp32 B8_D5120_L512_N16                 92706.8 us
+  ref_fp32 B1_D5120_L2048_N16               240732.2 us
+  ref_fp32 B8_D5120_L2048_N16             OOM (5.4 GB intermediate)
+  ref_fp32 B1_D5120_L8192_N16             skipped (L>2048)
+  ref_fp32 B8_D5120_L8192_N16             skipped (L>2048)
+  ref_fp32 B8_D2048_L2048_N16               227438.5 us
+  ref_fp32 B8_D2048_L2048_N32             OOM (4.3 GB intermediate)
+  ref_fp32 B8_D2048_L2048_N64             OOM (8.6 GB intermediate)
+  ref_fp32 B8_D2048_L2048_N128            OOM (17.2 GB intermediate)
+Wrote 56 ref records

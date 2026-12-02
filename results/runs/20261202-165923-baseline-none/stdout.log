@@ -1,0 +1,4 @@
+=== Self-test: chunked reference ===
+Chunking self-test: max_abs_err=0.000000e+00, output_scale=239.3956, normalized=0.000000e+00
+Chunking self-test PASSED
+PASSED

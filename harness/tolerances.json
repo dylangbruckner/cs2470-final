@@ -1,0 +1,166 @@
+{
+  "NVIDIA_A10G": {
+    "B1_D1536_L512_N16": {
+      "max_abs_err": 1.93206787,
+      "max_rel_err": 0.0077866,
+      "cuda_worst_abs": 0.96603394,
+      "cuda_worst_rel": 0.0038933
+    },
+    "B8_D1536_L512_N16": {
+      "max_abs_err": 1.85253906,
+      "max_rel_err": 0.00782454,
+      "cuda_worst_abs": 0.92626953,
+      "cuda_worst_rel": 0.00391227
+    },
+    "B1_D1536_L2048_N16": {
+      "max_abs_err": 3.8145752,
+      "max_rel_err": 0.00796992,
+      "cuda_worst_abs": 1.9072876,
+      "cuda_worst_rel": 0.00398496
+    },
+    "B8_D1536_L2048_N16": {
+      "max_abs_err": 3.95959473,
+      "max_rel_err": 0.00879086,
+      "cuda_worst_abs": 1.97979736,
+      "cuda_worst_rel": 0.00439543
+    },
+    "B1_D1536_L8192_N16": {
+      "max_abs_err": 4.07958984,
+      "max_rel_err": 0.05642474,
+      "cuda_worst_abs": 2.03979492,
+      "cuda_worst_rel": 0.02821237
+    },
+    "B8_D1536_L8192_N16": {
+      "max_abs_err": 7.41430664,
+      "max_rel_err": 0.06265509,
+      "cuda_worst_abs": 3.70715332,
+      "cuda_worst_rel": 0.03132755
+    },
+    "B1_D2048_L512_N16": {
+      "max_abs_err": 1.57305908,
+      "max_rel_err": 0.00778802,
+      "cuda_worst_abs": 0.78652954,
+      "cuda_worst_rel": 0.00389401
+    },
+    "B8_D2048_L512_N16": {
+      "max_abs_err": 3.70056152,
+      "max_rel_err": 0.00783083,
+      "cuda_worst_abs": 1.85028076,
+      "cuda_worst_rel": 0.00391542
+    },
+    "B1_D2048_L2048_N16": {
+      "max_abs_err": 6.12182617,
+      "max_rel_err": 0.0078696,
+      "cuda_worst_abs": 3.06091309,
+      "cuda_worst_rel": 0.0039348
+    },
+    "B8_D2048_L2048_N16": {
+      "max_abs_err": 3.9708252,
+      "max_rel_err": 0.00945073,
+      "cuda_worst_abs": 1.9854126,
+      "cuda_worst_rel": 0.00472537
+    },
+    "B1_D2048_L8192_N16": {
+      "max_abs_err": 5.35888672,
+      "max_rel_err": 0.0273191,
+      "cuda_worst_abs": 2.67944336,
+      "cuda_worst_rel": 0.01365955
+    },
+    "B8_D2048_L8192_N16": {
+      "max_abs_err": 7.92333984,
+      "max_rel_err": 0.04639874,
+      "cuda_worst_abs": 3.96166992,
+      "cuda_worst_rel": 0.02319937
+    },
+    "B1_D4096_L512_N16": {
+      "max_abs_err": 1.95318604,
+      "max_rel_err": 0.00779961,
+      "cuda_worst_abs": 0.97659302,
+      "cuda_worst_rel": 0.0038998
+    },
+    "B8_D4096_L512_N16": {
+      "max_abs_err": 3.88867188,
+      "max_rel_err": 0.00824394,
+      "cuda_worst_abs": 1.94433594,
+      "cuda_worst_rel": 0.00412197
+    },
+    "B1_D4096_L2048_N16": {
+      "max_abs_err": 5.59155273,
+      "max_rel_err": 0.01075375,
+      "cuda_worst_abs": 2.79577637,
+      "cuda_worst_rel": 0.00537688
+    },
+    "B8_D4096_L2048_N16": {
+      "max_abs_err": 7.62866211,
+      "max_rel_err": 0.01117782,
+      "cuda_worst_abs": 3.81433105,
+      "cuda_worst_rel": 0.00558891
+    },
+    "B1_D4096_L8192_N16": {
+      "max_abs_err": 6.40722656,
+      "max_rel_err": 0.04753298,
+      "cuda_worst_abs": 3.20361328,
+      "cuda_worst_rel": 0.02376649
+    },
+    "B8_D4096_L8192_N16": {
+      "max_abs_err": 8.10449219,
+      "max_rel_err": 0.08921945,
+      "cuda_worst_abs": 4.05224609,
+      "cuda_worst_rel": 0.04460973
+    },
+    "B1_D5120_L512_N16": {
+      "max_abs_err": 1.9430542,
+      "max_rel_err": 0.00781167,
+      "cuda_worst_abs": 0.9715271,
+      "cuda_worst_rel": 0.00390584
+    },
+    "B8_D5120_L512_N16": {
+      "max_abs_err": 3.38110352,
+      "max_rel_err": 0.00788312,
+      "cuda_worst_abs": 1.69055176,
+      "cuda_worst_rel": 0.00394156
+    },
+    "B1_D5120_L2048_N16": {
+      "max_abs_err": 3.83117676,
+      "max_rel_err": 0.00951052,
+      "cuda_worst_abs": 1.91558838,
+      "cuda_worst_rel": 0.00475526
+    },
+    "B8_D5120_L2048_N16": {
+      "max_abs_err": 3.99194336,
+      "max_rel_err": 0.01013537,
+      "cuda_worst_abs": 1.99597168,
+      "cuda_worst_rel": 0.00506768
+    },
+    "B1_D5120_L8192_N16": {
+      "max_abs_err": 7.90161133,
+      "max_rel_err": 0.05013204,
+      "cuda_worst_abs": 3.95080566,
+      "cuda_worst_rel": 0.02506602
+    },
+    "B8_D5120_L8192_N16": {
+      "max_abs_err": 15.16748047,
+      "max_rel_err": 0.10936224,
+      "cuda_worst_abs": 7.58374023,
+      "cuda_worst_rel": 0.05468112
+    },
+    "B8_D2048_L2048_N32": {
+      "max_abs_err": 4.00085449,
+      "max_rel_err": 0.01224298,
+      "cuda_worst_abs": 2.00042725,
+      "cuda_worst_rel": 0.00612149
+    },
+    "B8_D2048_L2048_N64": {
+      "max_abs_err": 6.81787109,
+      "max_rel_err": 0.01181531,
+      "cuda_worst_abs": 3.40893555,
+      "cuda_worst_rel": 0.00590765
+    },
+    "B8_D2048_L2048_N128": {
+      "max_abs_err": 7.83789062,
+      "max_rel_err": 0.01537713,
+      "cuda_worst_abs": 3.91894531,
+      "cuda_worst_rel": 0.00768857
+    }
+  }
+}

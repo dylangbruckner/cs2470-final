@@ -65,15 +65,22 @@ def load_shapes():
     return shapes
 
 
-def load_tolerances(gpu_model):
-    """Load tolerances for the given GPU model."""
+def load_tolerances(gpu_model, allow_missing=False):
+    """Load tolerances for the given GPU model. Hard error if missing."""
     tol_path = HARNESS_DIR / "tolerances.json"
     if not tol_path.exists():
-        return None
+        if allow_missing:
+            return None
+        print(f"ERROR: {tol_path} not found. Run 'python -u scripts/run_baselines.py tolerances' first.")
+        sys.exit(1)
     with open(tol_path) as f:
         tols = json.load(f)
     model_key = gpu_model.replace(" ", "_")
-    return tols.get(model_key)
+    result = tols.get(model_key)
+    if result is None and not allow_missing:
+        print(f"ERROR: No tolerances for {gpu_model} in {tol_path}. Run baselines first.")
+        sys.exit(1)
+    return result
 
 
 def get_gpu_model():

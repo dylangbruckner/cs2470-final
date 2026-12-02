@@ -1,0 +1,19 @@
+Traceback (most recent call last):
+  File "/shared/home/dyb587/mamba-opt/runs/20261202-152753-baseline-none/code/scripts/run_baselines.py", line 343, in <module>
+    main()
+  File "/shared/home/dyb587/mamba-opt/runs/20261202-152753-baseline-none/code/scripts/run_baselines.py", line 320, in main
+    tolerances = measure_tolerances(shapes, gpu_key)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/mamba-opt/runs/20261202-152753-baseline-none/code/scripts/run_baselines.py", line 60, in measure_tolerances
+    out_ref = run_ref_fp32(*inputs)
+              ^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/mamba-opt/runs/20261202-152753-baseline-none/code/harness/ref.py", line 23, in run_ref_fp32
+    return selective_scan_ref(
+           ^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/mamba_ssm/ops/selective_scan_interface.py", line 153, in selective_scan_ref
+    deltaB_u = torch.einsum('bdl,bnl,bdl->bdln', delta, B, u)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/torch/functional.py", line 407, in einsum
+    return _VF.einsum(equation, operands)  # type: ignore[attr-defined]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 6.00 GiB. GPU 0 has a total capacity of 22.06 GiB of which 723.44 MiB is free. Including non-PyTorch memory, this process has 21.34 GiB memory in use. Of the allocated memory 15.02 GiB is allocated by PyTorch, and 6.03 GiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)

@@ -1,0 +1,9 @@
+{
+  "run_id": "20261202-182634-profile-none",
+  "kind": "profile",
+  "exp_id": "none",
+  "cmd": "python -u scripts/run_ncu_baselines.py",
+  "git_sha": "b863ebb3bd453d1f3f477b41f494af8cf310f94d",
+  "dirty": true,
+  "submit_time": "2026-12-02T18:26:48-05:00"
+}
