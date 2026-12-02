@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "<string>", line 14, in <module>
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/mamba_ssm/__init__.py", line 3, in <module>
+    from mamba_ssm.ops.selective_scan_interface import selective_scan_fn, mamba_inner_fn
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/mamba_ssm/ops/selective_scan_interface.py", line 20, in <module>
+    import selective_scan_cuda
+ImportError: /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/selective_scan_cuda.cpython-311-x86_64-linux-gnu.so: undefined symbol: _ZN3c104cuda29c10_cuda_check_implementationEiPKcS2_ib

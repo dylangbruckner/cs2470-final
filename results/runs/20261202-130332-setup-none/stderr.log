@@ -1,0 +1,27 @@
+Cloning into 'mamba'...
+Note: switching to '8ffd905c91d207f5c0cc84fc2a2fb748655094f0'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+Traceback (most recent call last):
+  File "<string>", line 11, in <module>
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/causal_conv1d/__init__.py", line 3, in <module>
+    from causal_conv1d.causal_conv1d_interface import causal_conv1d_fn, causal_conv1d_update
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/causal_conv1d/causal_conv1d_interface.py", line 6, in <module>
+    from causal_conv1d.cpp_functions import causal_conv1d_fwd_function, causal_conv1d_bwd_function, causal_conv1d_update_function
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/causal_conv1d/cpp_functions.py", line 5, in <module>
+    import causal_conv1d_cuda
+ImportError: /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/causal_conv1d_cuda.cpython-311-x86_64-linux-gnu.so: undefined symbol: _ZN3c106detail14torchCheckFailEPKcS2_jRKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE

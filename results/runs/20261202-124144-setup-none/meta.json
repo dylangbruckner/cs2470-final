@@ -1,0 +1,9 @@
+{
+  "run_id": "20261202-124144-setup-none",
+  "kind": "setup",
+  "exp_id": "none",
+  "cmd": "bash scripts/fix_env4.sh",
+  "git_sha": "f82c1eb182d8485c81557b007f6678520c8e9358",
+  "dirty": false,
+  "submit_time": "2026-12-02T12:41:54-05:00"
+}

@@ -46,8 +46,17 @@ How things move:
 
 ### 2.2 Connectivity
 - SSH needs the Cisco VPN, which drops occasionally.
-- SSH goes through the ControlMaster alias `hu` (`dyb587@login.ood.huit.harvard.edu`). The human opens it with password + Duo.
-- **Claude never authenticates.** Treat any of these as UNREACHABLE: `ssh -O check hu` fails, or an ssh call times out.
+- SSH alias `hu` (`dyb587@login.ood.huit.harvard.edu`).
+  - Login is non-interactive: no password or Duo prompt once the VPN is up.
+  - No ControlMaster is used, because stale control sockets after VPN drops broke `ssh hu`.
+- **Reachability test:** `ssh -o BatchMode=yes -o ConnectTimeout=15 hu true`.
+  - Every ssh call, and rsync via `-e`, uses `-o BatchMode=yes -o ConnectTimeout=15`, so a dead connection fails fast instead of hanging on a prompt.
+- **Treat these as UNREACHABLE (exit 75):**
+  - ssh exit code 255
+  - rsync exit codes 12, 30, 35 or 255
+  - a timeout
+  - "Broken pipe" or "Connection reset"
+- **Recovery is automatic.** Retry every 2 minutes. Claude never types credentials. If BatchMode login ever fails with an authentication error (not a network error), stop and tell the human.
 - **Nothing important may depend on a live SSH connection.** All GPU work runs inside a Slurm job on the cluster, detached from ssh. A dropped VPN must never kill a run.
 - Never run Claude, builds or heavy work on the login node. The login node only receives ssh commands for `sbatch`, `squeue`, `rsync` and file operations.
 
@@ -411,7 +420,7 @@ Kernel files share one global numbering (`kernels/scan_vNNN.py`), and a version 
   3. Run `checkpoint.sh` (the local commit succeeds even if the push fails).
   4. Wait.
 
-  Already-queued runs keep going on the cluster. `agent_loop.sh` polls `ssh -O check hu` every 5 minutes for up to 8 hours. It sends one `notify-send` asking the human to reconnect the VPN and re-open the SSH master, then resumes.
+  Already-queued runs keep going on the cluster. `agent_loop.sh` retries the reachability test every 2 minutes for up to 8 hours and resumes automatically when it passes. If the cluster has been unreachable for more than 15 minutes, it sends one `notify-send` asking the human to check the VPN.
 - **Usage limits or a crashed `claude -p`:** the loop sees a nonzero exit, sleeps 30 min and retries, up to 6 times. Because state is in files, the next session resumes from STATE.md.
 - **Never revert kernel files** because of exit code 75, usage limits or crashes. Revert only on a referee (G6) failure.
 
@@ -456,7 +465,7 @@ Kernel files share one global numbering (`kernels/scan_vNNN.py`), and a version 
 
 ## 12. Autonomous loop — `scripts/agent_loop.sh N`
 The human runs it under `systemd-inhibit --what=sleep:idle:handle-lid-switch`. Each iteration:
-1. **Preflight:** `ssh -O check hu`. If it fails, enter the wait/notify path in §9. Then run `gpu_alloc.sh`. If the worker is still `PD`, don't start the agent yet: poll every 5 min until the worker is `R`, so no usage is spent waiting on the scheduler.
+1. **Preflight:** run the reachability test (§2.2). If it fails, enter the wait/notify path in §9. Then run `gpu_alloc.sh`. If the worker is still `PD`, don't start the agent yet: poll every 5 min until the worker is `R`, so no usage is spent waiting on the scheduler.
 2. **Agent:** `claude -p "$(cat prompts/iterate.md)" --max-turns 80 --output-format json --permission-mode acceptEdits > results/agent_logs/iter_<timestamp>.json`. On a nonzero exit, apply the backoff in §9.
 3. **Referee (G6):** `remote.sh run --kind check --exp <best> -- python harness/check.py --best`, then the same with `--kind bench` and `bench.py --best`.
    - `--best` means the leaderboard best **for the worker's current `gpu_model`**.
@@ -495,7 +504,7 @@ It reads only `runs_index.csv`, `experiments.jsonl` and `results/baselines/`. Ea
 
 ## 14. `.claude/settings.json`
 - Allow:
-  - `Bash(./scripts/:*)`, `Bash(python:*)`, `Bash(git add:*)`, `Bash(git commit:*)`, `Bash(git status:*)`, `Bash(git diff:*)`, `Bash(git log:*)`, `Bash(ssh -O check hu)`
+  - `Bash(./scripts/:*)`, `Bash(python:*)`, `Bash(git add:*)`, `Bash(git commit:*)`, `Bash(git status:*)`, `Bash(git diff:*)`, `Bash(git log:*)`, `Bash(ssh -o BatchMode=yes:*)`
   - `Edit(kernels/**)`, `Edit(results/**)`, `Edit(report/**)`, `Edit(CLAUDE.md)`
 - Deny:
   - `Edit(harness/**)`, `Write(harness/**)`, `Edit(cluster/**)`, `Edit(scripts/remote.sh)`
@@ -505,9 +514,8 @@ It reads only `runs_index.csv`, `experiments.jsonl` and `results/baselines/`. Ea
 
 ## 15. Human operator actions
 When one of these is needed, Claude asks for it in STATE.md and in chat, then waits:
-- **VPN dropped or SSH master dead:** reconnect the Cisco VPN, then run `ssh -O exit hu; ssh -fN hu` (password + Duo).
-  - A plain `ssh -O check hu` can still report a dead connection as running, so always exit and reopen after a VPN drop.
-  - Verified 2026-12-02: a detached run on the cluster survived a VPN drop.
+- **VPN dropped:** reconnect the Cisco VPN. That's all; scripts reconnect on their own. Verified 2026-12-02: a detached run on the cluster survived a VPN drop.
+- **Wi-Fi drops cause most VPN drops.** Disable Wi-Fi power saving (NetworkManager `wifi.powersave = 2`), or use ethernet for overnight runs.
 - **After harness review:** `chmod -R a-w harness/`, regenerate `MANIFEST.sha256`, and commit "lock harness".
 - **Overnight runs:** `systemd-inhibit --what=sleep:idle:handle-lid-switch ./scripts/agent_loop.sh N`
 - **Each morning:** curate the Ideas queue in CLAUDE.md, answer the open questions in STATE.md, and run `checkpoint.sh`.

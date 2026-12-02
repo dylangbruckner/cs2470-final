@@ -1,0 +1,73 @@
+=== Current torch ===
+torch: 2.15.0+cu132, cuda: 13.2
+=== Removing old packages ===
+Found existing installation: causal_conv1d 1.7.0
+Uninstalling causal_conv1d-1.7.0:
+  Successfully uninstalled causal_conv1d-1.7.0
+Found existing installation: mamba-ssm 2.3.2.post1
+Uninstalling mamba-ssm-2.3.2.post1:
+  Successfully uninstalled mamba-ssm-2.3.2.post1
+=== Clearing pip cache for these packages ===
+Files removed: 1 (203.9 MB)
+Directories removed: 4
+Files removed: 1 (322.1 MB)
+Directories removed: 5
+=== Building causal-conv1d from source against current torch ===
+Collecting causal-conv1d
+  Downloading causal_conv1d-1.7.0.tar.gz (30 kB)
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Requirement already satisfied: torch in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from causal-conv1d) (2.15.0)
+Requirement already satisfied: packaging in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from causal-conv1d) (26.4)
+Requirement already satisfied: ninja in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from causal-conv1d) (1.13.2)
+Requirement already satisfied: filelock in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (4.2.4)
+Requirement already satisfied: typing-extensions>=4.13.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (4.16.0)
+Requirement already satisfied: setuptools>=77.0.3 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (84.2.1)
+Requirement already satisfied: sympy>=1.13.3 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (1.14.0)
+Requirement already satisfied: networkx>=2.5.1 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (3.6.1)
+Requirement already satisfied: jinja2 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (3.1.6)
+Requirement already satisfied: fsspec>=0.8.5 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (2026.9.0)
+Requirement already satisfied: cuda-toolkit==13.2.2 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch->causal-conv1d) (13.2.2)
+Requirement already satisfied: cuda-bindings<14,>=13.0.3 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (13.5.0)
+Requirement already satisfied: nvidia-cudnn-cu13==9.26.0.51 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (9.26.0.51)
+Requirement already satisfied: nvidia-cusparselt-cu13==0.8.1 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (0.8.1)
+Requirement already satisfied: nvidia-nccl-cu13==2.30.7 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (2.30.7)
+Requirement already satisfied: nvidia-nvshmem-cu13==3.7.2 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (3.7.2)
+Requirement already satisfied: triton~=3.9.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (3.9.0)
+Requirement already satisfied: nvidia-cublas==13.4.1.3.* in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch->causal-conv1d) (13.4.1.3)
+Requirement already satisfied: nvidia-cuda-nvrtc==13.2.86.* in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch->causal-conv1d) (13.2.86)
+Requirement already satisfied: nvidia-cuda-runtime==13.2.86.* in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch->causal-conv1d) (13.2.86)
+Requirement already satisfied: nvidia-cufft==12.2.0.57.* in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch->causal-conv1d) (12.2.0.57)
+Requirement already satisfied: nvidia-nvjitlink<14,>=13.2.86 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch->causal-conv1d) (13.5.37)
+Requirement already satisfied: nvidia-cufile==1.17.1.22.* in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch->causal-conv1d) (1.17.1.22)
+Requirement already satisfied: nvidia-cuda-cupti==13.2.86.* in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch->causal-conv1d) (13.2.86)
+Requirement already satisfied: nvidia-cusolver==12.2.0.11.* in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch->causal-conv1d) (12.2.0.11)
+Requirement already satisfied: nvidia-cusparse==12.7.10.12.* in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch->causal-conv1d) (12.7.10.12)
+Requirement already satisfied: nvidia-nvtx==13.2.86.* in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch->causal-conv1d) (13.2.86)
+Requirement already satisfied: nvidia-cuda-cccl in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from nvidia-nvshmem-cu13==3.7.2->torch->causal-conv1d) (13.3.5.0.6)
+Requirement already satisfied: cuda-pathfinder>=1.4.2 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from cuda-bindings<14,>=13.0.3->torch->causal-conv1d) (1.9.1)
+Requirement already satisfied: mpmath<1.4,>=1.1.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from sympy>=1.13.3->torch->causal-conv1d) (1.3.0)
+Requirement already satisfied: MarkupSafe>=2.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from jinja2->torch->causal-conv1d) (3.0.3)
+Building wheels for collected packages: causal-conv1d
+  Building wheel for causal-conv1d (pyproject.toml): started
+  Building wheel for causal-conv1d (pyproject.toml): still running...
+  Building wheel for causal-conv1d (pyproject.toml): still running...
+  Building wheel for causal-conv1d (pyproject.toml): finished with status 'done'
+  Created wheel for causal-conv1d: filename=causal_conv1d-1.7.0-cp311-cp311-linux_x86_64.whl size=203888463 sha256=cd7a2357cfd413c3c18b27e3447cee85072614ab8be143b9698177bcf00ca37e
+  Stored in directory: /tmp/pip-ephem-wheel-cache-p0_omat1/wheels/13/0b/cd/063a5c88ddcd601a18932927306c2a8528a1719523dcc55a3f
+Successfully built causal-conv1d
+Installing collected packages: causal-conv1d
+Successfully installed causal-conv1d-1.7.0
+=== Building mamba-ssm from source against current torch ===
+Collecting mamba-ssm
+  Downloading mamba_ssm-2.3.2.post1.tar.gz (216 kB)
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: mamba-ssm
+  Building wheel for mamba-ssm (pyproject.toml): started
+  Building wheel for mamba-ssm (pyproject.toml): still running...
+  Building wheel for mamba-ssm (pyproject.toml): still running...
+  Building wheel for mamba-ssm (pyproject.toml): still running...
+  Building wheel for mamba-ssm (pyproject.toml): still running...
+  Building wheel for mamba-ssm (pyproject.toml): finished with status 'error'
+Failed to build mamba-ssm

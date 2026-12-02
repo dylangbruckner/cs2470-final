@@ -1,0 +1,95 @@
+nvcc: Build cuda_12.4.r12.4/compiler.34097967_0
+torch: 2.6.0+cu124
+Requirement already satisfied: numpy in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (2.4.6)
+Requirement already satisfied: einops in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (0.8.2)
+Requirement already satisfied: packaging in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (26.4)
+Requirement already satisfied: ninja in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (1.13.2)
+=== Cloning mamba repo and building from source ===
+=== Original setup.py wheel download section ===
+40:# FORCE_BUILD: Force a fresh build locally, instead of attempting to find prebuilt wheels
+41:# SKIP_CUDA_BUILD: Intended to allow CI to use a simple `python setup.py sdist` run to copy over raw files, without any cuda compilation
+42:FORCE_BUILD = os.getenv("MAMBA_FORCE_BUILD", "FALSE") == "TRUE"
+43:SKIP_CUDA_BUILD = os.getenv("MAMBA_SKIP_CUDA_BUILD", "FALSE") == "TRUE"
+136:if not SKIP_CUDA_BUILD:
+269:def get_wheel_url():
+297:    wheel_url = BASE_WHEEL_URL.format(
+300:    return wheel_url, wheel_filename
+312:        if FORCE_BUILD:
+315:        wheel_url, wheel_filename = get_wheel_url()
+=== Building with TORCH_CUDA_ARCH_LIST ===
+Processing ./.
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Requirement already satisfied: torch in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from mamba_ssm==2.2.2) (2.6.0+cu124)
+Requirement already satisfied: packaging in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from mamba_ssm==2.2.2) (26.4)
+Requirement already satisfied: ninja in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from mamba_ssm==2.2.2) (1.13.2)
+Requirement already satisfied: einops in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from mamba_ssm==2.2.2) (0.8.2)
+Requirement already satisfied: triton in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from mamba_ssm==2.2.2) (3.2.0)
+Requirement already satisfied: transformers in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from mamba_ssm==2.2.2) (5.25.1)
+Requirement already satisfied: filelock in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (4.2.4)
+Requirement already satisfied: typing-extensions>=4.10.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (4.16.0)
+Requirement already satisfied: networkx in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (3.6.1)
+Requirement already satisfied: jinja2 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (3.1.6)
+Requirement already satisfied: fsspec in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (2026.9.0)
+Requirement already satisfied: nvidia-cuda-nvrtc-cu12==12.4.127 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (12.4.127)
+Requirement already satisfied: nvidia-cuda-runtime-cu12==12.4.127 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (12.4.127)
+Requirement already satisfied: nvidia-cuda-cupti-cu12==12.4.127 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (12.4.127)
+Requirement already satisfied: nvidia-cudnn-cu12==9.1.0.70 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (9.1.0.70)
+Requirement already satisfied: nvidia-cublas-cu12==12.4.5.8 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (12.4.5.8)
+Requirement already satisfied: nvidia-cufft-cu12==11.2.1.3 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (11.2.1.3)
+Requirement already satisfied: nvidia-curand-cu12==10.3.5.147 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (10.3.5.147)
+Requirement already satisfied: nvidia-cusolver-cu12==11.6.1.9 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (11.6.1.9)
+Requirement already satisfied: nvidia-cusparse-cu12==12.3.1.170 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (12.3.1.170)
+Requirement already satisfied: nvidia-cusparselt-cu12==0.6.2 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (0.6.2)
+Requirement already satisfied: nvidia-nccl-cu12==2.21.5 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (2.21.5)
+Requirement already satisfied: nvidia-nvtx-cu12==12.4.127 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (12.4.127)
+Requirement already satisfied: nvidia-nvjitlink-cu12==12.4.127 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (12.4.127)
+Requirement already satisfied: sympy==1.13.1 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba_ssm==2.2.2) (1.13.1)
+Requirement already satisfied: mpmath<1.4,>=1.1.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from sympy==1.13.1->torch->mamba_ssm==2.2.2) (1.3.0)
+Requirement already satisfied: MarkupSafe>=2.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from jinja2->torch->mamba_ssm==2.2.2) (3.0.3)
+Requirement already satisfied: huggingface-hub<3.0,>=2.4.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from transformers->mamba_ssm==2.2.2) (2.5.0)
+Requirement already satisfied: numpy>=1.17 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from transformers->mamba_ssm==2.2.2) (2.4.6)
+Requirement already satisfied: pyyaml>=5.1 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from transformers->mamba_ssm==2.2.2) (6.0.4)
+Requirement already satisfied: regex>=2025.10.22 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from transformers->mamba_ssm==2.2.2) (2026.11.30)
+Requirement already satisfied: tokenizers<0.24.0,>=0.23.1 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from transformers->mamba_ssm==2.2.2) (0.23.3)
+Requirement already satisfied: typer in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from transformers->mamba_ssm==2.2.2) (0.29.3)
+Requirement already satisfied: safetensors>=0.8.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from transformers->mamba_ssm==2.2.2) (0.8.0)
+Requirement already satisfied: tqdm>=4.60 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from transformers->mamba_ssm==2.2.2) (4.70.1)
+Requirement already satisfied: kernels<0.20,>=0.19.1 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from transformers->mamba_ssm==2.2.2) (0.19.1)
+Requirement already satisfied: click<9.0.0,>=8.4.2 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from huggingface-hub<3.0,>=2.4.0->transformers->mamba_ssm==2.2.2) (8.5.1)
+Requirement already satisfied: hf-xet<2.0.0,>=1.6.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from huggingface-hub<3.0,>=2.4.0->transformers->mamba_ssm==2.2.2) (1.8.0)
+Requirement already satisfied: httpx2<3,>=2.0.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from huggingface-hub<3.0,>=2.4.0->transformers->mamba_ssm==2.2.2) (2.17.0)
+Requirement already satisfied: anyio>=4.10 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from httpx2<3,>=2.0.0->huggingface-hub<3.0,>=2.4.0->transformers->mamba_ssm==2.2.2) (4.16.0)
+Requirement already satisfied: httpcore2==2.17.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from httpx2<3,>=2.0.0->huggingface-hub<3.0,>=2.4.0->transformers->mamba_ssm==2.2.2) (2.17.0)
+Requirement already satisfied: idna>=3.18 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from httpx2<3,>=2.0.0->huggingface-hub<3.0,>=2.4.0->transformers->mamba_ssm==2.2.2) (3.20)
+Requirement already satisfied: truststore>=0.10 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from httpx2<3,>=2.0.0->huggingface-hub<3.0,>=2.4.0->transformers->mamba_ssm==2.2.2) (0.10.5)
+Requirement already satisfied: h11>=0.16 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from httpcore2==2.17.0->httpx2<3,>=2.0.0->huggingface-hub<3.0,>=2.4.0->transformers->mamba_ssm==2.2.2) (0.16.0)
+Requirement already satisfied: tomlkit>=0.13.3 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from kernels<0.20,>=0.19.1->transformers->mamba_ssm==2.2.2) (0.15.3)
+Requirement already satisfied: pydantic>=2.5.3 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from typer->transformers->mamba_ssm==2.2.2) (2.14.4)
+Requirement already satisfied: shellingham>=1.3.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from typer->transformers->mamba_ssm==2.2.2) (1.5.4)
+Requirement already satisfied: rich>=13.8.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from typer->transformers->mamba_ssm==2.2.2) (15.0.0)
+Requirement already satisfied: annotated-doc>=0.0.2 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from typer->transformers->mamba_ssm==2.2.2) (0.0.7)
+Requirement already satisfied: annotated-types>=0.6.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from pydantic>=2.5.3->typer->transformers->mamba_ssm==2.2.2) (0.8.0)
+Requirement already satisfied: pydantic-core==2.50.5 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from pydantic>=2.5.3->typer->transformers->mamba_ssm==2.2.2) (2.50.5)
+Requirement already satisfied: typing-inspection>=0.4.4 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from pydantic>=2.5.3->typer->transformers->mamba_ssm==2.2.2) (0.4.5)
+Requirement already satisfied: markdown-it-py>=2.2.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from rich>=13.8.0->typer->transformers->mamba_ssm==2.2.2) (4.3.0)
+Requirement already satisfied: pygments<3.0.0,>=2.13.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from rich>=13.8.0->typer->transformers->mamba_ssm==2.2.2) (2.21.0)
+Requirement already satisfied: mdurl~=0.1 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from markdown-it-py>=2.2.0->rich>=13.8.0->typer->transformers->mamba_ssm==2.2.2) (0.1.2)
+Building wheels for collected packages: mamba_ssm
+  Building wheel for mamba_ssm (pyproject.toml): started
+  Building wheel for mamba_ssm (pyproject.toml): still running...
+  Building wheel for mamba_ssm (pyproject.toml): still running...
+  Building wheel for mamba_ssm (pyproject.toml): still running...
+  Building wheel for mamba_ssm (pyproject.toml): still running...
+  Building wheel for mamba_ssm (pyproject.toml): finished with status 'done'
+  Created wheel for mamba_ssm: filename=mamba_ssm-2.2.2-cp311-cp311-linux_x86_64.whl size=320649715 sha256=5c8e46e4dbd8ae9bbf2808633cc2ccbef14462ef5750410c7e40df8e6ee48ce3
+  Stored in directory: /tmp/pip-ephem-wheel-cache-wywd14tp/wheels/e1/ec/62/987066de11a347a83e85d040b00ce340974ac0b334f03f9cc2
+Successfully built mamba_ssm
+Installing collected packages: mamba_ssm
+Successfully installed mamba_ssm-2.2.2
+=== Verification ===
+torch: 2.6.0+cu124
+CUDA: True
+GPU: NVIDIA A10G
+torch.cuda.version: 12.4
+triton: 3.2.0

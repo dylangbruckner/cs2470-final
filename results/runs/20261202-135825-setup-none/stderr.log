@@ -1,0 +1,122 @@
+Using Python 3.11.18 environment at: /shared/home/dyb587/.conda/envs/mamba-opt
+Resolved 23 packages in 1.35s
+Downloading nvidia-cuda-nvrtc-cu12 (23.5MiB)
+Downloading nvidia-nccl-cu12 (179.9MiB)
+Downloading torch (732.9MiB)
+Downloading nvidia-cufft-cu12 (201.7MiB)
+Downloading nvidia-cublas-cu12 (346.6MiB)
+Downloading nvidia-cudnn-cu12 (634.0MiB)
+Downloading sympy (5.9MiB)
+Downloading nvidia-cuda-cupti-cu12 (13.2MiB)
+Downloading triton (159.0MiB)
+Downloading nvidia-cusolver-cu12 (122.0MiB)
+Downloading nvidia-cusparse-cu12 (197.8MiB)
+Downloading nvidia-cusparselt-cu12 (143.1MiB)
+Downloading networkx (2.0MiB)
+Downloading nvidia-nvjitlink-cu12 (20.1MiB)
+Downloading nvidia-curand-cu12 (53.7MiB)
+ Downloaded nvidia-cuda-cupti-cu12
+ Downloaded nvidia-cuda-nvrtc-cu12
+ Downloaded networkx
+ Downloaded nvidia-nvjitlink-cu12
+ Downloaded triton
+ Downloaded nvidia-curand-cu12
+ Downloaded nvidia-cudnn-cu12
+ Downloaded sympy
+ Downloaded nvidia-cusolver-cu12
+ Downloaded nvidia-nccl-cu12
+ Downloaded nvidia-cusparselt-cu12
+ Downloaded nvidia-cufft-cu12
+ Downloaded nvidia-cusparse-cu12
+ Downloaded nvidia-cublas-cu12
+ Downloaded torch
+Prepared 23 packages in 2m 22s
+Installed 23 packages in 1m 16s
+ + filelock==4.2.4
+ + fsspec==2026.9.0
+ + jinja2==3.1.6
+ + markupsafe==3.0.3
+ + mpmath==1.3.0
+ + networkx==3.6.1
+ + nvidia-cublas-cu12==12.4.5.8
+ + nvidia-cuda-cupti-cu12==12.4.127
+ + nvidia-cuda-nvrtc-cu12==12.4.127
+ + nvidia-cuda-runtime-cu12==12.4.127
+ + nvidia-cudnn-cu12==9.1.0.70
+ + nvidia-cufft-cu12==11.2.1.3
+ + nvidia-curand-cu12==10.3.5.147
+ + nvidia-cusolver-cu12==11.6.1.9
+ + nvidia-cusparse-cu12==12.3.1.170
+ + nvidia-cusparselt-cu12==0.6.2
+ + nvidia-nccl-cu12==2.21.5
+ + nvidia-nvjitlink-cu12==12.4.127
+ + nvidia-nvtx-cu12==12.4.127
+ + sympy==1.13.1
+ + torch==2.6.0+cu124
+ + triton==3.2.0
+ + typing-extensions==4.16.0
+Using Python 3.11.18 environment at: /shared/home/dyb587/.conda/envs/mamba-opt
+Resolved 1 package in 4.91s
+Downloading mamba-ssm (308.7MiB)
+ Downloaded mamba-ssm
+Prepared 1 package in 6.05s
+Installed 1 package in 410ms
+ + mamba-ssm==2.2.4+cu12torch2.6cxx11abifalse (from https://github.com/state-spaces/mamba/releases/download/v2.2.4/mamba_ssm-2.2.4+cu12torch2.6cxx11abiFALSE-cp311-cp311-linux_x86_64.whl)
+Using Python 3.11.18 environment at: /shared/home/dyb587/.conda/envs/mamba-opt
+Resolved 36 packages in 1.40s
+Downloading tokenizers (3.2MiB)
+Downloading hf-xet (4.1MiB)
+Downloading numpy (16.1MiB)
+Downloading transformers (13.1MiB)
+Downloading pydantic-core (2.2MiB)
+Downloading pygments (1.2MiB)
+Downloading kernels (2.5MiB)
+ Downloaded pydantic-core
+ Downloaded kernels
+ Downloaded tokenizers
+ Downloaded hf-xet
+ Downloaded pygments
+ Downloaded numpy
+ Downloaded transformers
+Prepared 31 packages in 39.87s
+Installed 31 packages in 24.50s
+ + annotated-doc==0.0.7
+ + annotated-types==0.8.0
+ + anyio==4.16.0
+ + click==8.5.1
+ + einops==0.8.2
+ + h11==0.16.0
+ + hf-xet==1.8.0
+ + httpcore2==2.17.0
+ + httpx2==2.17.0
+ + huggingface-hub==2.5.0
+ + idna==3.20
+ + kernels==0.19.1
+ + markdown-it-py==4.3.0
+ + mdurl==0.1.2
+ + ninja==1.13.2
+ + numpy==2.4.6
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + pygments==2.21.0
+ + pyyaml==6.0.4
+ + regex==2026.11.30
+ + rich==15.0.0
+ + safetensors==0.8.0
+ + shellingham==1.5.4
+ + tokenizers==0.23.3
+ + tomlkit==0.15.3
+ + tqdm==4.70.1
+ + transformers==5.25.1
+ + truststore==0.10.5
+ + typer==0.29.3
+ + typing-inspection==0.4.5
+Traceback (most recent call last):
+  File "<string>", line 12, in <module>
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/mamba_ssm/__init__.py", line 6, in <module>
+    from mamba_ssm.models.mixer_seq_simple import MambaLMHeadModel
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/mamba_ssm/models/mixer_seq_simple.py", line 20, in <module>
+    from mamba_ssm.utils.generation import GenerationMixin
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/mamba_ssm/utils/generation.py", line 14, in <module>
+    from transformers.generation import GreedySearchDecoderOnlyOutput, SampleDecoderOnlyOutput, TextStreamer
+ImportError: cannot import name 'GreedySearchDecoderOnlyOutput' from 'transformers.generation' (/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/transformers/generation/__init__.py)

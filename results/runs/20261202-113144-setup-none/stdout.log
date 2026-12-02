@@ -1,0 +1,32 @@
+=== Current torch ===
+torch: 2.15.0+cu132, cuda: 13.2
+=== Removing incompatible packages ===
+Found existing installation: torchvision 0.21.0+cu124
+Uninstalling torchvision-0.21.0+cu124:
+  Successfully uninstalled torchvision-0.21.0+cu124
+Found existing installation: torchaudio 2.6.0+cu124
+Uninstalling torchaudio-2.6.0+cu124:
+  Successfully uninstalled torchaudio-2.6.0+cu124
+Found existing installation: causal_conv1d 1.7.0
+Uninstalling causal_conv1d-1.7.0:
+  Successfully uninstalled causal_conv1d-1.7.0
+Found existing installation: mamba-ssm 2.3.2.post1
+Uninstalling mamba-ssm-2.3.2.post1:
+  Successfully uninstalled mamba-ssm-2.3.2.post1
+=== Reinstalling causal-conv1d against current torch ===
+Collecting causal-conv1d
+  Using cached causal_conv1d-1.7.0-cp311-cp311-linux_x86_64.whl
+Installing collected packages: causal-conv1d
+Successfully installed causal-conv1d-1.7.0
+=== Reinstalling mamba-ssm against current torch ===
+Collecting mamba-ssm
+  Using cached mamba_ssm-2.3.2.post1-cp311-cp311-linux_x86_64.whl
+Installing collected packages: mamba-ssm
+Successfully installed mamba-ssm-2.3.2.post1
+=== Verification ===
+torch: 2.15.0+cu132
+CUDA available: True
+GPU: NVIDIA A10G
+torch.cuda.version: 13.2
+triton: 3.9.0
+causal_conv1d: 1.7.0

@@ -1,0 +1,9 @@
+{
+  "run_id": "20261202-135501-setup-none",
+  "kind": "setup",
+  "exp_id": "none",
+  "cmd": "bash env/setup_env.sh",
+  "git_sha": "f82c1eb182d8485c81557b007f6678520c8e9358",
+  "dirty": false,
+  "submit_time": "2026-12-02T13:55:11-05:00"
+}

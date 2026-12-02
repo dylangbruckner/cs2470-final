@@ -1,0 +1,161 @@
+  error: subprocess-exited-with-error
+  
+  × Building wheel for causal-conv1d (pyproject.toml) did not run successfully.
+  │ exit code: 1
+  ╰─> [148 lines of output]
+      /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/wheel/bdist_wheel.py:4: FutureWarning: The 'wheel' package is no longer the canonical location of the 'bdist_wheel' command, and will be removed in a future release. Please update to setuptools v70.1 or later which contains an integrated version of this command.
+        warn(
+      /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/dist.py:765: SetuptoolsDeprecationWarning: License classifiers are deprecated.
+      !!
+      
+              ********************************************************************************
+              Please consider removing the following classifiers in favor of a SPDX license expression:
+      
+              License :: OSI Approved :: BSD License
+      
+              See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+              ********************************************************************************
+      
+      !!
+        self._finalize_license_expression()
+      
+      
+      torch.__version__  = 2.6.0+cu124
+      
+      
+      running bdist_wheel
+      Guessing wheel URL:  https://github.com/Dao-AILab/causal-conv1d/releases/download/v1.4.0/causal_conv1d-1.4.0+cu122torch2.6cxx11abiFALSE-cp311-cp311-linux_x86_64.whl
+      Precompiled wheel not found. Building from source...
+      running build
+      running build_py
+      creating build/lib.linux-x86_64-cpython-311/causal_conv1d
+      copying causal_conv1d/causal_conv1d_varlen.py -> build/lib.linux-x86_64-cpython-311/causal_conv1d
+      copying causal_conv1d/causal_conv1d_interface.py -> build/lib.linux-x86_64-cpython-311/causal_conv1d
+      copying causal_conv1d/__init__.py -> build/lib.linux-x86_64-cpython-311/causal_conv1d
+      running build_ext
+      /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/torch/utils/cpp_extension.py:458: UserWarning: There are no g++ version bounds defined for CUDA version 12.4
+        warnings.warn(f'There are no {compiler_name} version bounds defined for CUDA version {cuda_str_version}')
+      building 'causal_conv1d_cuda' extension
+      Emitting ninja build file /tmp/pip-install-ny119v7h/causal-conv1d_57adc258af5e414d8aa726140c4f7d68/build/temp.linux-x86_64-cpython-311/build.ninja...
+      Compiling objects...
+      Allowing ninja to set a default number of workers... (overridable by setting the environment variable MAX_JOBS=N)
+      ninja: error: '/tmp/pip-install-ny119v7h/causal-conv1d_57adc258af5e414d8aa726140c4f7d68/csrc/causal_conv1d.cpp', needed by '/tmp/pip-install-ny119v7h/causal-conv1d_57adc258af5e414d8aa726140c4f7d68/build/temp.linux-x86_64-cpython-311/csrc/causal_conv1d.o', missing and no known rule to make it
+      Traceback (most recent call last):
+        File "<string>", line 309, in run
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/urllib/request.py", line 241, in urlretrieve
+          with contextlib.closing(urlopen(url, data)) as fp:
+                                  ^^^^^^^^^^^^^^^^^^
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/urllib/request.py", line 216, in urlopen
+          return opener.open(url, data, timeout)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/urllib/request.py", line 525, in open
+          response = meth(req, response)
+                     ^^^^^^^^^^^^^^^^^^^
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/urllib/request.py", line 634, in http_response
+          response = self.parent.error(
+                     ^^^^^^^^^^^^^^^^^^
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/urllib/request.py", line 563, in error
+          return self._call_chain(*args)
+                 ^^^^^^^^^^^^^^^^^^^^^^^
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/urllib/request.py", line 496, in _call_chain
+          result = func(*args)
+                   ^^^^^^^^^^^
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/urllib/request.py", line 643, in http_error_default
+          raise HTTPError(req.full_url, code, msg, hdrs, fp)
+      urllib.error.HTTPError: HTTP Error 404: Not Found
+      
+      During handling of the above exception, another exception occurred:
+      
+      Traceback (most recent call last):
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/torch/utils/cpp_extension.py", line 2209, in _run_ninja_build
+          subprocess.run(
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/subprocess.py", line 571, in run
+          raise CalledProcessError(retcode, process.args,
+      subprocess.CalledProcessError: Command '['ninja', '-v']' returned non-zero exit status 1.
+      
+      The above exception was the direct cause of the following exception:
+      
+      Traceback (most recent call last):
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 389, in <module>
+          main()
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 373, in main
+          json_out["return_val"] = hook(**hook_input["kwargs"])
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/pip/_vendor/pyproject_hooks/_in_process/_in_process.py", line 280, in build_wheel
+          return _build_backend().build_wheel(
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/build_meta.py", line 441, in build_wheel
+          return _build(['bdist_wheel', '--dist-info-dir', str(metadata_directory)])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/build_meta.py", line 429, in _build
+          return self._build_with_temp_dir(
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/build_meta.py", line 410, in _build_with_temp_dir
+          self.run_setup()
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/build_meta.py", line 520, in run_setup
+          super().run_setup(setup_script=setup_script)
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/build_meta.py", line 317, in run_setup
+          exec(code, locals())  # noqa: S102 # exec is intentional here
+          ^^^^^^^^^^^^^^^^^^^^
+        File "<string>", line 329, in <module>
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/__init__.py", line 117, in setup
+          return distutils.core.setup(**attrs)  # type: ignore[return-value]
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/_distutils/core.py", line 168, in setup
+          return run_commands(dist)
+                 ^^^^^^^^^^^^^^^^^^
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/_distutils/core.py", line 184, in run_commands
+          dist.run_commands()
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/_distutils/dist.py", line 1028, in run_commands
+          self.run_command(cmd)
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/dist.py", line 1106, in run_command
+          super().run_command(command)
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/_distutils/dist.py", line 1047, in run_command
+          cmd_obj.run()
+        File "<string>", line 326, in run
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/command/bdist_wheel.py", line 454, in run
+          self.run_command("build")
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/_distutils/cmd.py", line 342, in run_command
+          self.distribution.run_command(command)
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/dist.py", line 1106, in run_command
+          super().run_command(command)
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/_distutils/dist.py", line 1047, in run_command
+          cmd_obj.run()
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/_distutils/command/build.py", line 137, in run
+          self.run_command(cmd_name)
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/_distutils/cmd.py", line 342, in run_command
+          self.distribution.run_command(command)
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/dist.py", line 1106, in run_command
+          super().run_command(command)
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/_distutils/dist.py", line 1047, in run_command
+          cmd_obj.run()
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/command/build_ext.py", line 108, in run
+          _build_ext.run(self)
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/_distutils/command/build_ext.py", line 382, in run
+          self.build_extensions()
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/torch/utils/cpp_extension.py", line 900, in build_extensions
+          build_ext.build_extensions(self)
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/_distutils/command/build_ext.py", line 498, in build_extensions
+          self._build_extensions_serial()
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/_distutils/command/build_ext.py", line 524, in _build_extensions_serial
+          self.build_extension(ext)
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/command/build_ext.py", line 273, in build_extension
+          _build_ext.build_extension(self, ext)
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/setuptools/_distutils/command/build_ext.py", line 585, in build_extension
+          objects = self.compiler.compile(
+                    ^^^^^^^^^^^^^^^^^^^^^^
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/torch/utils/cpp_extension.py", line 713, in unix_wrap_ninja_compile
+          _write_ninja_file_and_compile_objects(
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/torch/utils/cpp_extension.py", line 1869, in _write_ninja_file_and_compile_objects
+          _run_ninja_build(
+        File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/torch/utils/cpp_extension.py", line 2225, in _run_ninja_build
+          raise RuntimeError(message) from e
+      RuntimeError: Error compiling objects for extension
+      [end of output]
+  
+  note: This error originates from a subprocess, and is likely not a problem with pip.
+  ERROR: Failed building wheel for causal-conv1d
+error: failed-wheel-build-for-install
+
+× Failed to build installable wheels for some pyproject.toml based projects
+╰─> causal-conv1d

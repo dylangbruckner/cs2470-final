@@ -1,0 +1,12 @@
+nvcc: Build cuda_12.4.r12.4/compiler.34097967_0
+torch: 2.6.0+cu124
+Requirement already satisfied: numpy in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (2.4.6)
+Requirement already satisfied: einops in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (0.8.2)
+Requirement already satisfied: packaging in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (26.4)
+=== Building mamba-ssm from patched source ===
+Collecting mamba-ssm==2.2.2
+  Using cached mamba_ssm-2.2.2.tar.gz (85 kB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'error'

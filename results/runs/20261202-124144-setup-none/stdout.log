@@ -1,0 +1,337 @@
+=== Installing cuda-toolkit 12.4 via conda for compilation ===
+conda-forge/linux-64                                        Using cache
+conda-forge/noarch                                          Using cache
+
+Pinned packages:
+
+  - python=3.11
+
+
+Transaction
+
+  Prefix: /shared/home/dyb587/.conda/envs/mamba-opt
+
+  Updating specs:
+
+   - cuda-toolkit
+
+
+  Package                       Version  Build  Channel                       Size
+────────────────────────────────────────────────────────────────────────────────────
+  Install:
+────────────────────────────────────────────────────────────────────────────────────
+
+  + cuda-cccl                  12.4.127  0      nvidia/label/cuda-12.4.1       1MB
+  + cuda-command-line-tools      12.4.1  0      nvidia/label/cuda-12.4.1       2kB
+  + cuda-compiler                12.4.1  0      nvidia/label/cuda-12.4.1       2kB
+  + cuda-cudart                12.4.127  0      nvidia/label/cuda-12.4.1     203kB
+  + cuda-cudart-dev            12.4.127  0      nvidia/label/cuda-12.4.1     423kB
+  + cuda-cudart-static         12.4.127  0      nvidia/label/cuda-12.4.1       1MB
+  + cuda-cuobjdump             12.4.127  0      nvidia/label/cuda-12.4.1     309kB
+  + cuda-cupti                 12.4.127  0      nvidia/label/cuda-12.4.1      17MB
+  + cuda-cupti-static          12.4.127  0      nvidia/label/cuda-12.4.1      12MB
+  + cuda-cuxxfilt              12.4.127  0      nvidia/label/cuda-12.4.1     303kB
+  + cuda-documentation         12.4.127  0      nvidia/label/cuda-12.4.1      92kB
+  + cuda-driver-dev            12.4.127  0      nvidia/label/cuda-12.4.1      19kB
+  + cuda-gdb                   12.4.127  0      nvidia/label/cuda-12.4.1       6MB
+  + cuda-libraries               12.4.1  0      nvidia/label/cuda-12.4.1       2kB
+  + cuda-libraries-dev           12.4.1  0      nvidia/label/cuda-12.4.1       2kB
+  + cuda-libraries-static        12.4.1  0      nvidia/label/cuda-12.4.1       2kB
+  + cuda-nsight                12.4.127  0      nvidia/label/cuda-12.4.1     119MB
+  + cuda-nsight-compute          12.4.1  0      nvidia/label/cuda-12.4.1       2kB
+  + cuda-nvcc                  12.4.131  0      nvidia/label/cuda-12.4.1      66MB
+  + cuda-nvdisasm              12.4.127  0      nvidia/label/cuda-12.4.1      50MB
+  + cuda-nvml-dev              12.4.127  0      nvidia/label/cuda-12.4.1     182kB
+  + cuda-nvprof                12.4.127  0      nvidia/label/cuda-12.4.1       5MB
+  + cuda-nvprune               12.4.127  0      nvidia/label/cuda-12.4.1      67kB
+  + cuda-nvrtc                 12.4.127  0      nvidia/label/cuda-12.4.1      22MB
+  + cuda-nvrtc-dev             12.4.127  0      nvidia/label/cuda-12.4.1      13kB
+  + cuda-nvrtc-static          12.4.127  0      nvidia/label/cuda-12.4.1      23MB
+  + cuda-nvtx                  12.4.127  0      nvidia/label/cuda-12.4.1      59kB
+  + cuda-nvvp                  12.4.127  0      nvidia/label/cuda-12.4.1     120MB
+  + cuda-opencl                12.4.127  0      nvidia/label/cuda-12.4.1      12kB
+  + cuda-opencl-dev            12.4.127  0      nvidia/label/cuda-12.4.1      73kB
+  + cuda-profiler-api          12.4.127  0      nvidia/label/cuda-12.4.1      19kB
+  + cuda-sanitizer-api         12.4.127  0      nvidia/label/cuda-12.4.1      18MB
+  + cuda-toolkit                 12.4.1  0      nvidia/label/cuda-12.4.1       2kB
+  + cuda-tools                   12.4.1  0      nvidia/label/cuda-12.4.1       2kB
+  + cuda-visual-tools            12.4.1  0      nvidia/label/cuda-12.4.1       2kB
+  + gds-tools                   1.9.1.3  0      nvidia/label/cuda-12.4.1      43MB
+  + libcublas                  12.4.5.8  0      nvidia/label/cuda-12.4.1     324MB
+  + libcublas-dev              12.4.5.8  0      nvidia/label/cuda-12.4.1      77kB
+  + libcublas-static           12.4.5.8  0      nvidia/label/cuda-12.4.1     368MB
+  + libcufft                   11.2.1.3  0      nvidia/label/cuda-12.4.1     200MB
+  + libcufft-dev               11.2.1.3  0      nvidia/label/cuda-12.4.1      15kB
+  + libcufft-static            11.2.1.3  0      nvidia/label/cuda-12.4.1     402MB
+  + libcufile                   1.9.1.3  0      nvidia/label/cuda-12.4.1       1MB
+  + libcufile-dev               1.9.1.3  0      nvidia/label/cuda-12.4.1      15kB
+  + libcufile-static            1.9.1.3  0      nvidia/label/cuda-12.4.1       4MB
+  + libcurand                10.3.5.147  0      nvidia/label/cuda-12.4.1      54MB
+  + libcurand-dev            10.3.5.147  0      nvidia/label/cuda-12.4.1     461kB
+  + libcurand-static         10.3.5.147  0      nvidia/label/cuda-12.4.1      55MB
+  + libcusolver                11.6.1.9  0      nvidia/label/cuda-12.4.1     120MB
+  + libcusolver-dev            11.6.1.9  0      nvidia/label/cuda-12.4.1      50kB
+  + libcusolver-static         11.6.1.9  0      nvidia/label/cuda-12.4.1      80MB
+  + libcusparse              12.3.1.170  0      nvidia/label/cuda-12.4.1     188MB
+  + libcusparse-dev          12.3.1.170  0      nvidia/label/cuda-12.4.1     187MB
+  + libcusparse-static       12.3.1.170  0      nvidia/label/cuda-12.4.1     194MB
+  + libnpp                    12.2.5.30  0      nvidia/label/cuda-12.4.1     150MB
+  + libnpp-dev                12.2.5.30  0      nvidia/label/cuda-12.4.1     552kB
+  + libnpp-static             12.2.5.30  0      nvidia/label/cuda-12.4.1     146MB
+  + libnvfatbin                12.4.127  0      nvidia/label/cuda-12.4.1     877kB
+  + libnvfatbin-dev            12.4.127  0      nvidia/label/cuda-12.4.1     702kB
+  + libnvjitlink               12.4.127  0      nvidia/label/cuda-12.4.1      19MB
+  + libnvjitlink-dev           12.4.127  0      nvidia/label/cuda-12.4.1      19MB
+  + libnvjpeg                12.3.1.117  0      nvidia/label/cuda-12.4.1       3MB
+  + libnvjpeg-dev            12.3.1.117  0      nvidia/label/cuda-12.4.1      13kB
+  + libnvjpeg-static         12.3.1.117  0      nvidia/label/cuda-12.4.1       3MB
+  + nsight-compute           2024.1.1.4  0      nvidia/label/cuda-12.4.1     700MB
+
+  Summary:
+
+  Install: 65 packages
+
+  Total download: 4GB
+
+────────────────────────────────────────────────────────────────────────────────────
+
+
+
+Transaction starting
+Linking cuda-documentation-12.4.127-0
+Linking cuda-nvml-dev-12.4.127-0
+Linking cuda-cccl-12.4.127-0
+Linking cuda-driver-dev-12.4.127-0
+Linking cuda-profiler-api-12.4.127-0
+Linking cuda-cudart-12.4.127-0
+Linking cuda-nvrtc-12.4.127-0
+Linking cuda-opencl-12.4.127-0
+Linking libcublas-12.4.5.8-0
+Linking libcufft-11.2.1.3-0
+Linking libcufile-1.9.1.3-0
+Linking libcurand-10.3.5.147-0
+Linking libcusolver-11.6.1.9-0
+Linking libcusparse-12.3.1.170-0
+Linking libnpp-12.2.5.30-0
+Linking libnvfatbin-12.4.127-0
+Linking libnvjitlink-12.4.127-0
+Linking libnvjpeg-12.3.1.117-0
+Linking cuda-cupti-12.4.127-0
+Linking cuda-cuobjdump-12.4.127-0
+Linking cuda-cuxxfilt-12.4.127-0
+Linking cuda-nvcc-12.4.131-0
+Linking cuda-nvprune-12.4.127-0
+Linking cuda-gdb-12.4.127-0
+Linking cuda-nvdisasm-12.4.127-0
+Linking cuda-nvprof-12.4.127-0
+Linking cuda-nvtx-12.4.127-0
+Linking cuda-sanitizer-api-12.4.127-0
+Linking nsight-compute-2024.1.1.4-0
+Linking cuda-nsight-12.4.127-0
+Linking cuda-cudart-dev-12.4.127-0
+Linking cuda-nvrtc-dev-12.4.127-0
+Linking cuda-opencl-dev-12.4.127-0
+Linking libcublas-dev-12.4.5.8-0
+Linking libcufft-dev-11.2.1.3-0
+Linking gds-tools-1.9.1.3-0
+Linking libcufile-dev-1.9.1.3-0
+Linking libcurand-dev-10.3.5.147-0
+Linking libcusolver-dev-11.6.1.9-0
+Linking libcusparse-dev-12.3.1.170-0
+Linking libnpp-dev-12.2.5.30-0
+Linking libnvfatbin-dev-12.4.127-0
+Linking libnvjitlink-dev-12.4.127-0
+Linking libnvjpeg-dev-12.3.1.117-0
+Linking cuda-libraries-12.4.1-0
+Linking cuda-cupti-static-12.4.127-0
+Linking cuda-compiler-12.4.1-0
+Linking cuda-nvvp-12.4.127-0
+Linking cuda-command-line-tools-12.4.1-0
+Linking cuda-nsight-compute-12.4.1-0
+Linking cuda-cudart-static-12.4.127-0
+Linking cuda-nvrtc-static-12.4.127-0
+Linking libcublas-static-12.4.5.8-0
+Linking libcufft-static-11.2.1.3-0
+Linking libcufile-static-1.9.1.3-0
+Linking libcurand-static-10.3.5.147-0
+Linking libcusolver-static-11.6.1.9-0
+Linking libcusparse-static-12.3.1.170-0
+Linking libnpp-static-12.2.5.30-0
+Linking libnvjpeg-static-12.3.1.117-0
+Linking cuda-libraries-dev-12.4.1-0
+Linking cuda-libraries-static-12.4.1-0
+Linking cuda-visual-tools-12.4.1-0
+Linking cuda-tools-12.4.1-0
+Linking cuda-toolkit-12.4.1-0
+
+Transaction finished
+
+nvcc version:
+nvcc: NVIDIA (R) Cuda compiler driver
+Copyright (c) 2005-2024 NVIDIA Corporation
+Built on Thu_Mar_28_02:18:24_PDT_2024
+Cuda compilation tools, release 12.4, V12.4.131
+Build cuda_12.4.r12.4/compiler.34097967_0
+=== Current torch ===
+torch: 2.6.0+cu124, cuda: 12.4
+=== Installing causal-conv1d ===
+Requirement already satisfied: causal-conv1d in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (1.7.0)
+Requirement already satisfied: torch in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from causal-conv1d) (2.6.0+cu124)
+Requirement already satisfied: packaging in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from causal-conv1d) (26.4)
+Requirement already satisfied: ninja in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from causal-conv1d) (1.13.2)
+Requirement already satisfied: filelock in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (4.2.4)
+Requirement already satisfied: typing-extensions>=4.10.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (4.16.0)
+Requirement already satisfied: networkx in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (3.6.1)
+Requirement already satisfied: jinja2 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (3.1.6)
+Requirement already satisfied: fsspec in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (2026.9.0)
+Requirement already satisfied: nvidia-cuda-nvrtc-cu12==12.4.127 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (12.4.127)
+Requirement already satisfied: nvidia-cuda-runtime-cu12==12.4.127 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (12.4.127)
+Requirement already satisfied: nvidia-cuda-cupti-cu12==12.4.127 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (12.4.127)
+Requirement already satisfied: nvidia-cudnn-cu12==9.1.0.70 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (9.1.0.70)
+Requirement already satisfied: nvidia-cublas-cu12==12.4.5.8 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (12.4.5.8)
+Requirement already satisfied: nvidia-cufft-cu12==11.2.1.3 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (11.2.1.3)
+Requirement already satisfied: nvidia-curand-cu12==10.3.5.147 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (10.3.5.147)
+Requirement already satisfied: nvidia-cusolver-cu12==11.6.1.9 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (11.6.1.9)
+Requirement already satisfied: nvidia-cusparse-cu12==12.3.1.170 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (12.3.1.170)
+Requirement already satisfied: nvidia-cusparselt-cu12==0.6.2 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (0.6.2)
+Requirement already satisfied: nvidia-nccl-cu12==2.21.5 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (2.21.5)
+Requirement already satisfied: nvidia-nvtx-cu12==12.4.127 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (12.4.127)
+Requirement already satisfied: nvidia-nvjitlink-cu12==12.4.127 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (12.4.127)
+Requirement already satisfied: triton==3.2.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (3.2.0)
+Requirement already satisfied: sympy==1.13.1 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->causal-conv1d) (1.13.1)
+Requirement already satisfied: mpmath<1.4,>=1.1.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from sympy==1.13.1->torch->causal-conv1d) (1.3.0)
+Requirement already satisfied: MarkupSafe>=2.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from jinja2->torch->causal-conv1d) (3.0.3)
+=== Installing mamba-ssm 2.2.2 ===
+Collecting mamba-ssm==2.2.2
+  Downloading mamba_ssm-2.2.2.tar.gz (85 kB)
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Requirement already satisfied: torch in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from mamba-ssm==2.2.2) (2.6.0+cu124)
+Requirement already satisfied: packaging in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from mamba-ssm==2.2.2) (26.4)
+Requirement already satisfied: ninja in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from mamba-ssm==2.2.2) (1.13.2)
+Collecting einops (from mamba-ssm==2.2.2)
+  Downloading einops-0.8.2-py3-none-any.whl.metadata (13 kB)
+Requirement already satisfied: triton in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from mamba-ssm==2.2.2) (3.2.0)
+Collecting transformers (from mamba-ssm==2.2.2)
+  Downloading transformers-5.25.1-py3-none-any.whl.metadata (27 kB)
+Requirement already satisfied: filelock in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (4.2.4)
+Requirement already satisfied: typing-extensions>=4.10.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (4.16.0)
+Requirement already satisfied: networkx in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (3.6.1)
+Requirement already satisfied: jinja2 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (3.1.6)
+Requirement already satisfied: fsspec in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (2026.9.0)
+Requirement already satisfied: nvidia-cuda-nvrtc-cu12==12.4.127 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (12.4.127)
+Requirement already satisfied: nvidia-cuda-runtime-cu12==12.4.127 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (12.4.127)
+Requirement already satisfied: nvidia-cuda-cupti-cu12==12.4.127 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (12.4.127)
+Requirement already satisfied: nvidia-cudnn-cu12==9.1.0.70 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (9.1.0.70)
+Requirement already satisfied: nvidia-cublas-cu12==12.4.5.8 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (12.4.5.8)
+Requirement already satisfied: nvidia-cufft-cu12==11.2.1.3 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (11.2.1.3)
+Requirement already satisfied: nvidia-curand-cu12==10.3.5.147 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (10.3.5.147)
+Requirement already satisfied: nvidia-cusolver-cu12==11.6.1.9 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (11.6.1.9)
+Requirement already satisfied: nvidia-cusparse-cu12==12.3.1.170 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (12.3.1.170)
+Requirement already satisfied: nvidia-cusparselt-cu12==0.6.2 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (0.6.2)
+Requirement already satisfied: nvidia-nccl-cu12==2.21.5 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (2.21.5)
+Requirement already satisfied: nvidia-nvtx-cu12==12.4.127 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (12.4.127)
+Requirement already satisfied: nvidia-nvjitlink-cu12==12.4.127 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (12.4.127)
+Requirement already satisfied: sympy==1.13.1 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from torch->mamba-ssm==2.2.2) (1.13.1)
+Requirement already satisfied: mpmath<1.4,>=1.1.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from sympy==1.13.1->torch->mamba-ssm==2.2.2) (1.3.0)
+Requirement already satisfied: MarkupSafe>=2.0 in /shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages (from jinja2->torch->mamba-ssm==2.2.2) (3.0.3)
+Collecting huggingface-hub<3.0,>=2.4.0 (from transformers->mamba-ssm==2.2.2)
+  Downloading huggingface_hub-2.5.0-py3-none-any.whl.metadata (16 kB)
+Collecting numpy>=1.17 (from transformers->mamba-ssm==2.2.2)
+  Downloading numpy-2.4.6-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (6.6 kB)
+Collecting pyyaml>=5.1 (from transformers->mamba-ssm==2.2.2)
+  Downloading pyyaml-6.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.3 kB)
+Collecting regex>=2025.10.22 (from transformers->mamba-ssm==2.2.2)
+  Downloading regex-2026.11.30-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (40 kB)
+Collecting tokenizers<0.24.0,>=0.23.1 (from transformers->mamba-ssm==2.2.2)
+  Downloading tokenizers-0.23.3-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (9.8 kB)
+Collecting typer (from transformers->mamba-ssm==2.2.2)
+  Downloading typer-0.29.3-py3-none-any.whl.metadata (16 kB)
+Collecting safetensors>=0.8.0 (from transformers->mamba-ssm==2.2.2)
+  Downloading safetensors-0.8.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (4.2 kB)
+Collecting tqdm>=4.60 (from transformers->mamba-ssm==2.2.2)
+  Downloading tqdm-4.70.1-py3-none-any.whl.metadata (57 kB)
+Collecting kernels<0.20,>=0.19.1 (from transformers->mamba-ssm==2.2.2)
+  Downloading kernels-0.19.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (3.2 kB)
+Collecting click<9.0.0,>=8.4.2 (from huggingface-hub<3.0,>=2.4.0->transformers->mamba-ssm==2.2.2)
+  Downloading click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+Collecting hf-xet<2.0.0,>=1.6.0 (from huggingface-hub<3.0,>=2.4.0->transformers->mamba-ssm==2.2.2)
+  Downloading hf_xet-1.8.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (4.9 kB)
+Collecting httpx2<3,>=2.0.0 (from huggingface-hub<3.0,>=2.4.0->transformers->mamba-ssm==2.2.2)
+  Downloading httpx2-2.17.0-py3-none-any.whl.metadata (12 kB)
+Collecting anyio>=4.10 (from httpx2<3,>=2.0.0->huggingface-hub<3.0,>=2.4.0->transformers->mamba-ssm==2.2.2)
+  Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+Collecting httpcore2==2.17.0 (from httpx2<3,>=2.0.0->huggingface-hub<3.0,>=2.4.0->transformers->mamba-ssm==2.2.2)
+  Downloading httpcore2-2.17.0-py3-none-any.whl.metadata (29 kB)
+Collecting idna>=3.18 (from httpx2<3,>=2.0.0->huggingface-hub<3.0,>=2.4.0->transformers->mamba-ssm==2.2.2)
+  Downloading idna-3.20-py3-none-any.whl.metadata (7.2 kB)
+Collecting truststore>=0.10 (from httpx2<3,>=2.0.0->huggingface-hub<3.0,>=2.4.0->transformers->mamba-ssm==2.2.2)
+  Downloading truststore-0.10.5-py3-none-any.whl.metadata (4.5 kB)
+Collecting h11>=0.16 (from httpcore2==2.17.0->httpx2<3,>=2.0.0->huggingface-hub<3.0,>=2.4.0->transformers->mamba-ssm==2.2.2)
+  Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+Collecting tomlkit>=0.13.3 (from kernels<0.20,>=0.19.1->transformers->mamba-ssm==2.2.2)
+  Downloading tomlkit-0.15.3-py3-none-any.whl.metadata (3.4 kB)
+Collecting pydantic>=2.5.3 (from typer->transformers->mamba-ssm==2.2.2)
+  Downloading pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)
+Collecting shellingham>=1.3.0 (from typer->transformers->mamba-ssm==2.2.2)
+  Downloading shellingham-1.5.4-py2.py3-none-any.whl.metadata (3.5 kB)
+Collecting rich>=13.8.0 (from typer->transformers->mamba-ssm==2.2.2)
+  Downloading rich-15.0.0-py3-none-any.whl.metadata (18 kB)
+Collecting annotated-doc>=0.0.2 (from typer->transformers->mamba-ssm==2.2.2)
+  Downloading annotated_doc-0.0.7-py3-none-any.whl.metadata (6.4 kB)
+Collecting annotated-types>=0.6.0 (from pydantic>=2.5.3->typer->transformers->mamba-ssm==2.2.2)
+  Downloading annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+Collecting pydantic-core==2.50.5 (from pydantic>=2.5.3->typer->transformers->mamba-ssm==2.2.2)
+  Downloading pydantic_core-2.50.5-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (6.6 kB)
+Collecting typing-inspection>=0.4.4 (from pydantic>=2.5.3->typer->transformers->mamba-ssm==2.2.2)
+  Downloading typing_inspection-0.4.5-py3-none-any.whl.metadata (2.6 kB)
+Collecting markdown-it-py>=2.2.0 (from rich>=13.8.0->typer->transformers->mamba-ssm==2.2.2)
+  Downloading markdown_it_py-4.3.0-py3-none-any.whl.metadata (7.9 kB)
+Collecting pygments<3.0.0,>=2.13.0 (from rich>=13.8.0->typer->transformers->mamba-ssm==2.2.2)
+  Downloading pygments-2.21.0-py3-none-any.whl.metadata (2.5 kB)
+Collecting mdurl~=0.1 (from markdown-it-py>=2.2.0->rich>=13.8.0->typer->transformers->mamba-ssm==2.2.2)
+  Downloading mdurl-0.1.2-py3-none-any.whl.metadata (1.6 kB)
+Downloading einops-0.8.2-py3-none-any.whl (65 kB)
+Downloading transformers-5.25.1-py3-none-any.whl (13.8 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 13.8/13.8 MB 58.2 MB/s  0:00:00
+Downloading huggingface_hub-2.5.0-py3-none-any.whl (863 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 863.6/863.6 kB 81.2 MB/s  0:00:00
+Downloading click-8.5.1-py3-none-any.whl (126 kB)
+Downloading hf_xet-1.8.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (4.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.3/4.3 MB 69.8 MB/s  0:00:00
+Downloading httpx2-2.17.0-py3-none-any.whl (100 kB)
+Downloading httpcore2-2.17.0-py3-none-any.whl (86 kB)
+Downloading kernels-0.19.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (2.7 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.7/2.7 MB 72.4 MB/s  0:00:00
+Downloading tokenizers-0.23.3-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (3.4 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.4/3.4 MB 81.6 MB/s  0:00:00
+Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+Downloading idna-3.20-py3-none-any.whl (69 kB)
+Downloading numpy-2.4.6-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (16.9 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 16.9/16.9 MB 81.6 MB/s  0:00:00
+Downloading pyyaml-6.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (828 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 828.0/828.0 kB 82.7 MB/s  0:00:00
+Downloading regex-2026.11.30-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (813 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 813.5/813.5 kB 83.8 MB/s  0:00:00
+Downloading safetensors-0.8.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (516 kB)
+Downloading tomlkit-0.15.3-py3-none-any.whl (55 kB)
+Downloading tqdm-4.70.1-py3-none-any.whl (80 kB)
+Downloading truststore-0.10.5-py3-none-any.whl (19 kB)
+Downloading typer-0.29.3-py3-none-any.whl (121 kB)
+Downloading annotated_doc-0.0.7-py3-none-any.whl (5.3 kB)
+Downloading pydantic-2.14.4-py3-none-any.whl (494 kB)
+Downloading pydantic_core-2.50.5-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (2.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.3/2.3 MB 83.8 MB/s  0:00:00
+Downloading annotated_types-0.8.0-py3-none-any.whl (13 kB)
+Downloading rich-15.0.0-py3-none-any.whl (310 kB)
+Downloading pygments-2.21.0-py3-none-any.whl (1.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.3/1.3 MB 79.8 MB/s  0:00:00
+Downloading markdown_it_py-4.3.0-py3-none-any.whl (96 kB)
+Downloading mdurl-0.1.2-py3-none-any.whl (10.0 kB)
+Downloading shellingham-1.5.4-py2.py3-none-any.whl (9.8 kB)
+Downloading typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+Building wheels for collected packages: mamba-ssm
+  Building wheel for mamba-ssm (pyproject.toml): started
+  Building wheel for mamba-ssm (pyproject.toml): finished with status 'error'
+Failed to build mamba-ssm
