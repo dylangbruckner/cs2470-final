@@ -32,3 +32,10 @@
 - causal-conv1d: v1.7.0 ABI mismatch with torch 2.6.0 (cxx11abiFALSE vs TRUE); v1.5.0/1.4.0 build failures with CUDA 13.0. Skipped — only needed for e2e stretch goal.
 - Building from source with conda cuda-toolkit 12.4: works for mamba-ssm but contaminates the env with conflicting nvidia packages. Using prebuilt wheel avoids this entirely.  
 **Consequences:** Clean env, fast install (~5 min via uv), prebuilt CUDA kernels for both sm_86 and sm_89. ncu must be called by full path `/usr/local/cuda-13.0/bin/ncu` to avoid shadowing by conda toolkits if ever installed.
+
+## ADR-005: Worker successor via sbatch from compute node
+**Date:** 2026-12-02  
+**Context:** Queue waits on gpu partition are 1-2+ hours. Worker has 12h time limit. Submitting successor near the limit leaves a gap with no GPU. Verified: `sbatch` works from compute nodes.  
+**Decision:** Worker submits successor 3 hours before its time limit. When successor reaches state R, old worker finishes current job, stops claiming, and exits. `gpu_alloc.sh` (called by every `remote.sh submit`) is the backup: if no worker exists when submitting a job, it submits one. This covers the case where the compute-node sbatch fails.  
+**Alternatives considered:** Submitting from laptop only (rejected: requires SSH connectivity at the right time). Submitting at the last minute (rejected: 1-2h queue gap).  
+**Consequences:** Near-continuous GPU access with brief overlap of two allocations during handoff. Worker log records handoff including new node and gpu_model.

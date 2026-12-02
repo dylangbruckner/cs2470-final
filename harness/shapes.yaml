@@ -1,0 +1,16 @@
+# Main shape grid: d_inner x L x B, all with N=16
+# BF16 for u, delta, B, C, z; FP32 for A, D
+main:
+  d_inner: [1536, 2048, 4096, 5120]
+  L: [512, 2048, 8192]
+  B: [1, 8]
+  N: 16
+  dtype: bf16
+
+# d_state sweep at fixed d_inner=2048, L=2048, B=8
+dstate_sweep:
+  d_inner: 2048
+  L: 2048
+  B: 8
+  N: [16, 32, 64, 128]
+  dtype: bf16

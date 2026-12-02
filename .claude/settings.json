@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./scripts/:*)",
+      "Bash(python:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(ssh -o BatchMode=yes:*)",
+      "Edit(kernels/**)",
+      "Edit(results/**)",
+      "Edit(report/**)",
+      "Edit(CLAUDE.md)"
+    ],
+    "deny": [
+      "Edit(harness/**)",
+      "Write(harness/**)",
+      "Edit(cluster/**)",
+      "Edit(scripts/remote.sh)",
+      "Bash(git push:*)",
+      "Bash(rm -rf:*)",
+      "Bash(scancel:*)"
+    ]
+  }
+}

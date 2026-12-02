@@ -1,0 +1,17 @@
+NVIDIA_A10G:
+  arch: ampere
+  sm: 86
+  sm_count: 80
+  spec_bandwidth_gbps: 600
+  fp32_tflops: 31.2
+  shared_mem_per_sm_kb: 164
+  l2_cache_mb: 6
+
+NVIDIA_L4:
+  arch: ada
+  sm: 89
+  sm_count: 58
+  spec_bandwidth_gbps: 300
+  fp32_tflops: 30.3
+  shared_mem_per_sm_kb: 228
+  l2_cache_mb: 48
