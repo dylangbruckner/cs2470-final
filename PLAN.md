@@ -1,4 +1,4 @@
-# PLAN.md — Mamba selective-scan optimization on NVIDIA L4
+# PLAN.md — Mamba selective-scan optimization on the class cluster GPUs (NVIDIA L4 / A10G)
 
 This is the spec for Claude Code. Read it fully before doing anything. Also read `CLUSTER.md`, the course labs in `labs/`, `CLAUDE.md` (once it exists) and `results/STATE.md` (once it exists).
 
@@ -6,7 +6,16 @@ This is the spec for Claude Code. Read it fully before doing anything. Also read
 
 ## 1. Goal
 
-Write the fastest *correct* Mamba1 selective-scan **forward** kernel in Triton for the NVIDIA L4 (sm_89).
+Write the fastest *correct* Mamba1 selective-scan **forward** kernel in Triton for the class cluster's GPUs.
+
+**Every GPU node has the same Slurm label (`gpu:l4:1`), but a job may get either GPU model:**
+- **NVIDIA L4:** Ada, sm_89, about 300 GB/s spec bandwidth.
+- **NVIDIA A10G:** Ampere, sm_86, about 600 GB/s spec bandwidth.
+
+Slurm can't request a specific type: there are no features or GRES types to select on. Everything in this plan is therefore keyed by **GPU model** (§2.3, §5).
+- Never compare absolute numbers across models.
+- Never hard-code specs; read them from ncu device attributes and the per-model table in `harness/gpus.yaml`.
+- The kernel must be correct on both models, and Triton autotuning must key its configs by device.
 - Baseline to beat: the `mamba-ssm` CUDA kernel (`selective_scan_fn`).
 - Correctness oracle: `selective_scan_ref`, computed in FP32.
 
@@ -16,7 +25,7 @@ Optional stretch goals, only after the primary goal is done:
 3. End-to-end prefill speedup in mamba-130m.
 
 The CUDA kernel already fuses softplus(Δ) + bias, the discretization, the D skip connection and the z gate. Our kernel must fuse the same operations. Real wins come from:
-- tile/config tuning for sm_89 (about 100 KB shared memory per SM, 58 SMs, 300 GB/s spec bandwidth)
+- tile/config tuning per GPU model (SM count, shared memory and bandwidth differ between the L4 and the A10G)
 - `d_state` > 16
 - BF16 inputs/outputs with FP32 state accumulation
 
@@ -43,7 +52,11 @@ How things move:
 - Never run Claude, builds or heavy work on the login node. The login node only receives ssh commands for `sbatch`, `squeue`, `rsync` and file operations.
 
 ### 2.3 Cluster facts
-- **GPU partition:** `-p gpu --gres=gpu:1`, which is one NVIDIA L4.
+- **GPU partition:** `-p gpu --gres=gpu:1`.
+  - Every node is labelled `gpu:l4:1`, but the GPU is **either an L4 or an A10G**. Verified 2026-12-02: node gpu-dy-gpu-cr-7 had an A10G.
+  - Driver 580.126.20, CUDA 13.0, ncu 2025.3.1.
+  - Every run records `nvidia-smi --query-gpu=name` as `gpu_model`.
+  - Do not cancel and resubmit jobs to fish for a particular GPU type, because queue waits are long.
   - Nodes `gpu-dy-gpu-cr-[1-300]` have 8 CPUs and about 30 GB RAM each.
   - **Do not pass `--mem`.** `--mem=32G` is rejected.
   - `-c 8` takes the whole node.
@@ -76,6 +89,8 @@ How things move:
   5. Write `status.json` with `{state, exit_code, start, end, node, slurm_job_id, attempt}`.
   6. Move the job file to `done/`.
 - **One job at a time.** The GPU is never shared between measurements, so no flock is needed.
+- **The heartbeat file records** `gpu_model`, node and slurm_job_id, so `status.sh` can show which GPU the worker currently has.
+- **On start, check the GPU model.** If `results/baselines/<gpu_model>/` has no frozen baseline yet, put the baseline suite (§5) at the front of the queue before any other job. Then queue the **seeding** procedure (§8.5) for that model.
 - **Near the time limit:** when less than (longest job timeout + 10 min) remains, stop claiming jobs. If `sbatch` works from compute nodes, submit a successor worker before exiting. Otherwise `gpu_alloc.sh` restarts the worker on the next submit.
 
 ### 2.5 Laptop-side scripts
@@ -124,7 +139,8 @@ Other laptop-side scripts:
 ### 2.6 Environment
 - Conda env `mamba-opt` with Python 3.11. Environment setup runs as queued jobs (`--kind setup`), so long builds survive disconnects.
 - **torch:** choose a build whose CUDA version the installed driver supports. Check `nvidia-smi` first.
-- **causal-conv1d and mamba-ssm:** prefer prebuilt wheels that match torch. If you must build, use `TORCH_CUDA_ARCH_LIST=8.9` and an nvcc whose CUDA major version matches torch's.
+- **causal-conv1d and mamba-ssm:** prefer prebuilt wheels that match torch. If you must build, build for **both** GPU models: `TORCH_CUDA_ARCH_LIST="8.6;8.9"`, with an nvcc whose CUDA major version matches torch's. The driver supports CUDA 13.0, so a cu12.x or cu13.0 torch build both work.
+- **One env serves both GPU models.** Verify the setup on whichever model the worker has, and re-verify the first time a worker lands on the other model.
 - **`third_party/mamba`:** a git submodule of state-spaces/mamba, read-only, for reading source. Pin it to the tag of the installed mamba-ssm.
 - **Record:** `env/SETUP.md` (exact commands), `env/pip-freeze.txt`, `env/conda-env.yml`.
 
@@ -141,13 +157,13 @@ env/
 cluster/worker.sbatch  cluster/worker.sh
 harness/                # LOCKED after human review
   MANIFEST.sha256  ref.py  shapes.yaml  tolerances.json  check.py  bench.py  roofline.py
-kernels/                # scan_v000.py, scan_v001.py, ... never overwrite an existing version
+kernels/                # scan_v000.py, scan_v001.py, ... never overwrite an existing version; dispatch.py picks the best per device
 scripts/
   remote.sh gpu_alloc.sh pull_results.sh status.sh checkpoint.sh
   check.sh bench.sh profile.sh nsys.sh summarize_ncu.py sweep.py
   index_runs.py compare_runs.py verify_run.py tried.py agent_loop.sh make_figures.py
 results/
-  STATE.md  LOG.md  DECISIONS.md  TAGS.md  SCHEMA.md
+  STATE.md  LOG.md  DECISIONS.md  TAGS.md  SCHEMA.md  PORT_QUEUE.md
   experiments.jsonl  leaderboard.csv  runs_index.csv
   baselines/  (BASELINE.md, baseline_runs.json, peak.json)
   runs/<run_id>/        # mirror of $RROOT/runs
@@ -200,6 +216,11 @@ Document the schema in `results/SCHEMA.md`. Bump `schema_version` on any change.
 
 ## 5. Baselines (Phase B — before any Triton code)
 
+**Baselines are per GPU model.**
+- Everything in this section is stored under `results/baselines/<gpu_model>/`, for example `NVIDIA_L4/` and `NVIDIA_A10G/`.
+- Run the full suite on the first model the worker gets. Run it again automatically the first time a worker lands on the other model (§2.4).
+- Every comparison (G1, G3, the leaderboard, figures) uses the baseline for the run's own `gpu_model`.
+
 ### 5.1 Implementations
 1. `selective_scan_ref` in FP32. This is the correctness oracle.
 2. `selective_scan_ref` eager with BF16 inputs.
@@ -207,8 +228,11 @@ Document the schema in `results/SCHEMA.md`. Bump `schema_version` on any change.
 4. mamba-ssm CUDA `selective_scan_fn(u, delta, A, B, C, D, z, delta_bias, delta_softplus=True)`. **This is the kernel to beat.**
 
 ### 5.2 Hardware ceilings
-- Measured copy bandwidth: a large `copy_`, 5 trials, stored in `results/baselines/peak.json`.
-- L4 spec numbers.
+- Measured copy bandwidth: a large `copy_`, 5 trials, stored in `results/baselines/<gpu_model>/peak.json`.
+- Spec numbers from `harness/gpus.yaml`:
+  - L4: 300 GB/s, 30.3 TFLOPS FP32, sm_89.
+  - A10G: 600 GB/s, 31.2 TFLOPS FP32, sm_86.
+  - Verify SM count, shared memory and L2 size against ncu device attributes and record them.
 - Clocks and cache sizes from ncu device attributes.
 
 ### 5.3 Timing
@@ -261,7 +285,11 @@ Every later bench run re-times the CUDA kernel **in the same job**, interleaved 
 - **Output:** writes `result.json` into the run dir.
 - **`--profile-only`:** a few iterations without timing, for use under ncu.
 
-**`roofline.py`:** L4 spec bandwidth, measured bandwidth, and the FP32 ceiling of 30.3 TFLOPS.
+**`roofline.py`:** ceilings per `gpu_model`: spec bandwidth, measured bandwidth and the FP32 ceiling, taken from `gpus.yaml` and `peak.json`.
+
+**`gpus.yaml`:** a per-model spec table, part of the locked harness.
+
+**`bench.py` and `check.py`** record `gpu_model` and look up that model's baseline and tolerances. Tolerances are measured per model, so `tolerances.json` is keyed by model.
 
 ---
 
@@ -272,7 +300,7 @@ Every candidate passes these gates in order. A failed gate ends the experiment, 
 | Gate | Check | Who |
 |---|---|---|
 | **G0 Integrity** | Harness hash matches MANIFEST. Snapshot `code.diff` vs the last commit touches only `kernels/` (and `results/`). | `check.py` + agent |
-| **G1 Baseline sanity** | In-run CUDA timing within the noise band of the frozen baseline (`env_drift == false`). Otherwise re-run later; result untrusted. | `bench.py` |
+| **G1 Baseline sanity** | In-run CUDA timing within the noise band of the frozen baseline **for the same `gpu_model`** (`env_drift == false`). If that model has no frozen baseline yet, run the baseline suite first. Otherwise re-run later; result untrusted. | `bench.py` |
 | **G2 Correctness** | All shapes and seeds within tolerance vs the FP32 ref and vs CUDA; no NaN/Inf; dtype and shape correct; anti-caching passes. | `check.py` |
 | **G3 Performance** | Paired speedup vs in-run CUDA and vs current best, 3 trials. Accepted only if (a) geomean improvement over the best exceeds the noise band, and (b) no shape regresses beyond its noise band, unless the regression is explicitly justified in the log. | `bench.py` + agent |
 | **G4 Mechanism** | Before running, write **predicted** ncu changes (e.g., "DRAM throughput % up, sectors/request down"). After the ncu run, compare with **observed**. A speedup without the predicted mechanism gets verdict `unexplained`; it is not accepted as best until it is explained and re-verified. | agent + `profile-analyst` |
@@ -286,11 +314,12 @@ Every candidate passes these gates in order. A failed gate ends the experiment, 
 
 ### 8.1 `results/experiments.jsonl`
 An append-only registry with one JSON object per experiment. Entries are updated in place only to fill in later gates. Fields:
-- `exp_id` (`e001`, ...), `date`, `parent_exp`, `kernel_file`
+- `exp_id` (`e001`, ...), `date`, `target_gpu` (the `gpu_model` it was developed and judged on), `parent_exp` (within the same model's lineage, or the seed source), `kernel_file`
+- `portability` ∈ {`generic`, `gpu_specific`, `unknown`}: the agent's judgement of whether the idea depends on hardware such as SM count, shared memory size, bandwidth or architecture features, with one line of reasoning
 - `hypothesis`, `tags` (only from the fixed vocabulary in `results/TAGS.md`), `params`
 - `predicted_effect` (timing + ncu), `prior_related` (exp_ids found by `tried.py`), `diff_vs_prior` (what is different from those)
 - `run_ids` (one per gate), `gates_passed`
-- `verdict` ∈ {`accepted`, `rejected`, `incorrect`, `unexplained`, `env_drift`, `aborted`, `reverted`}
+- `verdict` ∈ {`accepted`, `rejected`, `incorrect`, `unexplained`, `env_drift`, `aborted`, `reverted`, `seeded`}
 - `metrics` (geomean speedup vs CUDA and vs best, plus the worst shape)
 - `lesson` (one sentence: what we learned), `status` (`in_progress` | `complete`)
 
@@ -302,14 +331,51 @@ Add new tags only with a one-line definition.
 ### 8.3 Other tracking files
 - **`results/LOG.md`:** a human-readable narrative, one section per experiment, appended at the same time as the jsonl entry. Format: `## eNNN — <hypothesis>`, then evidence → prediction → change → results table → verdict → lesson → next.
 - **`results/DECISIONS.md`:** ADR-style records of project-level decisions: shapes, tolerances, baseline versions, scope changes, environment changes, harness changes. Each has context, decision, alternatives considered, consequences and date.
-- **`results/leaderboard.csv`:** the current best overall (geomean) and per shape, with exp_id and run_id.
+- **`results/leaderboard.csv`:** the current best overall (geomean) and per shape, **per `gpu_model`**, with exp_id, run_id and kernel_file.
+  - Each model has its own lineage and its own current best (§8.5).
+  - The final report states results for every model measured.
 
 ### 8.4 `scripts/tried.py`
 `scripts/tried.py --tags a,b --text "keywords"` searches `experiments.jsonl` and `DECISIONS.md`. It prints matching experiments with their verdict, metrics and lesson.
 
-**Rule:** before implementing any new idea, run `tried.py` and fill `prior_related`.
-- If a near-duplicate was already rejected, choose something else, or write in `diff_vs_prior` exactly what differs and why the outcome could change.
-- Never re-run an `incorrect` idea without stating the fix.
+**Rule:** before implementing any new idea, run `tried.py` and fill `prior_related`. `tried.py` shows each match's `target_gpu`, and `--gpu <model>` filters by it.
+- If a near-duplicate was already rejected **on the same model**, choose something else, or write in `diff_vs_prior` exactly what differs and why the outcome could change.
+- If it was rejected **on the other model**, it may be retried. `diff_vs_prior` must name the hardware difference that could change the outcome, for example "A10G has 2× bandwidth, so the compute-side change may now matter".
+- Never re-run an `incorrect` idea without stating the fix. Correctness bugs are not GPU-specific unless shown otherwise.
+
+### 8.5 Per-GPU lineages, seeding and porting
+Each GPU model has its **own optimization lineage**:
+- its own chain of `parent_exp` links
+- its own leaderboard row
+- its own current best
+
+Kernel files share one global numbering (`kernels/scan_vNNN.py`), and a version may be best on more than one model. Never force a single kernel onto every model.
+
+**Seeding a model the first time a worker lands on it**, after its baseline is frozen:
+1. **Candidates:**
+   - the current best of every other model
+   - each other model's last 3 accepted versions
+   - `scan_v000` (the simple kernel)
+2. Run G0–G3 for every candidate on the new model, in one queued job if possible.
+3. The fastest **correct** candidate becomes the new model's starting point. Record it as an experiment with:
+   - `verdict: seeded`
+   - `target_gpu` = the new model
+   - `parent_exp` = the source experiment
+   - a table of every candidate's correctness and speedup on the new model
+4. If no candidate beats in-run CUDA, still seed from the fastest correct one, and record that the other model's optimizations did not transfer.
+5. Log this in `DECISIONS.md`, including which candidates transferred and which didn't, with the ncu evidence for the biggest differences.
+
+**Porting accepted ideas between models:**
+- When an experiment is accepted on model A and its `portability` is `generic` or `unknown`, append a **port task** to `results/PORT_QUEUE.md` for every other model that has a lineage. A port task applies the same idea on top of model B's current best, as a new kernel version.
+- Ideas marked `gpu_specific` are not ported automatically. Record them in the lesson.
+- Port tasks are ordinary experiments (`target_gpu` = B) and go through all gates. Their LOG entries cite the source experiment.
+- Either outcome of a port is useful evidence for the report: an idea that helps on one GPU and hurts on the other is a finding.
+
+**Which lineage to work on:**
+- Always the `gpu_model` the worker currently has, which `status.sh` reports.
+- Before choosing a new idea for that model, do any pending port tasks for it.
+
+**Final deliverable:** `kernels/dispatch.py` selects the leaderboard's best version for the current device, using `torch.cuda.get_device_name()`, and falls back to the best `generic` version for unknown devices.
 
 ---
 
@@ -393,14 +459,18 @@ The human runs it under `systemd-inhibit --what=sleep:idle:handle-lid-switch`. E
 1. **Preflight:** `ssh -O check hu`. If it fails, enter the wait/notify path in §9. Then run `gpu_alloc.sh`. If the worker is still `PD`, don't start the agent yet: poll every 5 min until the worker is `R`, so no usage is spent waiting on the scheduler.
 2. **Agent:** `claude -p "$(cat prompts/iterate.md)" --max-turns 80 --output-format json --permission-mode acceptEdits > results/agent_logs/iter_<timestamp>.json`. On a nonzero exit, apply the backoff in §9.
 3. **Referee (G6):** `remote.sh run --kind check --exp <best> -- python harness/check.py --best`, then the same with `--kind bench` and `bench.py --best`.
+   - `--best` means the leaderboard best **for the worker's current `gpu_model`**.
+   - If the worker changed models since the iteration began, the referee waits for the original model to come back: the result must be judged on the same model that produced it.
    - Exit 75 → wait path, no revert.
    - Fail → `git checkout -- kernels/ && git clean -fdq kernels/`, then mark the experiment `reverted` in the jsonl and LOG.
 4. **Save:** `checkpoint.sh "loop iter <i>: <exp_id> <verdict>"`.
 
 **`prompts/iterate.md`:** do exactly ONE experiment, end to end:
-1. Do the §9 startup steps.
-2. Use the `profile-analyst` subagent on the current best's summary.
-3. Pick a hypothesis, preferring the Ideas queue.
+1. Do the §9 startup steps. Read the worker's current `gpu_model` from `status.sh`; that is this iteration's `target_gpu`.
+   - If that model has no frozen baseline, do the baseline suite (§5) instead and stop.
+   - If it has a baseline but has never been seeded, do seeding (§8.5) instead and stop.
+2. Use the `profile-analyst` subagent on the summary of the current best for `target_gpu`.
+3. Pick a hypothesis: a pending port task for `target_gpu` from `PORT_QUEUE.md` first, otherwise the Ideas queue.
 4. Run `tried.py`.
 5. Write a jsonl stub (`in_progress`, with the prediction) and update STATE.md.
 6. Implement the next `kernels/scan_vNNN.py`.
@@ -412,6 +482,8 @@ The human runs it under `systemd-inhibit --what=sleep:idle:handle-lid-switch`. E
 
 ## 13. Figures — `scripts/make_figures.py`
 It reads only `runs_index.csv`, `experiments.jsonl` and `results/baselines/`. Each figure is saved as PNG + PDF to `report/figures/`, along with the CSV slice it was drawn from.
+
+**Every figure is split or faceted by `gpu_model`.** Never mix models in one series. Where both models have data, add a cross-model comparison figure showing speedup vs in-run CUDA for each model.
 1. Roofline: ref, CUDA and each accepted Triton version, against the spec and measured ceilings.
 2. Speedup heatmaps vs CUDA over (L × d_inner), plus a d_state panel.
 3. Before/after ncu table for the CUDA kernel, the first Triton version and the best.
@@ -433,7 +505,9 @@ It reads only `runs_index.csv`, `experiments.jsonl` and `results/baselines/`. Ea
 
 ## 15. Human operator actions
 When one of these is needed, Claude asks for it in STATE.md and in chat, then waits:
-- **VPN dropped or SSH master dead:** reconnect the Cisco VPN, then run `ssh -fN hu` (password + Duo). Confirm with `ssh -O check hu`.
+- **VPN dropped or SSH master dead:** reconnect the Cisco VPN, then run `ssh -O exit hu; ssh -fN hu` (password + Duo).
+  - A plain `ssh -O check hu` can still report a dead connection as running, so always exit and reopen after a VPN drop.
+  - Verified 2026-12-02: a detached run on the cluster survived a VPN drop.
 - **After harness review:** `chmod -R a-w harness/`, regenerate `MANIFEST.sha256`, and commit "lock harness".
 - **Overnight runs:** `systemd-inhibit --what=sleep:idle:handle-lid-switch ./scripts/agent_loop.sh N`
 - **Each morning:** curate the Ideas queue in CLAUDE.md, answer the open questions in STATE.md, and run `checkpoint.sh`.
