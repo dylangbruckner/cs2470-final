@@ -20,6 +20,7 @@ None
 None
 
 ## Last Completed Experiment
+- e010: rejected. 0.814x geomean (7.6% regression vs v007). Wider autotune set with num_stages {1,2,3} and BLOCK_L {32,64,128,256} hurt large-N shapes (N=128: 0.1015x catastrophic, missing BLOCK_L=16). num_stages pipelining did not help N=16 shapes.
 - e009: rejected. 0.789x geomean (10.4% regression vs v007). Batched N-inner [NB, BLOCK_N] gather/scatter carry worse than both v007 2D and e008 1D. N-inner restructuring conclusively underperforms original 2D scan.
 - e008: rejected. 0.827x geomean (6.2% regression vs v007). N-inner loop with 1D scans has higher per-chunk overhead than batched 2D scan. L=512 shapes improved but L=2048/8192 regressed 8-23%.
 - e007: accepted. 0.881x geomean (5.9% over e004). Unmasked full-chunk loop + pointer hoisting. Memory concurrency improvement, not ALU reduction.
@@ -46,11 +47,11 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-N-inner restructuring conclusively failed (e008 1D: 0.827x, e009 batched: 0.789x). Drop Ideas queue #1.
-Priority for next experiments on v007 base:
-1. FMA-friendly combine: write scan combine so a2*b1+b2 compiles to fma (Ideas #2)
-2. Small-shape fix: grid < 80 SMs for small B·D; try 2-4 channels per program or L-split (Ideas #3)
-3. BLOCK_D > 1 tiling with chunked scan (Ideas #4)
+N-inner restructuring failed (e008, e009). Config sweep failed (e010: num_stages unhelpful, must keep BLOCK_L=16).
+Remaining priorities on v007 base:
+1. Small-shape fix: profile worst shapes, try L-split or multi-channel (Ideas #1)
+2. N=128 regression: smaller BLOCK_L / different configs for large dstate (Ideas #2)
+3. FMA-friendly combine: may be dead end per e006 CSE finding, but untested on FMA specifically (Ideas #3)
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.

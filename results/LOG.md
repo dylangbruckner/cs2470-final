@@ -425,3 +425,50 @@ Geomean regression well outside noise band. The batched 2D associative_scan in v
 
 ### Lesson
 N-inner 1D scan structure is worse than batched 2D scan for Triton's associative_scan. Per-state carry management (tl.where indexing) adds O(N×BLOCK_N) overhead per chunk. The CUDA approach works because CUDA has per-thread register indexing; Triton's tensor model penalizes dynamic element access. L=512 improvement suggests register pressure reduction helps small-L shapes — pursue via BLOCK_D>1 tiling instead.
+
+---
+
+## e010 — Config sweep: num_stages and larger BLOCK_L
+
+**Target GPU:** NVIDIA A10G  
+**Kernel:** kernels/scan_v010.py  
+**Parent:** e007 (scan_v007.py)  
+**Tags:** autotune, num_stages
+
+### Hypothesis
+Widen autotune set from BLOCK_L {16,32,64,128} × num_stages=1 to BLOCK_L {32,64,128,256} × num_stages {1,2,3}. num_stages > 1 enables Triton software pipelining, overlapping next-chunk loads with current-chunk compute. v007 ncu shows long_scoreboard stalls at 20.7%, suggesting load latency bottleneck pipelining can hide.
+
+### Prior work
+- e005: tried num_warps {1,2,4} on v004 (rejected — associative_scan sync kills warp parallelism)
+- e006: tried precomputing shared subexpressions (rejected — compiler already does CSE)
+- num_stages and BLOCK_L=256 never tested.
+
+### Prediction
+2-5% geomean if pipelining helps large-L shapes. Autotuner picks num_stages=1 where unhelpful. No regression expected.
+
+### Results
+- **run_id:** 20261203-153716-bench-e010
+- **Geomean:** 0.8144x vs CUDA (7.6% regression vs e007's 0.881x)
+- **Worst:** B8_D2048_L2048_N128 at 0.1015x (catastrophic, v007: 0.702x)
+- **Best:** B1_D5120_L8192_N16 at 1.060x
+- **8/28 shapes >= 1.0x** (down from 10)
+- **env_drift:** false
+
+| Shape category | e010 vs v007 |
+|----------------|-------------|
+| N=16, L=8192 | within noise |
+| N=16, L=2048 | within noise |
+| N=16, L=512 | within noise |
+| N=64 | 0.608x vs ~0.76x (regressed) |
+| N=128 | 0.102x vs 0.702x (catastrophic) |
+
+### Mechanism
+Two compounding failures:
+1. **Missing BLOCK_L=16:** Config set dropped BLOCK_L=16, which v007 uses for large-N shapes. With BLOCK_N=128, scan state [128, BLOCK_L] requires BLOCK_L×128×4=BLOCK_L×512 bytes of register space. BLOCK_L=32 → 16KB (tight), BLOCK_L=256 → 128KB (massive spills). Autotuner picked a large BLOCK_L config for N=128, causing catastrophic spills.
+2. **num_stages ineffective:** Triton software pipelining requires simple load-compute-store loop bodies. The associative_scan in the loop body is too complex for pipelining to apply. No measurable improvement on any N=16 shape.
+
+### Verdict: rejected
+Geomean regression well outside noise band. Large-N shapes catastrophically hurt.
+
+### Lesson
+Config set must always include BLOCK_L=16 for large-N support. Triton's num_stages pipelining does not help kernels with complex loop bodies (associative_scan, conditional carry management). The long_scoreboard stalls (20.7%) in v007 are not addressable via software pipelining — they may require structural changes to load/compute overlap.
