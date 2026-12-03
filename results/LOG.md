@@ -278,3 +278,50 @@ No improvement over e004. Geomean delta +0.11% is within noise band.
 
 ### Lesson
 On sm_86, adding warps {2,4} to v004's chunked scan autotune does not help. Despite [BLOCK_N, BLOCK_L] 2D work per block, `tl.associative_scan` has inter-warp synchronization that outweighs occupancy gains. The 33% occupancy limit from 16 blocks/SM (1 warp/block) cannot be fixed by simply adding warps — the scan's data dependencies limit warp-level parallelism. Next: try reducing register pressure (82→<64 regs) to allow multiple blocks per SM, or stage B/C in shared memory to reduce register count.
+
+---
+
+## e006 — Reduce FP32 instruction count via arithmetic precomputation
+
+**Target GPU:** NVIDIA A10G
+**Parent:** e004 (scan_v004.py)
+**Hypothesis:** Precompute `A_n * LOG2E` once per channel before the L loop (saves BLOCK_N*BLOCK_L multiplies per chunk) and precompute `delta * u` once per chunk as [BLOCK_L] vector then broadcast against B (saves (BLOCK_N-1)*BLOCK_L multiplies per chunk). e004 ncu shows 455M non-fused FP32 instructions, 81% SM (compute-bound), est 13.55% global speedup from reducing FP32 count.
+
+**Predicted effect:** 5-15% speedup over e004, non-fused FP32 instruction count drops 20-30%, ALU pipe utilization drops from 52% toward 45%.
+
+**Changes (scan_v006.py vs scan_v004.py):**
+1. `A_n_log2e = A_n * LOG2E` precomputed once before loop
+2. `delta_u = delta_chunk * u_chunk` precomputed per chunk as [BLOCK_L]
+3. `deltaBu = delta_u[None, :] * B_chunk` — one [N,L] mul instead of two
+4. `deltaA = exp2(A_n_log2e[:, None] * delta_chunk[None, :])` — one [N,L] mul instead of two
+5. D skip + z gate fused into `(y + D*u) * z_silu`
+
+### G0: Integrity
+MANIFEST OK. Diff touches only kernels/ and results/.
+
+### G1+G2: Correctness (run_id: 20261203-110909-check-e006)
+All 28 shapes passed, 4 seeds each. Exit 0.
+
+### G3: Performance (run_id: 20261203-111520-bench-e006)
+env_drift: false. Geomean 0.8401x vs CUDA (e004 was 0.8324x = +0.9%, within 2% noise band).
+
+Mixed per-shape results: some improve (B1_D1536_L8192 +10.8%), others regress (B1_D2048_L8192 -6.9%). No consistent direction.
+
+### G4: Profile (run_id: 20261203-111942-profile-e006)
+| Metric | e004 | e006 | Change |
+|--------|------|------|--------|
+| Duration | 4.12ms | 4.04ms | -2% |
+| Registers/thread | 82 | 83 | +1 |
+| Non-fused FP32 | 455M | 438M | -3.7% |
+| Fused FP32 | 298M | 298M | 0% |
+| ALU pipe | 52.2% | 53.3% | +1.1pp |
+| SM% | 81.2% | 81.8% | +0.6pp |
+| Memory throughput | 119 GB/s | 122 GB/s | +2.5% |
+
+Instruction reduction much smaller than predicted (3.7% vs 20-30%). Triton compiler already performs CSE and constant folding on these patterns. Register count even increased by 1 (compiler allocated register for precomputed value).
+
+### Verdict: rejected
+Geomean +0.9% is within noise band. Manual arithmetic optimization redundant with Triton compiler passes.
+
+### Lesson
+Triton's compiler already optimizes redundant FP32 multiplies via CSE/constant folding. Manual precomputation of `A*LOG2E` and `delta*u` reduced non-fused FP32 by only 3.7% (455M→438M), far less than the ncu-estimated 13.55% from fusing all non-fused ops. The ncu estimate refers to converting non-fused to fused (FMA), not to removing redundant ops. To actually reduce compute: need structural changes — BLOCK_D>1 tiling to reduce grid size and share B/C loads, or N-tiling for d_state>=64.

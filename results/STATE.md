@@ -16,9 +16,10 @@ Phase C: Triton kernel development. Harness locked.
 None
 
 ## Current Experiment
-None (e005 complete)
+None (e006 complete)
 
 ## Last Completed Experiment
+- e006: rejected. 0.840x geomean (noise vs e004). Manual FP32 precomputation only removed 3.7% non-fused FP32 (455M→438M); Triton compiler already does CSE. Regs 82→83.
 - e005: rejected. 0.833x geomean (noise vs e004). Autotune num_warps {1,2,4} — no help; associative_scan sync kills warp parallelism.
 - e004: accepted. 0.832x geomean (2.05x over e003). Chunked L + tl.associative_scan fixed 76% uncoalesced sectors.
 - e003: accepted. 0.405x geomean (1.32x over e002). Autotune key fix recovered 4 B=8 regressions.
@@ -41,11 +42,10 @@ None (e005 complete)
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-e005 showed num_warps tuning does not help — scan sync dominates. Priority:
-1. Stage B/C in shared memory to cut registers (82→~50) and allow more blocks/SM — Ideas queue original #2
-2. BLOCK_D > 1 tiling with chunked scan (re-add D tiling on top of v004) — shares B/C loads
-3. FP32 instruction reduction (ncu: 455M non-fused FP32, est 13.55% speedup) — precision/fusion
-4. Tile N for d_state >= 64 — Ideas queue original #4
+e005 showed num_warps tuning does not help. e006 showed Triton compiler already optimizes FP32 ops (CSE). 16 blocks/SM is hardware max on sm_86, so reducing registers alone won't help occupancy. Priority:
+1. BLOCK_D > 1 tiling with chunked scan (re-add D tiling on top of v004) — shares B/C loads, fewer programs, more ILP per program. Only structural change that can make progress.
+2. Small-shape fix: grid < 80 SMs for small B·D; try 2-4 channels per program or L-split.
+3. Tile N for d_state >= 64 — Ideas queue original #4
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.

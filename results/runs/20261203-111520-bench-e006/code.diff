@@ -1,0 +1,101 @@
+diff --git a/results/STATE.md b/results/STATE.md
+index 0a5007f..421043d 100644
+--- a/results/STATE.md
++++ b/results/STATE.md
+@@ -13,10 +13,10 @@ Phase C: Triton kernel development. Harness locked.
+ - Worst shape B1_D1536_L512_N16 at 0.642x; best B1_D5120_L8192_N16 at 0.981x
+ 
+ ## In-Flight Runs
+-None
++- 20261203-110909-check-e006 (G1+G2 correctness)
+ 
+ ## Current Experiment
+-None (e005 complete)
++e006: Reduce FP32 instruction count — precompute A_n*LOG2E per channel, delta*u per chunk. Gate: implementing.
+ 
+ ## Last Completed Experiment
+ - e005: rejected. 0.833x geomean (noise vs e004). Autotune num_warps {1,2,4} — no help; associative_scan sync kills warp parallelism.
+diff --git a/results/agent_logs/loop_20261203-0933.log b/results/agent_logs/loop_20261203-0933.log
+index af7dc4a..8c6299c 100644
+--- a/results/agent_logs/loop_20261203-0933.log
++++ b/results/agent_logs/loop_20261203-0933.log
+@@ -112,19 +112,28 @@ Worker job 27980: state=R
+ [2026-12-03T11:02:03-05:00] Last experiment not accepted, skipping referee
+ Results pulled to results/runs/
+ Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (291 rows, 43 columns)
+-ree/result.json
+- create mode 100644 results/runs/20261203-104206-bench-referee/status.json
+- create mode 100644 results/runs/20261203-104206-bench-referee/stderr.log
+- create mode 100644 results/runs/20261203-104206-bench-referee/stdout.log
+-Checkpoint complete: loop iter 4: e004: accepted
+-[2026-12-03T10:44:58-05:00] Iteration 4 complete: e004: accepted
+-[2026-12-03T10:44:58-05:00] --- Iteration 5/10 ---
++[main 0ed47fa] loop iter 5: e005: rejected
++ 2 files changed, 12 insertions(+), 5 deletions(-)
++Checkpoint complete: loop iter 5: e005: rejected
++[2026-12-03T11:02:21-05:00] Iteration 5 complete: e005: rejected
++[2026-12-03T11:02:21-05:00] --- Iteration 6/10 ---
+ Worker job 27980: state=R
+-[2026-12-03T10:45:19-05:00] Waiting for worker to reach state R...
+-[2026-12-03T10:45:34-05:00] Worker is RUNNING
+-[2026-12-03T10:45:40-05:00] GPU model: NVIDIA A10G
+-[2026-12-03T10:45:40-05:00] Starting agent iteration 5 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-104540.json)
++[2026-12-03T11:02:42-05:00] Waiting for worker to reach state R...
++[2026-12-03T11:02:58-05:00] Worker is RUNNING
++[2026-12-03T11:03:03-05:00] GPU model: NVIDIA A10G
++[2026-12-03T11:03:03-05:00] Starting agent iteration 6 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-110303.json)
++0] Starting agent iteration 5 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-104540.json)
+ [2026-12-03T11:02:03-05:00] Agent exited rc=0, classify=continue
+ [2026-12-03T11:02:03-05:00] Last experiment not accepted, skipping referee
+ Results pulled to results/runs/
+ Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (291 rows, 43 columns)
++[main 0ed47fa] loop iter 5: e005: rejected
++ 2 files changed, 12 insertions(+), 5 deletions(-)
++Checkpoint complete: loop iter 5: e005: rejected
++[2026-12-03T11:02:21-05:00] Iteration 5 complete: e005: rejected
++[2026-12-03T11:02:21-05:00] --- Iteration 6/10 ---
++Worker job 27980: state=R
++[2026-12-03T11:02:42-05:00] Waiting for worker to reach state R...
++[2026-12-03T11:02:58-05:00] Worker is RUNNING
++[2026-12-03T11:03:03-05:00] GPU model: NVIDIA A10G
++[2026-12-03T11:03:03-05:00] Starting agent iteration 6 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-110303.json)
+diff --git a/results/experiments.jsonl b/results/experiments.jsonl
+index 9a7cdfc..c32e63b 100644
+--- a/results/experiments.jsonl
++++ b/results/experiments.jsonl
+@@ -4,3 +4,4 @@
+ {"exp_id": "e003", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e002", "kernel_file": "kernels/scan_v003.py", "portability": "generic", "hypothesis": "Add batch to triton.autotune key so B=8 shapes get independently tuned BLOCK_D configs instead of reusing B=1 results. e002 regressed 33-54% on 4 B=8 shapes because of this.", "tags": ["autotune", "launch_config"], "params": {"BLOCK_D": "autotune {1,2,4,8,16}", "BLOCK_N": "next_power_of_2(dstate)", "num_warps": 1, "num_stages": 1}, "predicted_effect": "No algorithm change. B=8 shapes recover to at least e000 levels. Geomean >= e002 (0.307x) or slight improvement. ncu: no change in coalescing or occupancy, only config selection differs for B=8.", "prior_related": ["e002"], "diff_vs_prior": "Only change: add batch to autotune key list (line 27). e002 key was [dim, seqlen, dstate]; e003 key is [batch, dim, seqlen, dstate].", "run_ids": ["20261203-094306-check-e003", "20261203-094410-bench-e003", "20261203-095231-profile-e003"], "gates_passed": ["G0", "G1", "G2", "G3", "G4", "G5"], "verdict": "accepted", "metrics": {"geomean_speedup_vs_cuda": 0.4053, "worst_speedup": 0.254, "best_speedup": 0.601, "worst_shape": "B1_D1536_L8192_N16"}, "lesson": "Adding batch to autotune key fixed all 4 B=8 regressions (5-7x recovery) and lifted geomean 1.32x to 0.405x vs CUDA. Confirms autotune key completeness matters. ncu summary tooling broken (all n/a); 76% uncoalesced sectors remains dominant bottleneck from e002. Next: address coalescing or move to per-timestep vector form.", "status": "complete"}
+ {"exp_id": "e004", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e003", "kernel_file": "kernels/scan_v004.py", "portability": "generic", "hypothesis": "Chunk L dimension into tiles of BLOCK_L. Load contiguous [BLOCK_N, BLOCK_L] and [1, BLOCK_L] tiles for coalesced memory access (L is fastest-varying dim). Use tl.associative_scan within each chunk for parallel prefix scan. e003 ncu shows 76% uncoalesced sectors as dominant bottleneck.", "tags": ["chunk_L", "vectorize"], "params": {"BLOCK_D": 1, "BLOCK_L": "autotune {16, 32, 64, 128}", "BLOCK_N": "next_power_of_2(dstate)", "num_warps": 1, "num_stages": 1}, "predicted_effect": "Timing: 2-3x over e003 (target 0.8-1.2x vs CUDA). ncu: uncoalesced sectors drop from 76% to <20%, useful DRAM GB/s rises from 32 to 100+, L1TEX sectors/request drops dramatically. Register pressure may increase due to chunk storage.", "prior_related": [], "diff_vs_prior": "No prior chunk_L or associative_scan experiments.", "run_ids": ["20261203-102125-check-e004", "20261203-102740-bench-e004", "20261203-103154-profile-e004"], "gates_passed": ["G0", "G1", "G2", "G3", "G4", "G5"], "verdict": "accepted", "metrics": {"geomean_speedup_vs_cuda": 0.8324, "worst_speedup": 0.6424, "best_speedup": 0.9808, "worst_shape": "B1_D1536_L512_N16", "best_shape": "B1_D5120_L8192_N16"}, "lesson": "Chunked L with tl.associative_scan fixed 76% uncoalesced sectors, lifting geomean 2.05x to 0.832x vs CUDA. Useful DRAM throughput rose 3.7x (32 to 119 GB/s). Kernel shifted from memory-bound to compute-bound (SM 81%). Register pressure doubled (40 to 82) but no spills. Next bottleneck: ALU utilization (52%), register pressure, occupancy.", "status": "complete"}
+ {"exp_id": "e005", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e004", "kernel_file": "kernels/scan_v005.py", "portability": "generic", "hypothesis": "Autotune num_warps in {1,2,4} on v004 chunked scan. e004 occupancy limited to 33% by 16 blocks/SM cap (1 warp/block on sm_86). With 2 warps/block: 16 blocks -> 32 warps -> 66% occupancy. v004 has [BLOCK_N, BLOCK_L] work per block (up to 2048 elements), enough to keep multiple warps busy unlike v000 (only 16 elements).", "tags": ["num_warps", "autotune", "launch_config"], "params": {"BLOCK_D": 1, "BLOCK_L": "autotune {16, 32, 64, 128}", "BLOCK_N": "next_power_of_2(dstate)", "num_warps": "autotune {1, 2, 4}", "num_stages": 1}, "predicted_effect": "Timing: 1.1-1.5x over e004 (target 0.9-1.2x vs CUDA). ncu: achieved occupancy rises from 33% toward 50-66%, active warps/scheduler from 3.9 up, eligible warps/scheduler from 2.05 up. Register spills possible if compiler cant reduce per-thread regs; autotune should pick num_warps=1 for shapes where spills occur.", "prior_related": ["e001"], "diff_vs_prior": "e001 tried num_warps=4 on v000 (sequential over L, only BLOCK_N=16 elements work per block -> 112/128 threads idle). v004 has [BLOCK_N, BLOCK_L] 2D work per block (16*64=1024 elements typical), so multiple warps have useful parallel work via associative_scan.", "run_ids": ["20261203-104940-check-e005", "20261203-105622-bench-e005"], "gates_passed": ["G0", "G1", "G2", "G3"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 0.8333, "worst_speedup": 0.6516, "best_speedup": 0.9789, "worst_shape": "B1_D1536_L512_N16"}, "lesson": "Adding num_warps {2,4} to autotune on v004 chunked scan does not improve performance. tl.associative_scan inter-warp sync outweighs occupancy gains. 33% occupancy from 16 blocks/SM limit not solvable by adding warps alone. Need to reduce registers or restructure to allow more blocks per SM.", "status": "complete"}
++{"exp_id": "e006", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e004", "kernel_file": "kernels/scan_v006.py", "portability": "generic", "hypothesis": "Reduce FP32 instruction count by precomputing A_n*LOG2E once per channel (saves BLOCK_N*BLOCK_L multiplies per chunk) and delta*u once per chunk (saves (BLOCK_N-1)*BLOCK_L multiplies per chunk). e004 ncu: 455M non-fused FP32, est 13.55% speedup. Compute-bound (SM 81%), so fewer ALU ops directly reduces duration.", "tags": ["recompute", "fusion"], "params": {"BLOCK_D": 1, "BLOCK_L": "autotune {16, 32, 64, 128}", "BLOCK_N": "next_power_of_2(dstate)", "num_warps": 1, "num_stages": 1}, "predicted_effect": "Timing: 5-15% speedup over e004, target 0.87-0.95x vs CUDA. ncu: non-fused FP32 instruction count drops ~20-30%, ALU pipe utilization may drop from 52% toward 45%, SM% may drop slightly. No register or occupancy change expected.", "prior_related": [], "diff_vs_prior": "No prior arithmetic-reduction experiments. e005 tried more warps (rejected). This targets instruction count instead.", "run_ids": [], "gates_passed": [], "verdict": null, "metrics": null, "lesson": null, "status": "in_progress"}
+diff --git a/results/runs/20261203-103154-profile-e004/ncu/e004.summary.md b/results/runs/20261203-103154-profile-e004/ncu/e004.summary.md
+index dc2d1e4..c4196a8 100644
+--- a/results/runs/20261203-103154-profile-e004/ncu/e004.summary.md
++++ b/results/runs/20261203-103154-profile-e004/ncu/e004.summary.md
+@@ -24,25 +24,8 @@
+ | # SMs                                    |                80 SM |
+ | Waves Per SM                             |                12.80 |
+ 
+-## Pipe Utilization (% of peak, elapsed)
+-- alu: 52.23%
+-- fma: 44.10%
+-- lsu: 43.49%
+-- xu: 30.93%
+-- adu: 1.94%
+-
+-## Issue Slots / IPC
+-- Issue Slots Busy: 81.21%
+-- Executed Inst (% of peak): 81.21%
+-- IPC (active cycles): 3.283
+-- IPC (elapsed cycles): 3.248
+-
+ ## Top Warp Stall Reasons
+-- not_selected: 31.0%
+-- selected: 21.3%
+-- long_scoreboard: 16.0%
+-- wait: 13.5%
+-- math_pipe_throttle: 9.2%
++- (not available; re-export with --page raw --csv to get stall breakdown)
+ 
+ ## NCU Rule Warnings
+ - **SOLBottleneck** (SpeedOfLight): This workload is utilizing greater than 80.0% of the available compute or memory performance of the device.
