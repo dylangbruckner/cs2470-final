@@ -43,3 +43,4 @@ Priority fixes for next experiment:
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.
 - **e002 G3(b) regressions**: 4 shapes regress 33-54% vs e000 (B8_D4096_L512, B8_D4096_L2048, B8_D5120_L512, B8_D5120_L8192). LOG.md justifies as autotune key bug. Human to decide if acceptance stands.
+- Human decision: e002 stays accepted despite the 4 regressions; the autotune-key fix is the next experiment and must clear G3(b) against e000.

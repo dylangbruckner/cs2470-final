@@ -19,6 +19,7 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
 
 ## Ideas queue
 ### Suggested newly by Claude chat
+0. **(Do next) Fix e002's autotune key:** add `batch` to the `triton.autotune` key (e.g. key=['batch','dim','seqlen','dstate']). e002 regressed 33–54% vs e000 on B8_D4096_L512, B8_D4096_L2048, B8_D5120_L512 and B8_D5120_L8192 because B=1-tuned configs were reused for B=8. Success = no shape slower than e000 beyond its noise band, and geomean ≥ e002. Tags: autotune, launch_config
 0. **Choose BLOCK_D per shape so the grid has ≥ 4× the SM count in programs** (A10G: 80 SMs; read SM count from `torch.cuda.get_device_properties`). Small B·D shapes need small BLOCK_D, or the L-split from idea 2. Tags: launch_config, block_d
 1a. **Per-timestep vector form (do first):** each program owns h[BLOCK_D, N] in FP32. Loop over l: load u/Δ/z as [BLOCK_D] vectors (strided, but consecutive steps reuse the same cache lines from L1), load B/C[:, l] as [N] (shared by all BLOCK_D channels), update h, store out[BLOCK_D]. Size num_warps so BLOCK_D×N spans the threads (e.g. 32×16 → 4 warps). Autotune BLOCK_D ∈ {16,32,64}, num_warps ∈ {2,4,8}. Tags: tiling, block_d
 1b. **Chunked parallel scan (after 1a):** per chunk of BLOCK_L, load coalesced [BLOCK_D, BLOCK_L] tiles and run tl.associative_scan along L with combine (a1,b1),(a2,b2) → (a1·a2, a2·b1 + b2), carrying h between chunks. This is closer to how the CUDA kernel works (block-level scan over L). Watch register pressure: BLOCK_D·N·BLOCK_L values live. Tags: chunk_L, pipelining
