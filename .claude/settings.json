@@ -18,7 +18,11 @@
 "Bash(sleep:*)", "Bash(sha256sum:*)", "Bash(pgrep:*)", "Bash(nohup:*)", "Bash(setsid:*)",
 "Bash(systemd-inhibit:*)", "Bash(rsync:*)", "Bash(ssh -o BatchMode=yes:*)",
 "Edit(.claude/agents/**)", "Edit(prompts/**)", "Edit(scripts/**)", "Edit(kernels/**)",
-"Write(.claude/agents/**)", "Write(prompts/**)", "Write(scripts/**)", "Write(kernels/**)"
+"Write(.claude/agents/**)", "Write(prompts/**)", "Write(scripts/**)", "Write(kernels/**)", "Bash(./scripts/remote.sh:*)", "Bash(bash ./scripts/remote.sh:*)", "Bash(bash scripts/remote.sh:*)",
+"Bash(./scripts/status.sh:*)", "Bash(./scripts/checkpoint.sh:*)", "Bash(./scripts/pull_results.sh:*)",
+"Bash(./scripts/gpu_alloc.sh:*)", "Bash(bash scripts/profile.sh:*)",
+"Bash(python3 scripts/tried.py:*)", "Bash(python3 scripts/index_runs.py:*)",
+"Bash(python3 scripts/compare_runs.py:*)", "Bash(python3 scripts/verify_run.py:*)"
     ],
     "deny": [
       "Edit(harness/**)",
