@@ -6,5 +6,7 @@
 #SBATCH -J mamba-worker
 #SBATCH -o /shared/home/dyb587/mamba-opt/worker/slurm-%j.out
 
+# Hold the allocation. worker.sh is started via start_worker.sh.
 RROOT=/shared/home/dyb587/mamba-opt
-exec bash "$RROOT/cluster/worker.sh"
+mkdir -p "$RROOT/worker" "$RROOT/queue/pending" "$RROOT/queue/running" "$RROOT/queue/done"
+sleep infinity

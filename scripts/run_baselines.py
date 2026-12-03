@@ -116,13 +116,9 @@ def load_peak_bw():
 
 
 def save_records(filename, records):
-    """Append records to a JSON file in baselines dir."""
+    """Write records to a JSON file in baselines dir (overwrites)."""
     p = base_dir() / filename
-    existing = []
-    if p.exists():
-        existing = json.loads(p.read_text())
-    existing.extend(records)
-    p.write_text(json.dumps(existing, indent=2))
+    p.write_text(json.dumps(records, indent=2))
 
 
 # --- Steps ---
@@ -177,10 +173,10 @@ def step_tolerances():
             worst_mean_ratio = max(worst_mean_ratio, mean_ratio)
             del inputs, out_ref, out_cuda, diff, ref_f, cuda_f
 
-        # Tolerance = max(2× worst normalized, 2^-8 ≈ 3.9e-3)
+        # Max tolerance: max(2× worst, 2^-8). Mean tolerance: 2× worst (no floor).
         FLOOR = 2**-8  # 1 BF16 ULP in relative terms
         tol_normalized = max(worst_normalized * 2, FLOOR)
-        tol_mean_ratio = max(worst_mean_ratio * 2, FLOOR)
+        tol_mean_ratio = worst_mean_ratio * 2
 
         tolerances[sk] = {
             "cuda_normalized_err": round(worst_normalized, 10),
