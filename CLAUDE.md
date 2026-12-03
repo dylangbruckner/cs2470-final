@@ -18,7 +18,8 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
 13. NEVER kill processes inside the worker allocation by PID or pattern. This has terminated 3 Slurm jobs. The only ways to stop a worker are: the STOP file (scripts/stop_worker.sh) or scancel by explicit human request.
 
 ## Ideas queue (updated after e006 + CUDA instruction comparison)
-Facts: N-inner restructuring tried twice (e008 NB=1, e009 NB-blocked) — both slower than v007's single 2D scan. Don't retry without new evidence. G4 rule: judge mechanisms by instruction counts and thread instructions/element, not pipe-utilization %. Diagnostic rule: rejected structural experiments still get one G4 profile.
+Facts: N-inner restructuring was tried twice (e008 NB=1, e009 NB∈{1,2,4}), but neither included the NB = BLOCK_N fallback to v007 or compile-time (static_range) carry handling — item 0 is the one sanctioned retry, with those fixes. After item 0, don't try N-inner again.
+Autotune rule: a new kernel's config set must be a superset of its parent's configs (add, never drop), so the autotuner can always fall back to the parent's behavior on every shape. num_stages > 1 doesn't help this kernel (e010).
 0. **(Next) Retry NB-blocking, built so it cannot regress below v007.** e009 tested only NB ∈ {1,2,4} (no NB = BLOCK_N fallback), used runtime one-hot gather/scatter for carries (sel matrices + several tl.sum per N-block per chunk), and only num_warps=1. Rules for this retry:
    - Start from a copy of scan_v007.py. Add NB as a constexpr; when NB == BLOCK_N, use a constexpr branch whose code is v007's exactly (same carry handling, no folding).
    - For NB < BLOCK_N: loop over N-blocks with `tl.static_range(0, BLOCK_N, NB)` so the block offset is a compile-time constant and the carry gather/update masks fold to constants. Only allow configs where BLOCK_N / NB ≤ 16 (limits unrolling/compile time).
