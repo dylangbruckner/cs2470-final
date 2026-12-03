@@ -25,6 +25,7 @@ Facts: e004/e005 occupancy is capped at 33% by the 16-blocks/SM limit at 1 warp/
    - Hoist index math out of the loop (advance pointers by BLOCK_L·stride instead of recomputing offsets).
    - Then the FMA trims: A·log2(e) precomputed once per channel; Δ·u computed once as a [BLOCK_L] vector and broadcast against B.
    Predict: ALU pipe % and executed instructions down; duration down 10–25%. Report the before/after pipe utilization. Tags: recompute, fusion
+   - Track "thread instructions per element" (e004: ~84; compare with the CUDA kernel's figure in its re-summarized baseline profile). Also make the scan combine FMA-friendly (a2·b1 + b2 as one fma) and compute Δ·u once per timestep instead of per (n, l).
 2. **If XU (exp) is the bottleneck after 1:** offload part of the exp2 work to the FMA pipe with a polynomial exp2 approximation (as FlashAttention-4 does), keeping G2 tolerances. Report accuracy impact. Tags: precision, recompute
 3. **N-tiling for d_state ≥ 64:** loop over N in tiles of 16–32 inside each chunk. Report the N=64/128 shapes. Tags: dstate, tiling
 4. **Small-shape fix:** worst shape B1_D1536_L512 at 0.64×. Profile that shape; check grid vs 80 SMs and per-program setup cost; try 2–4 channels per program for small L, or an L-split with carry. Tags: launch_config, block_d
