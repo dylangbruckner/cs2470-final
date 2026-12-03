@@ -19,7 +19,12 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
 
 ## Ideas queue (updated after e005)
 Facts: e004/e005 occupancy is capped at 33% by the 16-blocks/SM limit at 1 warp/block — NOT by registers (82×32×16 ≈ 42K < 64K). Reducing registers alone cannot raise occupancy. SM throughput is ~81%, so the main lever is fewer instructions per element, not more warps.
-1. **(Next) Trim per-element arithmetic in the chunk:** precompute A·log2(e) once per channel and use exp2 directly; compute Δ·u once as a [BLOCK_L] vector and broadcast against B[N, BLOCK_L]; fold D·u and the z gate into one pass; one masked reduction for the chunk carry. Check the ncu "Pipe utilization" section: if the XU (exp) pipe is the hottest, say so in the lesson. Predict: executed instructions and duration down 10–25%. Tags: recompute, fusion
+1. **(Next) Cut ALU-pipe work (the hottest pipe, 52%) plus trim FMA work.** e004 is issue-bound (IPC 3.28/4, issue slots 81%). Note: on Ampere the ALU pipe does integer/compare/select/logic/conversions, not FP32 math — so target bookkeeping:
+   - Add a constexpr EVEN_L = (L % BLOCK_L == 0), computed at launch, and skip the padding-mask tl.where on the [N, BLOCK_L] tiles when it holds. Keep the masked path for general L (this is a standard heuristic, not shape special-casing — G5 must confirm both paths are correct).
+   - Replace the "last-column mask + sum" chunk-carry extraction with something cheaper (e.g. get the chunk aggregate from a reduction with the same combine fn, or another approach that avoids a per-element compare/select).
+   - Hoist index math out of the loop (advance pointers by BLOCK_L·stride instead of recomputing offsets).
+   - Then the FMA trims: A·log2(e) precomputed once per channel; Δ·u computed once as a [BLOCK_L] vector and broadcast against B.
+   Predict: ALU pipe % and executed instructions down; duration down 10–25%. Report the before/after pipe utilization. Tags: recompute, fusion
 2. **If XU (exp) is the bottleneck after 1:** offload part of the exp2 work to the FMA pipe with a polynomial exp2 approximation (as FlashAttention-4 does), keeping G2 tolerances. Report accuracy impact. Tags: precision, recompute
 3. **N-tiling for d_state ≥ 64:** loop over N in tiles of 16–32 inside each chunk. Report the N=64/128 shapes. Tags: dstate, tiling
 4. **Small-shape fix:** worst shape B1_D1536_L512 at 0.64×. Profile that shape; check grid vs 80 SMs and per-program setup cost; try 2–4 channels per program for small L, or an L-split with carry. Tags: launch_config, block_d
