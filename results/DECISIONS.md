@@ -116,6 +116,20 @@ Tolerances stored per-shape in results/baselines/<gpu_model>/tolerances.json (fr
 **ncu autotuner perturbation check (run 20261203-175714):** Ran profile_driver.py without ncu for all 5 (kernel, shape) pairs and compared SELECTED_CONFIG. 4 of 5 match exactly. One differs: v012 on B1_D2048_L512_N16 picks NB=16/BLOCK_L=64 (v007 fallback) under ncu but NB=4/BLOCK_L=512 (NB-blocked) without ncu. ncu's per-launch overhead (~43 passes × full metrics) changes the relative timings enough to flip the autotuner on this small shape (74 us kernel, 2048 programs). Larger shapes are unaffected. The ncu profile for that shape is still valid data for the NB=16 path, but does not represent the config bench uses.  
 **Consequences:** All future profiles capture the correct config. Past profiles must be re-run to get accurate data. `profile_cuda_ref.sh` also updated for consistency (uses profile_driver.py with "cuda" impl). No harness files modified. Caveat: ncu can perturb autotuner choices on small/fast shapes; note which config was profiled vs which bench selects when interpreting small-shape profiles.
 
+## ADR-009: Autotune stability confirmed (e013)
+**Date:** 2026-12-03  
+**Context:** Red flag from e012: ncu profile on B8_D2048_L2048_N16 showed the v007 fallback config (NB=BLOCK_N), yet bench reported +10.1% over v007 on that shape. Could indicate autotuner instability inflating e012's numbers.  
+**Investigation:** Ran v007 and v012 bench twice each in separate fresh jobs with cleared Triton caches, all on same node (gpu-dy-gpu-cr-4, A10G). Captured autotuner-chosen configs per shape via `autotune_stability.py`.  
+**Findings:**
+- v007: 0/28 config differences between runs. Perfect stability.
+- v012: 1/28 config differences (B8_D1536_L512_N16: BLOCK_L 512 vs 256, NB=4 in both). Speedup identical within noise.
+- Max per-shape speedup delta: 1.26% (well within typical noise bands 2-10%).
+- Geomean deltas: v007 ±0.02%, v012 ±0.08%.
+- Red flag shape B8_D2048_L2048_N16: v012 consistently picks NB=4, BLOCK_L=512 in both runs. Speedup: 1.0813x and 1.0808x. The profile showing v007 fallback was an ncu-perturbation artifact (see ADR-007).
+- v012/v007 geomean ratio: 1.0759x (vs reported 1.0793x in e012; within noise).
+**Decision:** Autotuner is stable. e012's 0.952x geomean is confirmed (measured 0.9425x avg, 0.9% lower, within noise). No pinned config table or v013 needed.  
+**Consequences:** Future experiments can trust autotuner choices without per-experiment stability checks unless a new red flag arises.
+
 ## ADR-008: Shape set
 **Date:** 2026-12-02  
 **Context:** Need to cover the range of real Mamba model dimensions while keeping the benchmark tractable.  

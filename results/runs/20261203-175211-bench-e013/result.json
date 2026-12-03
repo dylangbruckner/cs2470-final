@@ -1,0 +1,793 @@
+{
+  "run_label": "v012_A",
+  "impl": "kernels/scan_v012.py",
+  "exp_id": "e013",
+  "gpu_model": "NVIDIA A10G",
+  "geomean_speedup_vs_cuda": 0.9429,
+  "records": [
+    {
+      "shape": "B1_D1536_L512_N16",
+      "config": {
+        "BLOCK_L": 256,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 147.46,
+      "cuda_median_us": 100.35,
+      "speedup_vs_cuda": 0.6849,
+      "speedup_min": 0.6759,
+      "speedup_max": 0.6944,
+      "impl_trial_meds": [
+        148.48,
+        149.5,
+        147.46,
+        145.41,
+        145.41
+      ],
+      "cuda_trial_meds": [
+        100.35,
+        102.4,
+        102.4,
+        99.33,
+        100.35
+      ]
+    },
+    {
+      "shape": "B8_D1536_L512_N16",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 373.76,
+      "cuda_median_us": 328.7,
+      "speedup_vs_cuda": 0.8795,
+      "speedup_min": 0.8795,
+      "speedup_max": 0.8846,
+      "impl_trial_meds": [
+        373.76,
+        372.74,
+        373.76,
+        372.74,
+        373.76
+      ],
+      "cuda_trial_meds": [
+        328.7,
+        329.73,
+        328.7,
+        328.7,
+        328.7
+      ]
+    },
+    {
+      "shape": "B1_D1536_L2048_N16",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 257.01,
+      "cuda_median_us": 210.94,
+      "speedup_vs_cuda": 0.8207,
+      "speedup_min": 0.8167,
+      "speedup_max": 0.8239,
+      "impl_trial_meds": [
+        257.02,
+        257.02,
+        256.99,
+        257.01,
+        256.03
+      ],
+      "cuda_trial_meds": [
+        209.92,
+        210.94,
+        210.94,
+        210.88,
+        210.94
+      ]
+    },
+    {
+      "shape": "B8_D1536_L2048_N16",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 1150.98,
+      "cuda_median_us": 1183.74,
+      "speedup_vs_cuda": 1.0299,
+      "speedup_min": 1.0267,
+      "speedup_max": 1.0321,
+      "impl_trial_meds": [
+        1146.88,
+        1146.88,
+        1152.0,
+        1150.98,
+        1152.0
+      ],
+      "cuda_trial_meds": [
+        1183.74,
+        1181.18,
+        1187.33,
+        1181.7,
+        1185.79
+      ]
+    },
+    {
+      "shape": "B1_D1536_L8192_N16",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 695.3,
+      "cuda_median_us": 707.55,
+      "speedup_vs_cuda": 1.0176,
+      "speedup_min": 1.0147,
+      "speedup_max": 1.0177,
+      "impl_trial_meds": [
+        696.32,
+        696.32,
+        695.3,
+        694.27,
+        695.3
+      ],
+      "cuda_trial_meds": [
+        706.56,
+        707.58,
+        707.55,
+        706.56,
+        707.58
+      ]
+    },
+    {
+      "shape": "B8_D1536_L8192_N16",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 4468.21,
+      "cuda_median_us": 4990.98,
+      "speedup_vs_cuda": 1.1165,
+      "speedup_min": 1.1154,
+      "speedup_max": 1.1178,
+      "impl_trial_meds": [
+        4467.71,
+        4467.71,
+        4470.78,
+        4470.27,
+        4468.21
+      ],
+      "cuda_trial_meds": [
+        4983.3,
+        4993.02,
+        4990.5,
+        4990.98,
+        4994.56
+      ]
+    },
+    {
+      "shape": "B1_D2048_L512_N16",
+      "config": {
+        "BLOCK_L": 64,
+        "NB": 16,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 159.74,
+      "cuda_median_us": 104.93,
+      "speedup_vs_cuda": 0.6581,
+      "speedup_min": 0.6569,
+      "speedup_max": 0.6603,
+      "impl_trial_meds": [
+        158.72,
+        159.74,
+        159.74,
+        159.74,
+        158.72
+      ],
+      "cuda_trial_meds": [
+        104.45,
+        105.47,
+        105.46,
+        104.93,
+        104.45
+      ]
+    },
+    {
+      "shape": "B8_D2048_L512_N16",
+      "config": {
+        "BLOCK_L": 256,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 459.78,
+      "cuda_median_us": 390.14,
+      "speedup_vs_cuda": 0.8486,
+      "speedup_min": 0.8463,
+      "speedup_max": 0.8486,
+      "impl_trial_meds": [
+        459.78,
+        459.78,
+        459.78,
+        459.78,
+        459.78
+      ],
+      "cuda_trial_meds": [
+        389.12,
+        390.14,
+        390.14,
+        389.63,
+        390.14
+      ]
+    },
+    {
+      "shape": "B1_D2048_L2048_N16",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 308.22,
+      "cuda_median_us": 274.43,
+      "speedup_vs_cuda": 0.8904,
+      "speedup_min": 0.887,
+      "speedup_max": 0.893,
+      "impl_trial_meds": [
+        307.71,
+        308.22,
+        308.22,
+        306.18,
+        308.22
+      ],
+      "cuda_trial_meds": [
+        274.43,
+        273.41,
+        274.43,
+        273.41,
+        274.43
+      ]
+    },
+    {
+      "shape": "B8_D2048_L2048_N16",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 1517.54,
+      "cuda_median_us": 1631.23,
+      "speedup_vs_cuda": 1.0756,
+      "speedup_min": 1.0688,
+      "speedup_max": 1.0811,
+      "impl_trial_meds": [
+        1517.57,
+        1508.86,
+        1517.57,
+        1517.54,
+        1516.54
+      ],
+      "cuda_trial_meds": [
+        1622.02,
+        1631.23,
+        1631.23,
+        1632.26,
+        1631.23
+      ]
+    },
+    {
+      "shape": "B1_D2048_L8192_N16",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 898.05,
+      "cuda_median_us": 956.42,
+      "speedup_vs_cuda": 1.0656,
+      "speedup_min": 1.065,
+      "speedup_max": 1.0685,
+      "impl_trial_meds": [
+        900.1,
+        897.02,
+        897.02,
+        898.05,
+        898.05
+      ],
+      "cuda_trial_meds": [
+        959.98,
+        958.46,
+        955.9,
+        956.42,
+        956.42
+      ]
+    },
+    {
+      "shape": "B8_D2048_L8192_N16",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 5912.06,
+      "cuda_median_us": 6666.75,
+      "speedup_vs_cuda": 1.1279,
+      "speedup_min": 1.1241,
+      "speedup_max": 1.1287,
+      "impl_trial_meds": [
+        5911.52,
+        5912.06,
+        5912.58,
+        5910.53,
+        5912.58
+      ],
+      "cuda_trial_meds": [
+        6645.25,
+        6672.9,
+        6670.34,
+        6666.75,
+        6666.24
+      ]
+    },
+    {
+      "shape": "B1_D4096_L512_N16",
+      "config": {
+        "BLOCK_L": 256,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 201.73,
+      "cuda_median_us": 163.84,
+      "speedup_vs_cuda": 0.8122,
+      "speedup_min": 0.812,
+      "speedup_max": 0.8163,
+      "impl_trial_meds": [
+        201.73,
+        201.73,
+        201.73,
+        200.7,
+        199.68
+      ],
+      "cuda_trial_meds": [
+        163.84,
+        163.84,
+        163.81,
+        163.84,
+        162.82
+      ]
+    },
+    {
+      "shape": "B8_D4096_L512_N16",
+      "config": {
+        "BLOCK_L": 256,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 814.59,
+      "cuda_median_us": 664.06,
+      "speedup_vs_cuda": 0.8152,
+      "speedup_min": 0.8136,
+      "speedup_max": 0.8195,
+      "impl_trial_meds": [
+        813.04,
+        814.08,
+        815.1,
+        814.59,
+        817.15
+      ],
+      "cuda_trial_meds": [
+        661.5,
+        662.53,
+        665.07,
+        664.06,
+        669.7
+      ]
+    },
+    {
+      "shape": "B1_D4096_L2048_N16",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 466.94,
+      "cuda_median_us": 478.21,
+      "speedup_vs_cuda": 1.0252,
+      "speedup_min": 1.0229,
+      "speedup_max": 1.0264,
+      "impl_trial_meds": [
+        467.46,
+        466.94,
+        467.49,
+        465.92,
+        465.92
+      ],
+      "cuda_trial_meds": [
+        478.21,
+        479.23,
+        478.21,
+        478.21,
+        477.66
+      ]
+    },
+    {
+      "shape": "B8_D4096_L2048_N16",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 2944.0,
+      "cuda_median_us": 3134.98,
+      "speedup_vs_cuda": 1.0651,
+      "speedup_min": 1.0478,
+      "speedup_max": 1.0658,
+      "impl_trial_meds": [
+        2944.0,
+        2942.46,
+        2991.1,
+        2943.49,
+        2946.05
+      ],
+      "cuda_trial_meds": [
+        3119.62,
+        3135.97,
+        3133.95,
+        3134.98,
+        3138.05
+      ]
+    },
+    {
+      "shape": "B1_D4096_L8192_N16",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 1548.29,
+      "cuda_median_us": 1795.07,
+      "speedup_vs_cuda": 1.1591,
+      "speedup_min": 1.1516,
+      "speedup_max": 1.1646,
+      "impl_trial_meds": [
+        1553.41,
+        1548.29,
+        1545.73,
+        1546.24,
+        1554.43
+      ],
+      "cuda_trial_meds": [
+        1788.93,
+        1794.56,
+        1800.22,
+        1796.1,
+        1795.07
+      ]
+    },
+    {
+      "shape": "B8_D4096_L8192_N16",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 11853.84,
+      "cuda_median_us": 13151.74,
+      "speedup_vs_cuda": 1.1101,
+      "speedup_min": 1.1062,
+      "speedup_max": 1.1121,
+      "impl_trial_meds": [
+        11808.77,
+        11823.1,
+        11853.84,
+        11878.91,
+        11888.64
+      ],
+      "cuda_trial_meds": [
+        13128.19,
+        13148.16,
+        13158.38,
+        13156.86,
+        13151.74
+      ]
+    },
+    {
+      "shape": "B1_D5120_L512_N16",
+      "config": {
+        "BLOCK_L": 256,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 222.21,
+      "cuda_median_us": 174.08,
+      "speedup_vs_cuda": 0.7846,
+      "speedup_min": 0.7834,
+      "speedup_max": 0.788,
+      "impl_trial_meds": [
+        221.18,
+        222.21,
+        221.18,
+        222.21,
+        222.21
+      ],
+      "cuda_trial_meds": [
+        173.55,
+        174.08,
+        174.06,
+        174.08,
+        175.1
+      ]
+    },
+    {
+      "shape": "B8_D5120_L512_N16",
+      "config": {
+        "BLOCK_L": 256,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 1002.5,
+      "cuda_median_us": 827.9,
+      "speedup_vs_cuda": 0.825,
+      "speedup_min": 0.8166,
+      "speedup_max": 0.8289,
+      "impl_trial_meds": [
+        1002.5,
+        1002.5,
+        1002.5,
+        1003.52,
+        1002.5
+      ],
+      "cuda_trial_meds": [
+        818.69,
+        830.98,
+        826.88,
+        827.9,
+        827.9
+      ]
+    },
+    {
+      "shape": "B1_D5120_L2048_N16",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 539.65,
+      "cuda_median_us": 583.68,
+      "speedup_vs_cuda": 1.0827,
+      "speedup_min": 1.0816,
+      "speedup_max": 1.0835,
+      "impl_trial_meds": [
+        539.65,
+        539.65,
+        539.12,
+        539.65,
+        539.65
+      ],
+      "cuda_trial_meds": [
+        584.7,
+        584.7,
+        583.68,
+        583.68,
+        583.68
+      ]
+    },
+    {
+      "shape": "B8_D5120_L2048_N16",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 3668.99,
+      "cuda_median_us": 3898.37,
+      "speedup_vs_cuda": 1.061,
+      "speedup_min": 1.0543,
+      "speedup_max": 1.0639,
+      "impl_trial_meds": [
+        3668.99,
+        3674.1,
+        3667.97,
+        3667.97,
+        3704.83
+      ],
+      "cuda_trial_meds": [
+        3882.5,
+        3898.37,
+        3902.48,
+        3898.37,
+        3906.05
+      ]
+    },
+    {
+      "shape": "B1_D5120_L8192_N16",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 1883.65,
+      "cuda_median_us": 2223.65,
+      "speedup_vs_cuda": 1.1805,
+      "speedup_min": 1.1713,
+      "speedup_max": 1.1824,
+      "impl_trial_meds": [
+        1883.14,
+        1884.14,
+        1883.12,
+        1898.5,
+        1883.65
+      ],
+      "cuda_trial_meds": [
+        2212.86,
+        2226.18,
+        2223.1,
+        2223.65,
+        2227.2
+      ]
+    },
+    {
+      "shape": "B8_D5120_L8192_N16",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 14753.28,
+      "cuda_median_us": 16550.91,
+      "speedup_vs_cuda": 1.122,
+      "speedup_min": 1.1211,
+      "speedup_max": 1.1267,
+      "impl_trial_meds": [
+        14703.62,
+        14689.28,
+        14760.96,
+        14766.08,
+        14753.28
+      ],
+      "cuda_trial_meds": [
+        16538.62,
+        16550.91,
+        16550.91,
+        16553.98,
+        16552.96
+      ]
+    },
+    {
+      "shape": "B8_D2048_L2048_N16",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 1517.57,
+      "cuda_median_us": 1641.47,
+      "speedup_vs_cuda": 1.0813,
+      "speedup_min": 1.074,
+      "speedup_max": 1.0816,
+      "impl_trial_meds": [
+        1517.57,
+        1517.57,
+        1529.86,
+        1517.57,
+        1529.86
+      ],
+      "cuda_trial_meds": [
+        1641.46,
+        1640.94,
+        1645.57,
+        1641.47,
+        1643.01
+      ]
+    },
+    {
+      "shape": "B8_D2048_L2048_N32",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 2887.68,
+      "cuda_median_us": 2655.23,
+      "speedup_vs_cuda": 0.9158,
+      "speedup_min": 0.9128,
+      "speedup_max": 0.9234,
+      "impl_trial_meds": [
+        2882.05,
+        2883.58,
+        2893.82,
+        2887.68,
+        2907.14
+      ],
+      "cuda_trial_meds": [
+        2630.66,
+        2640.9,
+        2655.23,
+        2666.5,
+        2662.4
+      ]
+    },
+    {
+      "shape": "B8_D2048_L2048_N64",
+      "config": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 5776.38,
+      "cuda_median_us": 4755.95,
+      "speedup_vs_cuda": 0.8234,
+      "speedup_min": 0.8176,
+      "speedup_max": 0.8285,
+      "impl_trial_meds": [
+        5685.25,
+        5780.99,
+        5740.54,
+        5779.46,
+        5776.38
+      ],
+      "cuda_trial_meds": [
+        4704.26,
+        4726.78,
+        4755.95,
+        4757.5,
+        4756.48
+      ]
+    },
+    {
+      "shape": "B8_D2048_L2048_N128",
+      "config": {
+        "BLOCK_L": 16,
+        "NB": 128,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "impl_median_us": 12901.89,
+      "cuda_median_us": 8962.05,
+      "speedup_vs_cuda": 0.6943,
+      "speedup_min": 0.6907,
+      "speedup_max": 0.6947,
+      "impl_trial_meds": [
+        12899.84,
+        12904.45,
+        12899.84,
+        12920.32,
+        12901.89
+      ],
+      "cuda_trial_meds": [
+        8910.34,
+        8958.98,
+        8962.05,
+        8964.1,
+        8962.56
+      ]
+    }
+  ]
+}

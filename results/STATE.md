@@ -14,12 +14,13 @@ Phase C: Triton kernel development. Harness locked.
 - 19 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-None (e012 complete)
+None (e013 complete)
 
 ## In-Flight Runs
 None
 
 ## Last Completed Experiment
+- e013: accepted (measurement only). Autotune stability confirmed. v007 0/28 config diffs, v012 1/28. Geomeans: v007 0.876x, v012 0.943x (ratio 1.076x). Red flag resolved: ncu perturbation artifact, not instability. ADR-009.
 - e012: accepted (NEW BEST). 0.952x geomean (7.9% over v007 0.881x). NB-blocking with constexpr fallback. 19/28 shapes >1.0x vs CUDA. Zero regressions. Autotuner picks NB<BLOCK_N + larger BLOCK_L where it helps.
 - e010: rejected. 0.814x geomean (7.6% regression vs v007). Wider autotune set with num_stages {1,2,3} and BLOCK_L {32,64,128,256} hurt large-N shapes (N=128: 0.1015x catastrophic, missing BLOCK_L=16). num_stages pipelining did not help N=16 shapes.
 - e009: rejected. 0.789x geomean (10.4% regression vs v007). Batched N-inner [NB, BLOCK_N] gather/scatter carry worse than both v007 2D and e008 1D. N-inner restructuring conclusively underperforms original 2D scan.
@@ -48,7 +49,7 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-e012 accepted: NB-blocking works with constexpr safeguards. Base is now v012.
+e013 confirms e012 numbers stable. Ideas queue item 0a done.
 Remaining priorities on v012 base:
 1. Small-shape fix (worst shapes ~0.66x): L-split across programs or launch heuristic (Ideas #1)
 2. N=128 regression (0.700x): smaller BLOCK_L / NB configs for large dstate (Ideas #2)

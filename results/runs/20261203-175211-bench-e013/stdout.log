@@ -1,0 +1,41 @@
+GPU: NVIDIA A10G
+Impl: kernels/scan_v012.py
+Label: v012_A
+
+Clearing Triton cache...
+  cleared /shared/home/dyb587/.triton/cache
+Triton cache cleared.
+Found autotuned kernel: _selective_scan_fwd_v012
+Shapes: 28
+
+  B1_D1536_L512_N16: 0.6849x  config={"BLOCK_L": 256, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B8_D1536_L512_N16: 0.8795x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B1_D1536_L2048_N16: 0.8207x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B8_D1536_L2048_N16: 1.0299x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B1_D1536_L8192_N16: 1.0176x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B8_D1536_L8192_N16: 1.1165x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B1_D2048_L512_N16: 0.6581x  config={"BLOCK_L": 64, "NB": 16, "num_warps": 1, "num_stages": 1}
+  B8_D2048_L512_N16: 0.8486x  config={"BLOCK_L": 256, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B1_D2048_L2048_N16: 0.8904x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B8_D2048_L2048_N16: 1.0756x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B1_D2048_L8192_N16: 1.0656x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B8_D2048_L8192_N16: 1.1279x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B1_D4096_L512_N16: 0.8122x  config={"BLOCK_L": 256, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B8_D4096_L512_N16: 0.8152x  config={"BLOCK_L": 256, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B1_D4096_L2048_N16: 1.0252x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B8_D4096_L2048_N16: 1.0651x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B1_D4096_L8192_N16: 1.1591x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B8_D4096_L8192_N16: 1.1101x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B1_D5120_L512_N16: 0.7846x  config={"BLOCK_L": 256, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B8_D5120_L512_N16: 0.8250x  config={"BLOCK_L": 256, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B1_D5120_L2048_N16: 1.0827x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B8_D5120_L2048_N16: 1.0610x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B1_D5120_L8192_N16: 1.1805x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B8_D5120_L8192_N16: 1.1220x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B8_D2048_L2048_N16: 1.0813x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B8_D2048_L2048_N32: 0.9158x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B8_D2048_L2048_N64: 0.8234x  config={"BLOCK_L": 512, "NB": 4, "num_warps": 1, "num_stages": 1}
+  B8_D2048_L2048_N128: 0.6943x  config={"BLOCK_L": 16, "NB": 128, "num_warps": 1, "num_stages": 1}
+
+Geomean: 0.9429x
+Wrote /shared/home/dyb587/mamba-opt/runs/20261203-175211-bench-e013/result.json

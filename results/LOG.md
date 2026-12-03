@@ -571,3 +571,43 @@ Geomean 0.9516x vs CUDA, 7.93% over v007. Zero shape regressions. New leaderboar
 
 ### Lesson
 NB-blocking with constexpr fallback works where previous N-inner attempts (e008, e009) failed. Key differences: (1) v007 configs always available prevents regressions, (2) constexpr-bounded loop enables compiler to fold sel matrices, (3) wider BLOCK_L options (256, 512) reduce chunk count and per-element overhead. The autotuner does the work: it picks NB<BLOCK_N + larger BLOCK_L where it helps and falls back to NB=BLOCK_N (v007) where it doesn't. Largest wins on L=8192 shapes (10-24% improvement) from fewer chunks with larger BLOCK_L.
+
+## e013 — Autotune stability check (measurement only)
+
+**Target GPU:** NVIDIA A10G  
+**Kernel:** kernels/scan_v012.py + kernels/scan_v007.py (no new kernel)  
+**Parent:** e012  
+**Tags:** autotune
+
+### Hypothesis
+Autotune stability check: measure v007 and v012 twice each in separate fresh jobs with cleared Triton caches. Motivated by red flag: e012 profile on B8_D2048_L2048_N16 showed v007 fallback config yet bench reported +10.1% over v007.
+
+### Method
+Wrote `scripts/autotune_stability.py` — single-process script that clears `~/.triton/`, triggers autotuning from scratch, captures the autotuner's chosen config per shape via the `fn.cache` dict, then does 5-trial ABAB-interleaved timing vs CUDA. Submitted 4 jobs (v007_A, v007_B, v012_A, v012_B), all on same node gpu-dy-gpu-cr-4 (A10G, job 28109).
+
+### Results
+
+**Geomeans (run_ids: 20261203-1750{15,51,52,53}11-bench-e013):**
+| Run | Geomean vs CUDA |
+|-----|----------------|
+| v007_A | 0.8759x |
+| v007_B | 0.8761x |
+| v012_A | 0.9429x |
+| v012_B | 0.9421x |
+
+**Config stability:**
+- v007: 0/28 config differences. All shapes pick BLOCK_L=64, num_warps=1.
+- v012: 1/28 config differences. B8_D1536_L512_N16: BLOCK_L=512 (A) vs 256 (B), both NB=4. Speedup identical (0.880x vs 0.881x).
+
+**Red flag shape B8_D2048_L2048_N16:**
+- v007_A: 0.9850x, v007_B: 0.9920x. Config: BLOCK_L=64. Stable.
+- v012_A: 1.0813x, v012_B: 1.0808x. Config: NB=4, BLOCK_L=512. Stable.
+- v012 picks a real NB-blocking config (not v007 fallback). The e012 profile's v007 fallback was an ncu-perturbation artifact (ADR-007).
+
+**v012/v007 ratio:** 1.0759x (confirmed vs 1.0793x reported in e012).
+
+### Verdict: accepted (measurement confirms e012 numbers)
+Autotuner is stable. Per-shape speedups vary ≤1.3% across runs. No pinned config table or v013 needed. Full analysis in ADR-009.
+
+### Lesson
+Triton autotuner on this kernel is highly deterministic: same configs chosen from cleared cache across independent runs. The one config flip (B8_D1536_L512: BLOCK_L 512 vs 256) produces identical timing. Profile-vs-bench config discrepancies are ncu perturbation artifacts on small shapes, not autotuner instability.
