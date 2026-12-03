@@ -18,14 +18,19 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
 13. NEVER kill processes inside the worker allocation by PID or pattern. This has terminated 3 Slurm jobs. The only ways to stop a worker are: the STOP file (scripts/stop_worker.sh) or scancel by explicit human request.
 
 ## Ideas queue (updated after e006 + CUDA instruction comparison)
-Facts: CUDA = 19 thread instructions/element, e004 = 84 (4.4×), same instruction mix → the gap is structural, not individual ops. Triton's compiler already does CSE/constant folding (e006). CUDA keeps the N loop inside each thread, gives each thread several consecutive timesteps (sequential scan in registers, ~1 mul + 1 fma per element), and scans only per-thread aggregates across threads; e004 instead spreads [N, BLOCK_L] across threads so almost every element goes through a 5-level shuffle scan plus cross-thread N-reductions.
-G4 rule: judge mechanisms by instruction COUNTS and thread instructions/element (before vs after), not pipe-utilization %, which is a rate and can stay flat when a kernel gets faster. GB/s rising alongside a shorter duration is the speedup itself, not a mechanism.
-1. **(Next) CUDA-style mapping: N loop inside, long L chunk across threads.** Chunk-outer loop with a long chunk (BLOCK_L = 256–1024 so each thread owns 8–32 consecutive timesteps). Load Δ, u, z for the chunk once as [BLOCK_L] vectors. Inner loop over N in small blocks NB ∈ {1, 2, 4} (dynamic `range` for large N): load B/C rows [NB, BLOCK_L] contiguously, compute deltaA and deltaBu, run tl.associative_scan along L, accumulate y[BLOCK_L] += Σ C·h. Keep carries as an h_carry[BLOCK_N] vector and update it per n-block with tl.where on the state index (cost O(N) per chunk, negligible). After the N loop: y = (y + D·u)·silu(z), store contiguously. Goal: thread instructions/element far below 84, toward CUDA's 19; regs < 128, no spills. Autotune BLOCK_L, NB and num_warps with key incl. batch/dim/seqlen/dstate. Report instructions/element, pipe utilization and memory throughput vs both e004 and CUDA. Tags: tiling, chunk_L, dstate, registers
-2. **FMA-friendly combine:** write the scan combine so a2·b1 + b2 compiles to one fma (Triton has 32% non-fused FP32 vs CUDA's 23%; ncu estimates ~13% from fusing). Small; do after 1 or fold into it. Tags: recompute
-3. **Small-shape fix:** worst shape B1_D1536_L512 (0.64×). Profile that shape; check grid vs 80 SMs; try an L-split with carry for small B·D. Tags: launch_config, chunk_L
-4. **BLOCK_D > 1** (shares B/C loads across channels) — low priority: it saves memory traffic, and memory isn't the bottleneck until instructions/element drops. Tags: block_d
-- Dropped: register-reduction-for-occupancy (e005), hand-trimming arithmetic (e006).
-
+Facts: N-inner restructuring tried twice (e008 NB=1, e009 NB-blocked) — both slower than v007's single 2D scan. Don't retry without new evidence. G4 rule: judge mechanisms by instruction counts and thread instructions/element, not pipe-utilization %. Diagnostic rule: rejected structural experiments still get one G4 profile.
+0. **(Next) Retry NB-blocking, built so it cannot regress below v007.** e009 tested only NB ∈ {1,2,4} (no NB = BLOCK_N fallback), used runtime one-hot gather/scatter for carries (sel matrices + several tl.sum per N-block per chunk), and only num_warps=1. Rules for this retry:
+   - Start from a copy of scan_v007.py. Add NB as a constexpr; when NB == BLOCK_N, use a constexpr branch whose code is v007's exactly (same carry handling, no folding).
+   - For NB < BLOCK_N: loop over N-blocks with `tl.static_range(0, BLOCK_N, NB)` so the block offset is a compile-time constant and the carry gather/update masks fold to constants. Only allow configs where BLOCK_N / NB ≤ 16 (limits unrolling/compile time).
+   - Autotune set: every v007 config with NB = BLOCK_N, plus NB ∈ {2, 4, 8} × BLOCK_L ∈ {128, 256, 512} × num_warps ∈ {1, 2}.
+   - First verify on 2 shapes that the NB = BLOCK_N path times within noise of v007; then run the full gates.
+   - Report the NB/BLOCK_L/num_warps the autotuner picked per shape, plus thread instructions/element for B1_D2048_L512_N16 and B8_D2048_L8192_N16.
+   - Success: geomean beyond noise over e007, no shape regressing beyond its band. If it fails, write a full LOG.md entry with the profile and drop the N-inner direction for good.
+   Tags: dstate, autotune, registers
+1. **Small-shape fix (worst shapes ~0.66×, all small B·D/L):** profile B1_D1536_L512_N16 on v007; check grid vs 80 SMs and per-program setup. Try an L-split across programs with a carry-fixup pass, or 2–4 channels per program, only for small B·D (choose via a launch-time heuristic, applicable to any shape — G5 checks). Tags: launch_config, chunk_L
+2. **N=128 regression (e007 lost 9% there):** for d_state ≥ 64, use a smaller BLOCK_L / different num_warps configs in the autotune set, or N-tiling with the 2D scan kept per tile. Success: N=64/128 shapes ≥ e004 levels, others unchanged. Tags: dstate, autotune
+3. **FMA-friendly scan combine:** make a2·b1 + b2 compile to one fma (ncu: non-fused FP32 32% vs CUDA 23%, est. ~13%). Small, low-risk change on v007. Tags: recompute
+4. **Config sweep on v007:** widen the autotune set (BLOCK_L ∈ {32,64,128,256}, num_warps ∈ {1,2}, num_stages ∈ {1,2,3}) and accept only if geomean improves beyond noise. Tags: autotune, num_stages
 ## Environment
 - torch 2.6.0+cu124, triton 3.2.0, mamba-ssm 2.2.4
 - ncu: /usr/local/cuda-13.0/bin/ncu (always full path)

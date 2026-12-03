@@ -56,6 +56,7 @@ Log results after each gate. If any gate fails, record the failure and stop.
 4. Update experiments.jsonl with final verdict, metrics, lesson.
 5. Update STATE.md with new best, next step.
 6. Run `./scripts/checkpoint.sh "e<NNN>: <verdict>"`.
+7. Every experiment, accepted or rejected, MUST have a LOG.md entry before the session ends; verify with `grep -n "## eNNN" results/LOG.md`.
 
 ## Important rules
 - NEVER modify harness/, cluster/ or scripts/remote.sh.
