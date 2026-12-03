@@ -25,6 +25,11 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
 6. **d_state unrolling for N=16**: fully unroll the state loop when N fits in registers. Tags: dstate, registers
 7. **Fuse softplus + discretization + D skip + z gate**: match the CUDA kernel's fusion scope. Tags: fusion
 8. **Shared memory for A and D**: load A[d,:] and D[d] into smem once per d-block. Tags: smem
+### Below this are added by my claude chat based on the results so far
+9. Reduce register pressure to raise occupancy above 33%.
+10. Stage B and C in shared memory, since they're reused across the D channels.
+11. Split L across blocks with a carry pass for small B·D shapes.
+12. Tile N for d_state=128.
 
 ## Environment
 - torch 2.6.0+cu124, triton 3.2.0, mamba-ssm 2.2.4

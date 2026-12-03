@@ -124,6 +124,38 @@ def bytes_model(B, D, L, N, dtype=torch.bfloat16):
             D * 4)                        # D (fp32)
 
 
+def flops_model(B, D, L, N):
+    """Count FLOPs for fused selective scan forward (per PLAN.md fusion scope).
+
+    Per (b,d,l,n) element in the inner loop:
+      Discretization:
+        softplus(delta) + delta_bias:  1 exp + 2 add + 1 cmp = ~4 FLOPs (per d,l)
+        deltaA = exp(A * delta):       1 mul + 1 exp = ~2 FLOPs (per d,l,n)
+        deltaB_u = delta * B * u:      2 mul (per d,l,n)
+      Scan recurrence:
+        x = deltaA * x + deltaB_u:     1 mul + 1 add (per d,l,n)
+      Output:
+        y += C * x:                    1 mul + 1 add (per d,l,n)
+      D skip + z gate (per d,l):
+        y += D * u:                    1 mul + 1 add
+        out = y * silu(z):             1 exp + 1 add + 1 div + 1 mul = ~4 FLOPs
+
+    Total per (b,d,l):
+      softplus + bias: 4
+      per n: deltaA(2) + deltaB_u(2) + scan(2) + C*x(2) = 8*N
+      D skip(2) + z gate(4) = 6
+    Total = B * D * L * (10 + 8*N)
+    """
+    return B * D * L * (10 + 8 * N)
+
+
+def arithmetic_intensity(B, D, L, N, dtype=torch.bfloat16):
+    """FLOP / byte ratio."""
+    b = bytes_model(B, D, L, N, dtype)
+    f = flops_model(B, D, L, N)
+    return f / b if b > 0 else 0
+
+
 def self_test_chunking():
     """Verify chunked ref == unchunked ref on a medium shape."""
     B, D, L, N = 2, 256, 512, 16

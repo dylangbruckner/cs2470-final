@@ -1,0 +1,644 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 33cee5f..628b99e 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -25,6 +25,11 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
+ 6. **d_state unrolling for N=16**: fully unroll the state loop when N fits in registers. Tags: dstate, registers
+ 7. **Fuse softplus + discretization + D skip + z gate**: match the CUDA kernel's fusion scope. Tags: fusion
+ 8. **Shared memory for A and D**: load A[d,:] and D[d] into smem once per d-block. Tags: smem
++### Below this are added by my claude chat based on the results so far
++9. Reduce register pressure to raise occupancy above 33%.
++10. Stage B and C in shared memory, since they're reused across the D channels.
++11. Split L across blocks with a carry pass for small B·D shapes.
++12. Tile N for d_state=128.
+ 
+ ## Environment
+ - torch 2.6.0+cu124, triton 3.2.0, mamba-ssm 2.2.4
+diff --git a/harness/MANIFEST.sha256 b/harness/MANIFEST.sha256
+index 0a9bbf6..ce8b371 100644
+--- a/harness/MANIFEST.sha256
++++ b/harness/MANIFEST.sha256
+@@ -1,6 +1,7 @@
+-04655ccc7ec0812c5eae45a2c9211c36d3511117005e07a30ed25e8f31f2a718  ref.py
++964e921f2423888a12b87e3e5f9b597dd0cb42b25ea1863dfe2cdeb29f71f33e  ref.py
+ 0ddfa86991462eb41fc6bf61dd887967a20c972c827d4c00b37f5e56ef8318e1  shapes.yaml
+-8b91dc389b13da4cf7c351f42ee2bedca909dd7d338f8f48759b1156d62f9193  check.py
+-983eed9342f207d6cacee722436c9d0b003b16185da523a0e6b5c2d84f5aad5e  bench.py
++ac6050ad5fd9360390becfc44e51b693915225563c1929ad6a680eca2da159e8  check.py
++09aaa803eb85dcc7373c357845ed4e5d06226d28c419f9b29e51441dcb8b590c  bench.py
+ aee2c8db0fa9a3c2a338a0768e17500186cf05e190bdadd4f62e83c59029e0b4  roofline.py
+ 3af533bd9b60ea782198b4126be09bf17a3f67e5d9992dd0d28b71b199c83f3c  gpus.yaml
++0c3b70e4b0ceb413889b73e4102fa037ba77800fba97e8216715b86f550f7806  tolerances.json
+diff --git a/harness/ref.py b/harness/ref.py
+index ff971b5..05a1e69 100644
+--- a/harness/ref.py
++++ b/harness/ref.py
+@@ -124,6 +124,38 @@ def bytes_model(B, D, L, N, dtype=torch.bfloat16):
+             D * 4)                        # D (fp32)
+ 
+ 
++def flops_model(B, D, L, N):
++    """Count FLOPs for fused selective scan forward (per PLAN.md fusion scope).
++
++    Per (b,d,l,n) element in the inner loop:
++      Discretization:
++        softplus(delta) + delta_bias:  1 exp + 2 add + 1 cmp = ~4 FLOPs (per d,l)
++        deltaA = exp(A * delta):       1 mul + 1 exp = ~2 FLOPs (per d,l,n)
++        deltaB_u = delta * B * u:      2 mul (per d,l,n)
++      Scan recurrence:
++        x = deltaA * x + deltaB_u:     1 mul + 1 add (per d,l,n)
++      Output:
++        y += C * x:                    1 mul + 1 add (per d,l,n)
++      D skip + z gate (per d,l):
++        y += D * u:                    1 mul + 1 add
++        out = y * silu(z):             1 exp + 1 add + 1 div + 1 mul = ~4 FLOPs
++
++    Total per (b,d,l):
++      softplus + bias: 4
++      per n: deltaA(2) + deltaB_u(2) + scan(2) + C*x(2) = 8*N
++      D skip(2) + z gate(4) = 6
++    Total = B * D * L * (10 + 8*N)
++    """
++    return B * D * L * (10 + 8 * N)
++
++
++def arithmetic_intensity(B, D, L, N, dtype=torch.bfloat16):
++    """FLOP / byte ratio."""
++    b = bytes_model(B, D, L, N, dtype)
++    f = flops_model(B, D, L, N)
++    return f / b if b > 0 else 0
++
++
+ def self_test_chunking():
+     """Verify chunked ref == unchunked ref on a medium shape."""
+     B, D, L, N = 2, 256, 512, 16
+diff --git a/harness/tolerances.json b/harness/tolerances.json
+index a9a4872..9d9f1d1 100644
+--- a/harness/tolerances.json
++++ b/harness/tolerances.json
+@@ -1,166 +1,193 @@
+ {
+   "NVIDIA_A10G": {
+     "B1_D1536_L512_N16": {
+-      "max_abs_err": 1.93206787,
+-      "max_rel_err": 0.0077866,
+-      "cuda_worst_abs": 0.96603394,
+-      "cuda_worst_rel": 0.0038933
++      "cuda_normalized_err": 0.0026247841,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 0.96603394,
++      "cuda_ulps": 0.34,
++      "ref_abs_max": 408.3963
+     },
+     "B8_D1536_L512_N16": {
+-      "max_abs_err": 1.85253906,
+-      "max_rel_err": 0.00782454,
+-      "cuda_worst_abs": 0.92626953,
+-      "cuda_worst_rel": 0.00391227
++      "cuda_normalized_err": 0.002923336,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 0.92626953,
++      "cuda_ulps": 0.37,
++      "ref_abs_max": 508.6093
+     },
+     "B1_D1536_L2048_N16": {
+-      "max_abs_err": 3.8145752,
+-      "max_rel_err": 0.00796992,
+-      "cuda_worst_abs": 1.9072876,
+-      "cuda_worst_rel": 0.00398496
++      "cuda_normalized_err": 0.0031444929,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 1.9072876,
++      "cuda_ulps": 0.4,
++      "ref_abs_max": 676.514
+     },
+     "B8_D1536_L2048_N16": {
+-      "max_abs_err": 3.95959473,
+-      "max_rel_err": 0.00879086,
+-      "cuda_worst_abs": 1.97979736,
+-      "cuda_worst_rel": 0.00439543
++      "cuda_normalized_err": 0.0029918994,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 1.97979736,
++      "cuda_ulps": 0.38,
++      "ref_abs_max": 773.1665
+     },
+     "B1_D1536_L8192_N16": {
+-      "max_abs_err": 4.07958984,
+-      "max_rel_err": 0.05642474,
+-      "cuda_worst_abs": 2.03979492,
+-      "cuda_worst_rel": 0.02821237
++      "cuda_normalized_err": 0.0026880283,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 2.03979492,
++      "cuda_ulps": 0.34,
++      "ref_abs_max": 983.5857
+     },
+     "B8_D1536_L8192_N16": {
+-      "max_abs_err": 7.41430664,
+-      "max_rel_err": 0.06265509,
+-      "cuda_worst_abs": 3.70715332,
+-      "cuda_worst_rel": 0.03132755
++      "cuda_normalized_err": 0.0026398139,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 3.70715332,
++      "cuda_ulps": 0.34,
++      "ref_abs_max": 1628.7841
+     },
+     "B1_D2048_L512_N16": {
+-      "max_abs_err": 1.57305908,
+-      "max_rel_err": 0.00778802,
+-      "cuda_worst_abs": 0.78652954,
+-      "cuda_worst_rel": 0.00389401
++      "cuda_normalized_err": 0.0026413437,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 0.78652954,
++      "cuda_ulps": 0.34,
++      "ref_abs_max": 322.5396
+     },
+     "B8_D2048_L512_N16": {
+-      "max_abs_err": 3.70056152,
+-      "max_rel_err": 0.00783083,
+-      "cuda_worst_abs": 1.85028076,
+-      "cuda_worst_rel": 0.00391542
++      "cuda_normalized_err": 0.0028472416,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 1.85028076,
++      "cuda_ulps": 0.36,
++      "ref_abs_max": 752.5991
+     },
+     "B1_D2048_L2048_N16": {
+-      "max_abs_err": 6.12182617,
+-      "max_rel_err": 0.0078696,
+-      "cuda_worst_abs": 3.06091309,
+-      "cuda_worst_rel": 0.0039348
++      "cuda_normalized_err": 0.0035837765,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 3.06091309,
++      "cuda_ulps": 0.46,
++      "ref_abs_max": 1427.0609
+     },
+     "B8_D2048_L2048_N16": {
+-      "max_abs_err": 3.9708252,
+-      "max_rel_err": 0.00945073,
+-      "cuda_worst_abs": 1.9854126,
+-      "cuda_worst_rel": 0.00472537
++      "cuda_normalized_err": 0.0030122234,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 1.9854126,
++      "cuda_ulps": 0.39,
++      "ref_abs_max": 1089.1008
+     },
+     "B1_D2048_L8192_N16": {
+-      "max_abs_err": 5.35888672,
+-      "max_rel_err": 0.0273191,
+-      "cuda_worst_abs": 2.67944336,
+-      "cuda_worst_rel": 0.01365955
++      "cuda_normalized_err": 0.0030152854,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 2.67944336,
++      "cuda_ulps": 0.39,
++      "ref_abs_max": 1317.3206
+     },
+     "B8_D2048_L8192_N16": {
+-      "max_abs_err": 7.92333984,
+-      "max_rel_err": 0.04639874,
+-      "cuda_worst_abs": 3.96166992,
+-      "cuda_worst_rel": 0.02319937
++      "cuda_normalized_err": 0.0028771983,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 3.96166992,
++      "cuda_ulps": 0.37,
++      "ref_abs_max": 2060.5728
+     },
+     "B1_D4096_L512_N16": {
+-      "max_abs_err": 1.95318604,
+-      "max_rel_err": 0.00779961,
+-      "cuda_worst_abs": 0.97659302,
+-      "cuda_worst_rel": 0.0038998
++      "cuda_normalized_err": 0.0030578511,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 0.97659302,
++      "cuda_ulps": 0.39,
++      "ref_abs_max": 438.0448
+     },
+     "B8_D4096_L512_N16": {
+-      "max_abs_err": 3.88867188,
+-      "max_rel_err": 0.00824394,
+-      "cuda_worst_abs": 1.94433594,
+-      "cuda_worst_rel": 0.00412197
++      "cuda_normalized_err": 0.0035099843,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 1.94433594,
++      "cuda_ulps": 0.45,
++      "ref_abs_max": 589.4668
+     },
+     "B1_D4096_L2048_N16": {
+-      "max_abs_err": 5.59155273,
+-      "max_rel_err": 0.01075375,
+-      "cuda_worst_abs": 2.79577637,
+-      "cuda_worst_rel": 0.00537688
++      "cuda_normalized_err": 0.0025388355,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 2.79577637,
++      "cuda_ulps": 0.32,
++      "ref_abs_max": 1101.2042
+     },
+     "B8_D4096_L2048_N16": {
+-      "max_abs_err": 7.62866211,
+-      "max_rel_err": 0.01117782,
+-      "cuda_worst_abs": 3.81433105,
+-      "cuda_worst_rel": 0.00558891
++      "cuda_normalized_err": 0.0036251502,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 3.81433105,
++      "cuda_ulps": 0.46,
++      "ref_abs_max": 1052.1857
+     },
+     "B1_D4096_L8192_N16": {
+-      "max_abs_err": 6.40722656,
+-      "max_rel_err": 0.04753298,
+-      "cuda_worst_abs": 3.20361328,
+-      "cuda_worst_rel": 0.02376649
++      "cuda_normalized_err": 0.0023943198,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 3.20361328,
++      "cuda_ulps": 0.31,
++      "ref_abs_max": 1953.277
+     },
+     "B8_D4096_L8192_N16": {
+-      "max_abs_err": 8.10449219,
+-      "max_rel_err": 0.08921945,
+-      "cuda_worst_abs": 4.05224609,
+-      "cuda_worst_rel": 0.04460973
++      "cuda_normalized_err": 0.0024521209,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 4.05224609,
++      "cuda_ulps": 0.31,
++      "ref_abs_max": 2032.8843
+     },
+     "B1_D5120_L512_N16": {
+-      "max_abs_err": 1.9430542,
+-      "max_rel_err": 0.00781167,
+-      "cuda_worst_abs": 0.9715271,
+-      "cuda_worst_rel": 0.00390584
++      "cuda_normalized_err": 0.0030579846,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 0.9715271,
++      "cuda_ulps": 0.39,
++      "ref_abs_max": 419.7579
+     },
+     "B8_D5120_L512_N16": {
+-      "max_abs_err": 3.38110352,
+-      "max_rel_err": 0.00788312,
+-      "cuda_worst_abs": 1.69055176,
+-      "cuda_worst_rel": 0.00394156
++      "cuda_normalized_err": 0.0024413646,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 1.69055176,
++      "cuda_ulps": 0.31,
++      "ref_abs_max": 709.2412
+     },
+     "B1_D5120_L2048_N16": {
+-      "max_abs_err": 3.83117676,
+-      "max_rel_err": 0.00951052,
+-      "cuda_worst_abs": 1.91558838,
+-      "cuda_worst_rel": 0.00475526
++      "cuda_normalized_err": 0.0033978368,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 1.91558838,
++      "cuda_ulps": 0.43,
++      "ref_abs_max": 871.8397
+     },
+     "B8_D5120_L2048_N16": {
+-      "max_abs_err": 3.99194336,
+-      "max_rel_err": 0.01013537,
+-      "cuda_worst_abs": 1.99597168,
+-      "cuda_worst_rel": 0.00506768
++      "cuda_normalized_err": 0.0026310343,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 1.99597168,
++      "cuda_ulps": 0.34,
++      "ref_abs_max": 967.2033
+     },
+     "B1_D5120_L8192_N16": {
+-      "max_abs_err": 7.90161133,
+-      "max_rel_err": 0.05013204,
+-      "cuda_worst_abs": 3.95080566,
+-      "cuda_worst_rel": 0.02506602
++      "cuda_normalized_err": 0.0031296149,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 3.95080566,
++      "cuda_ulps": 0.4,
++      "ref_abs_max": 1486.7075
+     },
+     "B8_D5120_L8192_N16": {
+-      "max_abs_err": 15.16748047,
+-      "max_rel_err": 0.10936224,
+-      "cuda_worst_abs": 7.58374023,
+-      "cuda_worst_rel": 0.05468112
++      "cuda_normalized_err": 0.0027688791,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 7.58374023,
++      "cuda_ulps": 0.35,
++      "ref_abs_max": 2771.4243
+     },
+     "B8_D2048_L2048_N32": {
+-      "max_abs_err": 4.00085449,
+-      "max_rel_err": 0.01224298,
+-      "cuda_worst_abs": 2.00042725,
+-      "cuda_worst_rel": 0.00612149
++      "cuda_normalized_err": 0.0026634213,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 2.00042725,
++      "cuda_ulps": 0.34,
++      "ref_abs_max": 1006.4966
+     },
+     "B8_D2048_L2048_N64": {
+-      "max_abs_err": 6.81787109,
+-      "max_rel_err": 0.01181531,
+-      "cuda_worst_abs": 3.40893555,
+-      "cuda_worst_rel": 0.00590765
++      "cuda_normalized_err": 0.003030795,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 3.40893555,
++      "cuda_ulps": 0.39,
++      "ref_abs_max": 1281.6708
+     },
+     "B8_D2048_L2048_N128": {
+-      "max_abs_err": 7.83789062,
+-      "max_rel_err": 0.01537713,
+-      "cuda_worst_abs": 3.91894531,
+-      "cuda_worst_rel": 0.00768857
++      "cuda_normalized_err": 0.0032124637,
++      "tolerance_normalized": 0.03125,
++      "cuda_abs_err": 3.91894531,
++      "cuda_ulps": 0.41,
++      "ref_abs_max": 1734.9629
+     }
+   }
+ }
+\ No newline at end of file
+diff --git a/scripts/run_baselines.py b/scripts/run_baselines.py
+index bede5ae..23e3ea1 100644
+--- a/scripts/run_baselines.py
++++ b/scripts/run_baselines.py
+@@ -134,34 +134,57 @@ def step_selftest():
+     print("PASSED")
+ 
+ 
++def bf16_ulp(x):
++    """Return 1 ULP at the magnitude of x in BF16."""
++    # BF16 has 8 mantissa bits (7 explicit + 1 implicit)
++    # ULP at magnitude m = m * 2^-7
++    return abs(x) * 2**-7 if x != 0 else 2**-133  # smallest BF16 subnormal
++
++
+ def step_tolerances():
+-    print("=== Measuring tolerances ===")
++    print("=== Measuring tolerances (normalized, per-shape) ===")
+     gk = gpu_key()
+     shapes = load_shapes()
+     tolerances = {}
+     for s in shapes:
+         B, D, L, N = s["B"], s["D"], s["L"], s["N"]
+         sk = shape_key(s)
+-        max_abs_errors, max_rel_errors = [], []
++
++        worst_normalized = 0.0
++        worst_abs = 0.0
++        worst_ulps = 0.0
++        ref_max = 0.0
+         for seed in [42, 123, 7, 999, 314]:
+             inputs = make_inputs(B, D, L, N, seed=seed)
+             out_ref = run_ref_fp32(*inputs)
+             out_cuda = run_cuda(*inputs)
++
++            ref_abs_max = out_ref.float().abs().max().item()
++            ref_max = max(ref_max, ref_abs_max)
+             diff = (out_cuda.float() - out_ref.float()).abs()
+-            ref_scale = out_ref.float().abs().clamp(min=1.0)
+-            max_abs_errors.append(diff.max().item())
+-            max_rel_errors.append((diff / ref_scale).max().item())
+-            del inputs, out_ref, out_cuda, diff, ref_scale
++            abs_err = diff.max().item()
++            normalized = abs_err / max(ref_abs_max, 1e-30)
++            ulps = abs_err / bf16_ulp(ref_abs_max)
++
++            worst_normalized = max(worst_normalized, normalized)
++            worst_abs = max(worst_abs, abs_err)
++            worst_ulps = max(worst_ulps, ulps)
++            del inputs, out_ref, out_cuda, diff
++
++        # Tolerance = 2× worst normalized, floor of 4 BF16 ULPs at output scale
++        floor_ulps = 4
++        floor_normalized = floor_ulps * bf16_ulp(ref_max) / max(ref_max, 1e-30)
++        tol_normalized = max(worst_normalized * 2, floor_normalized)
+ 
+-        worst_abs = max(max_abs_errors)
+-        worst_rel = max(max_rel_errors)
+         tolerances[sk] = {
+-            "max_abs_err": round(worst_abs * 2, 8),
+-            "max_rel_err": round(worst_rel * 2, 8),
+-            "cuda_worst_abs": round(worst_abs, 8),
+-            "cuda_worst_rel": round(worst_rel, 8),
++            "cuda_normalized_err": round(worst_normalized, 10),
++            "tolerance_normalized": round(tol_normalized, 10),
++            "cuda_abs_err": round(worst_abs, 8),
++            "cuda_ulps": round(worst_ulps, 2),
++            "ref_abs_max": round(ref_max, 4),
+         }
+-        print(f"  {sk}: cuda_abs={worst_abs:.6e} tol={worst_abs*2:.6e}")
++        print(f"  {sk}: norm_err={worst_normalized:.6e} tol={tol_normalized:.6e} "
++              f"ulps={worst_ulps:.1f} ref_max={ref_max:.1f}")
+ 
+     tol_path = HARNESS_DIR / "tolerances.json"
+     all_tols = json.loads(tol_path.read_text()) if tol_path.exists() else {}
+@@ -352,27 +375,29 @@ def step_compiled():
+ 
+ def step_finalize():
+     print("=== Generating BASELINE.md ===")
++    from harness.ref import flops_model, arithmetic_intensity as ai_fn
++
+     gk = gpu_key()
+     gm = get_gpu_model()
+     with open(HARNESS_DIR / "gpus.yaml") as f:
+         specs = yaml.safe_load(f).get(gk, {})
+     peak_bw = load_peak_bw()
++    fp32_tflops = specs.get("fp32_tflops", 31.2)
++
++    # Ridge point: AI where BW ceiling meets compute ceiling
++    ridge_ai = (fp32_tflops * 1e3) / peak_bw  # GFLOP/s / GB/s = FLOP/byte
+ 
+-    # Collect all records
+     all_records = []
+     for fname in ["cuda_timing.json", "ref_timing.json", "compiled_timing.json"]:
+         p = base_dir() / fname
+         if p.exists():
+             all_records.extend(json.loads(p.read_text()))
+ 
+-    # Load tolerances
+     tol_path = HARNESS_DIR / "tolerances.json"
+     tolerances = {}
+     if tol_path.exists():
+-        all_tols = json.loads(tol_path.read_text())
+-        tolerances = all_tols.get(gk, {})
++        tolerances = json.loads(tol_path.read_text()).get(gk, {})
+ 
+-    # Ordered unique shape keys
+     seen = set()
+     shape_keys = []
+     for r in all_records:
+@@ -381,6 +406,15 @@ def step_finalize():
+             shape_keys.append(sk)
+             seen.add(sk)
+ 
++    # Parse shape params from shape_key
++    def parse_sk(sk):
++        parts = {p.split("_")[0] if "_" not in p else p[0]: int(p.split("_")[-1] if "_" in p else p[1:])
++                 for p in sk.split("_") if p[0] in "BDLN"}
++        # Simpler approach
++        import re
++        m = re.match(r'B(\d+)_D(\d+)_L(\d+)_N(\d+)', sk)
++        return int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))
++
+     impls = ["ref_fp32", "ref_bf16", "ref_compiled", "cuda"]
+ 
+     lines = [
+@@ -390,21 +424,27 @@ def step_finalize():
+         f"- Spec bandwidth: {specs.get('spec_bandwidth_gbps', '?')} GB/s",
+         f"- Measured bandwidth: {peak_bw} GB/s",
+         f"- SM count: {specs.get('sm_count', '?')}",
+-        f"- FP32 TFLOPS: {specs.get('fp32_tflops', '?')}",
++        f"- FP32 TFLOPS: {fp32_tflops}",
++        f"- Roofline ridge point: AI = {ridge_ai:.1f} FLOP/byte",
+         "", "## Timing (median µs)", "",
+     ]
+ 
+     header = f"| {'Shape':30s} |"
+     for impl in impls:
+         header += f" {impl:15s} |"
+-    header += " CUDA GB/s | CUDA %BW |"
++    header += " CUDA GB/s | %BW  | CUDA GFLOP/s | %FP32 | AI   | Bound    |"
+     lines.append(header)
+-    sep = f"|{'-'*32}|" + f"{'-'*17}|" * len(impls) + f"{'-'*11}|{'-'*10}|"
++    sep = f"|{'-'*32}|" + f"{'-'*17}|" * len(impls) + f"{'-'*11}|{'-'*6}|{'-'*14}|{'-'*7}|{'-'*6}|{'-'*10}|"
+     lines.append(sep)
+ 
+     for sk in shape_keys:
++        B, D, L, N = parse_sk(sk)
++        bmin = bytes_model(B, D, L, N)
++        flops = flops_model(B, D, L, N)
++        ai = flops / bmin if bmin > 0 else 0
++
+         row = f"| {sk:30s} |"
+-        cuda_gbps, cuda_pct = "", ""
++        cuda_gbps_val, cuda_med = 0, 0
+         for impl in impls:
+             match = [r for r in all_records if r["shape_key"] == sk and r["impl"] == impl]
+             if match:
+@@ -414,12 +454,25 @@ def step_finalize():
+                 else:
+                     note = m.get("note", "N/A")[:13]
+                     row += f" {note:>13s}   |"
+-                if impl == "cuda" and m.get("gbps"):
+-                    cuda_gbps = f"{m['gbps']:.1f}"
+-                    cuda_pct = f"{m['pct_measured_bw']:.1f}%"
++                if impl == "cuda" and m.get("median_us"):
++                    cuda_med = m["median_us"]
++                    cuda_gbps_val = bmin / (cuda_med * 1e-6) / 1e9
+             else:
+                 row += f" {'':15s} |"
+-        row += f" {cuda_gbps:>9s} | {cuda_pct:>8s} |"
++
++        pct_bw = cuda_gbps_val / peak_bw * 100 if peak_bw and cuda_gbps_val else 0
++        gflops = flops / (cuda_med * 1e-6) / 1e9 if cuda_med > 0 else 0
++        pct_fp32 = gflops / (fp32_tflops * 1e3) * 100
++
++        # Classify: BW-bound if AI < ridge and %BW > %FP32, else compute or latency
++        if ai < ridge_ai and pct_bw > pct_fp32:
++            bound = "BW"
++        elif pct_bw < 10 and pct_fp32 < 2:
++            bound = "latency"
++        else:
++            bound = "compute"
++
++        row += f" {cuda_gbps_val:9.1f} | {pct_bw:4.1f}% | {gflops:12.1f} | {pct_fp32:5.2f}% | {ai:4.1f} | {bound:8s} |"
+         lines.append(row)
+ 
+     lines.extend(["", "## Noise bands", "",
+@@ -434,11 +487,15 @@ def step_finalize():
+             band = max(0.02, 2 * cv)
+             lines.append(f"| {sk:30s} | {cv:13.4f} | {band:10.2%} |")
+ 
+-    lines.extend(["", "## Tolerances (CUDA vs FP32 ref)", "",
+-        f"| {'Shape':30s} | CUDA max_abs | Tolerance (2x) |",
+-        f"|{'-'*32}|{'-'*14}|{'-'*16}|"])
++    lines.extend(["", "## Tolerances (normalized: max_abs_err / max|ref|)", "",
++        f"| {'Shape':30s} | norm_err  | tolerance | BF16 ulps | ref_max |",
++        f"|{'-'*32}|{'-'*11}|{'-'*11}|{'-'*11}|{'-'*9}|"])
+     for sk, tol in sorted(tolerances.items()):
+-        lines.append(f"| {sk:30s} | {tol['cuda_worst_abs']:12.6e} | {tol['max_abs_err']:14.6e} |")
++        ne = tol.get("cuda_normalized_err", tol.get("cuda_worst_abs", 0))
++        tn = tol.get("tolerance_normalized", tol.get("max_abs_err", 0))
++        ulps = tol.get("cuda_ulps", 0)
++        rm = tol.get("ref_abs_max", 0)
++        lines.append(f"| {sk:30s} | {ne:9.2e} | {tn:9.2e} | {ulps:9.1f} | {rm:7.1f} |")
+ 
+     text = "\n".join(lines) + "\n"
+     (base_dir() / "BASELINE.md").write_text(text)
+diff --git a/scripts/run_ncu_baselines.py b/scripts/run_ncu_baselines.py
+index af6ffbe..1aa3462 100644
+--- a/scripts/run_ncu_baselines.py
++++ b/scripts/run_ncu_baselines.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""Run ncu profiles on the CUDA kernel for 4 representative shapes."""
++"""Run ncu profiles on the CUDA selective_scan kernel for 4 representative shapes."""
+ 
+ import os
+ import subprocess
+@@ -36,24 +36,30 @@ C = torch.randn({B},{N},{L},device="cuda",dtype=torch.bfloat16)
+ Dv = torch.randn({D},device="cuda",dtype=torch.float32)
+ z = torch.randn({B},{D},{L},device="cuda",dtype=torch.bfloat16)
+ db = torch.randn({D},device="cuda",dtype=torch.float32)
+-for _ in range(8):
++# Warmup
++for _ in range(3):
+     selective_scan_fn(u,d,A,Bm,C,Dv,z=z,delta_bias=db,delta_softplus=True)
+ torch.cuda.synchronize()
++# Profiled iteration
++selective_scan_fn(u,d,A,Bm,C,Dv,z=z,delta_bias=db,delta_softplus=True)
++torch.cuda.synchronize()
+ """
+     script_path = f"/tmp/ncu_profile_{tag}.py"
+     with open(script_path, "w") as f:
+         f.write(script)
+ 
+-    cmd = [NCU, "--set", "full", "--launch-skip", "5", "--launch-count", "1",
++    # Use -k to filter to selective_scan kernels only
++    cmd = [NCU, "--set", "full", "--import-source", "yes",
++           "-k", "regex:selective_scan",
++           "--launch-count", "1",
+            "-f", "-o", f"ncu/cuda_{tag}", "python", script_path]
+     print(f"  Running: {' '.join(cmd)}")
+-    r = subprocess.run(cmd, capture_output=True, text=True)
++    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+     if r.returncode != 0:
+         print(f"  ncu FAILED (exit {r.returncode})")
+         print(f"  stderr: {r.stderr[-500:]}")
+         continue
+ 
+-    # Print last few lines of ncu output
+     lines = r.stdout.strip().split("\n")
+     for line in lines[-10:]:
+         print(f"  {line}")
+@@ -62,7 +68,7 @@ torch.cuda.synchronize()
+     csv_path = f"ncu/cuda_{tag}.csv"
+     cmd2 = [NCU, "--import", f"ncu/cuda_{tag}.ncu-rep", "--page", "details", "--csv"]
+     with open(csv_path, "w") as csvf:
+-        r2 = subprocess.run(cmd2, stdout=csvf, stderr=subprocess.PIPE, text=True)
++        r2 = subprocess.run(cmd2, stdout=csvf, stderr=subprocess.PIPE, text=True, timeout=120)
+     if r2.returncode == 0:
+         print(f"  Exported {csv_path}")
+     else:

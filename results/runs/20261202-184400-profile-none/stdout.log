@@ -1,0 +1,59 @@
+GPU: NVIDIA A10G
+
+Profiling small_L: B=8 D=2048 L=512 N=16
+  Running: /usr/local/cuda-13.0/bin/ncu --set full --import-source yes -k regex:selective_scan --launch-count 1 -f -o ncu/cuda_small_L python /tmp/ncu_profile_small_L.py
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/detail/uninitialized_copy.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/thread/thread_reduce.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/thread/thread_scan.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/util_device.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/util_ptx.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/warp/specializations/warp_scan_shfl.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/warp/warp_scan.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cuda_bf16.hpp
+  ==WARNING==  /usr/local/cuda-12.3/include/sm_30_intrinsics.hpp
+  ==PROF== Report: /shared/home/dyb587/mamba-opt/runs/20261202-184400-profile-none/code/ncu/cuda_small_L.ncu-rep
+  Exported ncu/cuda_small_L.csv
+
+Profiling large_L: B=8 D=2048 L=8192 N=16
+  Running: /usr/local/cuda-13.0/bin/ncu --set full --import-source yes -k regex:selective_scan --launch-count 1 -f -o ncu/cuda_large_L python /tmp/ncu_profile_large_L.py
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/detail/uninitialized_copy.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/thread/thread_reduce.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/thread/thread_scan.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/util_device.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/util_ptx.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/warp/specializations/warp_scan_shfl.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/warp/warp_scan.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cuda_bf16.hpp
+  ==WARNING==  /usr/local/cuda-12.3/include/sm_30_intrinsics.hpp
+  ==PROF== Report: /shared/home/dyb587/mamba-opt/runs/20261202-184400-profile-none/code/ncu/cuda_large_L.ncu-rep
+  Exported ncu/cuda_large_L.csv
+
+Profiling large_D: B=8 D=5120 L=2048 N=16
+  Running: /usr/local/cuda-13.0/bin/ncu --set full --import-source yes -k regex:selective_scan --launch-count 1 -f -o ncu/cuda_large_D python /tmp/ncu_profile_large_D.py
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/detail/uninitialized_copy.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/thread/thread_reduce.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/thread/thread_scan.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/util_device.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/util_ptx.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/warp/specializations/warp_scan_shfl.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/warp/warp_scan.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cuda_bf16.hpp
+  ==WARNING==  /usr/local/cuda-12.3/include/sm_30_intrinsics.hpp
+  ==PROF== Report: /shared/home/dyb587/mamba-opt/runs/20261202-184400-profile-none/code/ncu/cuda_large_D.ncu-rep
+  Exported ncu/cuda_large_D.csv
+
+Profiling dstate_sweep: B=8 D=2048 L=2048 N=64
+  Running: /usr/local/cuda-13.0/bin/ncu --set full --import-source yes -k regex:selective_scan --launch-count 1 -f -o ncu/cuda_dstate_sweep python /tmp/ncu_profile_dstate_sweep.py
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/detail/uninitialized_copy.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/thread/thread_reduce.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/thread/thread_scan.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/util_device.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/util_ptx.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/warp/specializations/warp_scan_shfl.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cub/warp/warp_scan.cuh
+  ==WARNING==  /usr/local/cuda-12.3/include/cuda_bf16.hpp
+  ==WARNING==  /usr/local/cuda-12.3/include/sm_30_intrinsics.hpp
+  ==PROF== Report: /shared/home/dyb587/mamba-opt/runs/20261202-184400-profile-none/code/ncu/cuda_dstate_sweep.ncu-rep
+  Exported ncu/cuda_dstate_sweep.csv
+
+Done

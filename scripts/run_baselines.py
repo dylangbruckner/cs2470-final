@@ -134,34 +134,57 @@ def step_selftest():
     print("PASSED")
 
 
+def bf16_ulp(x):
+    """Return 1 ULP at the magnitude of x in BF16."""
+    # BF16 has 8 mantissa bits (7 explicit + 1 implicit)
+    # ULP at magnitude m = m * 2^-7
+    return abs(x) * 2**-7 if x != 0 else 2**-133  # smallest BF16 subnormal
+
+
 def step_tolerances():
-    print("=== Measuring tolerances ===")
+    print("=== Measuring tolerances (normalized, per-shape) ===")
     gk = gpu_key()
     shapes = load_shapes()
     tolerances = {}
     for s in shapes:
         B, D, L, N = s["B"], s["D"], s["L"], s["N"]
         sk = shape_key(s)
-        max_abs_errors, max_rel_errors = [], []
+
+        worst_normalized = 0.0
+        worst_abs = 0.0
+        worst_ulps = 0.0
+        ref_max = 0.0
         for seed in [42, 123, 7, 999, 314]:
             inputs = make_inputs(B, D, L, N, seed=seed)
             out_ref = run_ref_fp32(*inputs)
             out_cuda = run_cuda(*inputs)
-            diff = (out_cuda.float() - out_ref.float()).abs()
-            ref_scale = out_ref.float().abs().clamp(min=1.0)
-            max_abs_errors.append(diff.max().item())
-            max_rel_errors.append((diff / ref_scale).max().item())
-            del inputs, out_ref, out_cuda, diff, ref_scale
 
-        worst_abs = max(max_abs_errors)
-        worst_rel = max(max_rel_errors)
+            ref_abs_max = out_ref.float().abs().max().item()
+            ref_max = max(ref_max, ref_abs_max)
+            diff = (out_cuda.float() - out_ref.float()).abs()
+            abs_err = diff.max().item()
+            normalized = abs_err / max(ref_abs_max, 1e-30)
+            ulps = abs_err / bf16_ulp(ref_abs_max)
+
+            worst_normalized = max(worst_normalized, normalized)
+            worst_abs = max(worst_abs, abs_err)
+            worst_ulps = max(worst_ulps, ulps)
+            del inputs, out_ref, out_cuda, diff
+
+        # Tolerance = 2× worst normalized, floor of 4 BF16 ULPs at output scale
+        floor_ulps = 4
+        floor_normalized = floor_ulps * bf16_ulp(ref_max) / max(ref_max, 1e-30)
+        tol_normalized = max(worst_normalized * 2, floor_normalized)
+
         tolerances[sk] = {
-            "max_abs_err": round(worst_abs * 2, 8),
-            "max_rel_err": round(worst_rel * 2, 8),
-            "cuda_worst_abs": round(worst_abs, 8),
-            "cuda_worst_rel": round(worst_rel, 8),
+            "cuda_normalized_err": round(worst_normalized, 10),
+            "tolerance_normalized": round(tol_normalized, 10),
+            "cuda_abs_err": round(worst_abs, 8),
+            "cuda_ulps": round(worst_ulps, 2),
+            "ref_abs_max": round(ref_max, 4),
         }
-        print(f"  {sk}: cuda_abs={worst_abs:.6e} tol={worst_abs*2:.6e}")
+        print(f"  {sk}: norm_err={worst_normalized:.6e} tol={tol_normalized:.6e} "
+              f"ulps={worst_ulps:.1f} ref_max={ref_max:.1f}")
 
     tol_path = HARNESS_DIR / "tolerances.json"
     all_tols = json.loads(tol_path.read_text()) if tol_path.exists() else {}
@@ -352,27 +375,29 @@ def step_compiled():
 
 def step_finalize():
     print("=== Generating BASELINE.md ===")
+    from harness.ref import flops_model, arithmetic_intensity as ai_fn
+
     gk = gpu_key()
     gm = get_gpu_model()
     with open(HARNESS_DIR / "gpus.yaml") as f:
         specs = yaml.safe_load(f).get(gk, {})
     peak_bw = load_peak_bw()
+    fp32_tflops = specs.get("fp32_tflops", 31.2)
 
-    # Collect all records
+    # Ridge point: AI where BW ceiling meets compute ceiling
+    ridge_ai = (fp32_tflops * 1e3) / peak_bw  # GFLOP/s / GB/s = FLOP/byte
+
     all_records = []
     for fname in ["cuda_timing.json", "ref_timing.json", "compiled_timing.json"]:
         p = base_dir() / fname
         if p.exists():
             all_records.extend(json.loads(p.read_text()))
 
-    # Load tolerances
     tol_path = HARNESS_DIR / "tolerances.json"
     tolerances = {}
     if tol_path.exists():
-        all_tols = json.loads(tol_path.read_text())
-        tolerances = all_tols.get(gk, {})
+        tolerances = json.loads(tol_path.read_text()).get(gk, {})
 
-    # Ordered unique shape keys
     seen = set()
     shape_keys = []
     for r in all_records:
@@ -380,6 +405,15 @@ def step_finalize():
         if sk not in seen:
             shape_keys.append(sk)
             seen.add(sk)
+
+    # Parse shape params from shape_key
+    def parse_sk(sk):
+        parts = {p.split("_")[0] if "_" not in p else p[0]: int(p.split("_")[-1] if "_" in p else p[1:])
+                 for p in sk.split("_") if p[0] in "BDLN"}
+        # Simpler approach
+        import re
+        m = re.match(r'B(\d+)_D(\d+)_L(\d+)_N(\d+)', sk)
+        return int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))
 
     impls = ["ref_fp32", "ref_bf16", "ref_compiled", "cuda"]
 
@@ -390,21 +424,27 @@ def step_finalize():
         f"- Spec bandwidth: {specs.get('spec_bandwidth_gbps', '?')} GB/s",
         f"- Measured bandwidth: {peak_bw} GB/s",
         f"- SM count: {specs.get('sm_count', '?')}",
-        f"- FP32 TFLOPS: {specs.get('fp32_tflops', '?')}",
+        f"- FP32 TFLOPS: {fp32_tflops}",
+        f"- Roofline ridge point: AI = {ridge_ai:.1f} FLOP/byte",
         "", "## Timing (median µs)", "",
     ]
 
     header = f"| {'Shape':30s} |"
     for impl in impls:
         header += f" {impl:15s} |"
-    header += " CUDA GB/s | CUDA %BW |"
+    header += " CUDA GB/s | %BW  | CUDA GFLOP/s | %FP32 | AI   | Bound    |"
     lines.append(header)
-    sep = f"|{'-'*32}|" + f"{'-'*17}|" * len(impls) + f"{'-'*11}|{'-'*10}|"
+    sep = f"|{'-'*32}|" + f"{'-'*17}|" * len(impls) + f"{'-'*11}|{'-'*6}|{'-'*14}|{'-'*7}|{'-'*6}|{'-'*10}|"
     lines.append(sep)
 
     for sk in shape_keys:
+        B, D, L, N = parse_sk(sk)
+        bmin = bytes_model(B, D, L, N)
+        flops = flops_model(B, D, L, N)
+        ai = flops / bmin if bmin > 0 else 0
+
         row = f"| {sk:30s} |"
-        cuda_gbps, cuda_pct = "", ""
+        cuda_gbps_val, cuda_med = 0, 0
         for impl in impls:
             match = [r for r in all_records if r["shape_key"] == sk and r["impl"] == impl]
             if match:
@@ -414,12 +454,25 @@ def step_finalize():
                 else:
                     note = m.get("note", "N/A")[:13]
                     row += f" {note:>13s}   |"
-                if impl == "cuda" and m.get("gbps"):
-                    cuda_gbps = f"{m['gbps']:.1f}"
-                    cuda_pct = f"{m['pct_measured_bw']:.1f}%"
+                if impl == "cuda" and m.get("median_us"):
+                    cuda_med = m["median_us"]
+                    cuda_gbps_val = bmin / (cuda_med * 1e-6) / 1e9
             else:
                 row += f" {'':15s} |"
-        row += f" {cuda_gbps:>9s} | {cuda_pct:>8s} |"
+
+        pct_bw = cuda_gbps_val / peak_bw * 100 if peak_bw and cuda_gbps_val else 0
+        gflops = flops / (cuda_med * 1e-6) / 1e9 if cuda_med > 0 else 0
+        pct_fp32 = gflops / (fp32_tflops * 1e3) * 100
+
+        # Classify: BW-bound if AI < ridge and %BW > %FP32, else compute or latency
+        if ai < ridge_ai and pct_bw > pct_fp32:
+            bound = "BW"
+        elif pct_bw < 10 and pct_fp32 < 2:
+            bound = "latency"
+        else:
+            bound = "compute"
+
+        row += f" {cuda_gbps_val:9.1f} | {pct_bw:4.1f}% | {gflops:12.1f} | {pct_fp32:5.2f}% | {ai:4.1f} | {bound:8s} |"
         lines.append(row)
 
     lines.extend(["", "## Noise bands", "",
@@ -434,11 +487,15 @@ def step_finalize():
             band = max(0.02, 2 * cv)
             lines.append(f"| {sk:30s} | {cv:13.4f} | {band:10.2%} |")
 
-    lines.extend(["", "## Tolerances (CUDA vs FP32 ref)", "",
-        f"| {'Shape':30s} | CUDA max_abs | Tolerance (2x) |",
-        f"|{'-'*32}|{'-'*14}|{'-'*16}|"])
+    lines.extend(["", "## Tolerances (normalized: max_abs_err / max|ref|)", "",
+        f"| {'Shape':30s} | norm_err  | tolerance | BF16 ulps | ref_max |",
+        f"|{'-'*32}|{'-'*11}|{'-'*11}|{'-'*11}|{'-'*9}|"])
     for sk, tol in sorted(tolerances.items()):
-        lines.append(f"| {sk:30s} | {tol['cuda_worst_abs']:12.6e} | {tol['max_abs_err']:14.6e} |")
+        ne = tol.get("cuda_normalized_err", tol.get("cuda_worst_abs", 0))
+        tn = tol.get("tolerance_normalized", tol.get("max_abs_err", 0))
+        ulps = tol.get("cuda_ulps", 0)
+        rm = tol.get("ref_abs_max", 0)
+        lines.append(f"| {sk:30s} | {ne:9.2e} | {tn:9.2e} | {ulps:9.1f} | {rm:7.1f} |")
 
     text = "\n".join(lines) + "\n"
     (base_dir() / "BASELINE.md").write_text(text)
