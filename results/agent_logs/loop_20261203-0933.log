@@ -228,13 +228,11 @@ Worker job 27980: state=R
 [2026-12-03T13:10:00-05:00] Worker is RUNNING
 [2026-12-03T13:10:06-05:00] GPU model: NVIDIA A10G
 [2026-12-03T13:10:06-05:00] Starting agent iteration 10 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-131006.json)
-complete: e007: accepted
-[2026-12-03T12:46:56-05:00] --- Iteration 9/10 ---
-Worker job 27980: state=R
-[2026-12-03T12:47:16-05:00] Waiting for worker to reach state R...
-[2026-12-03T12:47:31-05:00] Worker is RUNNING
-[2026-12-03T12:47:37-05:00] GPU model: NVIDIA A10G
-[2026-12-03T12:47:37-05:00] Starting agent iteration 9 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-124737.json)
+[2026-12-03T13:28:30-05:00] Agent exited rc=0, classify=continue
+[2026-12-03T13:28:30-05:00] Last experiment not accepted, skipping referee
+Results pulled to results/runs/
+Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (497 rows, 43 columns)
+05:00] Starting agent iteration 9 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-124737.json)
 [2026-12-03T13:08:38-05:00] Agent exited rc=0, classify=continue
 [2026-12-03T13:08:38-05:00] Last experiment not accepted, skipping referee
 Results pulled to results/runs/
@@ -249,3 +247,7 @@ Worker job 27980: state=R
 [2026-12-03T13:10:00-05:00] Worker is RUNNING
 [2026-12-03T13:10:06-05:00] GPU model: NVIDIA A10G
 [2026-12-03T13:10:06-05:00] Starting agent iteration 10 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-131006.json)
+[2026-12-03T13:28:30-05:00] Agent exited rc=0, classify=continue
+[2026-12-03T13:28:30-05:00] Last experiment not accepted, skipping referee
+Results pulled to results/runs/
+Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (497 rows, 43 columns)
