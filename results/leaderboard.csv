@@ -1,2 +1,2 @@
 gpu_model,exp_id,kernel_file,run_id,geomean_speedup_vs_cuda,worst_speedup,best_speedup
-NVIDIA_A10G,e004,kernels/scan_v004.py,20261203-102740-bench-e004,0.8324,0.6424,0.9808
+NVIDIA_A10G,e007,kernels/scan_v007.py,20261203-122752-bench-e007,0.8813,0.6557,1.0626

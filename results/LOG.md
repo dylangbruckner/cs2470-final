@@ -325,3 +325,67 @@ Geomean +0.9% is within noise band. Manual arithmetic optimization redundant wit
 
 ### Lesson
 Triton's compiler already optimizes redundant FP32 multiplies via CSE/constant folding. Manual precomputation of `A*LOG2E` and `delta*u` reduced non-fused FP32 by only 3.7% (455M→438M), far less than the ncu-estimated 13.55% from fusing all non-fused ops. The ncu estimate refers to converting non-fused to fused (FMA), not to removing redundant ops. To actually reduce compute: need structural changes — BLOCK_D>1 tiling to reduce grid size and share B/C loads, or N-tiling for d_state>=64.
+
+---
+
+## e007 — Unmasked full-chunk loop + pointer hoisting
+
+**Target GPU:** NVIDIA A10G  
+**Kernel:** kernels/scan_v007.py  
+**Parent:** e004 (scan_v004.py)  
+**Tags:** recompute, fusion
+
+### Hypothesis
+Reduce ALU-pipe instructions (hottest pipe 52%, handles int/compare/select/logic = 45.1% of instruction mix) by splitting L loop into unmasked full-chunks + masked remainder, and hoisting pointer arithmetic. e006 targeted wrong pipe (FP32/FMA); this targets ALU pipe directly.
+
+### Prediction
+ALU pipe drops 52% toward 46–50%. Other instruction count drops 5–15%. Duration 3–10% improvement.
+
+### Implementation
+- Split L loop: `num_full_chunks = seqlen // BLOCK_L` unmasked iterations + 1 masked remainder
+- Hoist pointer blocks: precompute `u_ptrs`, `delta_ptrs`, `z_ptrs`, `out_ptrs`, `B_ptrs`, `C_ptrs` once
+- Advance pointers by `BLOCK_L * stride` per iteration instead of recomputing
+- Full chunks: no `l_mask`, no `tl.where` padding — loads and stores unmasked
+- Remainder chunk: standard masked loads/stores with identity padding for scan
+
+### Results
+
+| Gate | Result | Run |
+|------|--------|-----|
+| G0 | PASS | harness integrity OK, diff touches only kernels/ |
+| G2 | PASS (28 shapes, 4 seeds) | 20261203-122226-check-e007 |
+| G1 | PASS (env_drift=false) | 20261203-122752-bench-e007 |
+| G3 | PASS: 0.881x geomean, 1 regression justified | 20261203-122752-bench-e007 |
+| G4 | PASS (mechanism explained: memory concurrency, not ALU) | 20261203-123138-profile-e007 |
+| G5 | PASS (no gaming) | — |
+
+**Geomean speedup vs CUDA:** 0.881x (range 0.656x – 1.063x)  
+**vs e004:** 1.059x improvement (5.9%)  
+**Worst shape:** B=1 D=1536 L=512 N=16 at 0.656x  
+**Best shape:** B=1 D=5120 L=8192 N=16 at 1.063x  
+**Shapes exceeding 1.0x vs CUDA:** 10 of 28
+
+**1 regression vs e004:**
+- B8_D2048_L2048_N128: 0.772x → 0.702x (−9.1%). Only compute-bound shape (N=128). Extra registers (82→88) may hurt this large-N case.
+
+**ncu comparison (B8_D2048_L2048_N16):**
+
+| Metric | e004 | e007 | Change |
+|--------|------|------|--------|
+| Duration | 4.12 ms | 3.92 ms | −4.9% |
+| Registers/thread | 82 | 88 | +6 |
+| ALU pipe | 52.2% | 52.7% | +0.5pp |
+| Memory throughput | 119.3 GB/s | 125.6 GB/s | +5.3% |
+| SM% | 81.2% | 83.1% | +1.9pp |
+| Occupancy | 32.45% | 32.42% | flat |
+| FP32 non-fused | 455M | 455M | 0% |
+| Other instructions | — | 597M (43.6%) | — |
+
+### Mechanism analysis
+Predicted ALU pipe reduction did not occur (52.2% → 52.7%). Actual speedup from improved **memory instruction concurrency**: absolute throughput rose 5.3% (119→126 GB/s). Loop splitting and pointer hoisting gave the scheduler better instruction-level parallelism, allowing memory and compute to overlap more effectively. Register increase (82→88) suggests Triton unrolled more aggressively with the simpler loop structure.
+
+### Verdict: accepted
+New A10G leaderboard entry. 10 shapes now beat CUDA. N=128 regression justified: only compute-bound shape, and overall geomean +5.9% well above 2% noise band.
+
+### Lesson
+Loop splitting (unmasked full chunks + masked remainder) and pointer hoisting improve performance 5.9% via memory concurrency, not ALU reduction. The Triton compiler responds to simpler loop bodies with better unrolling and instruction scheduling. Register count rose but didn't hurt occupancy (already at 16 blocks/SM hardware max). N=128 regression suggests register pressure matters more for large dstate. Next: BLOCK_D>1 tiling on v007 base, or N-tiling for large dstate.
