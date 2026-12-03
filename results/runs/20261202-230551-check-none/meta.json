@@ -1,0 +1,9 @@
+{
+  "run_id": "20261202-230551-check-none",
+  "kind": "check",
+  "exp_id": "none",
+  "cmd": "python -u scripts/sanity_bench.py",
+  "git_sha": "161b6ec6552e0fa98e166dca7c0b10f6f6835e39",
+  "dirty": true,
+  "submit_time": "2026-12-02T23:06:05-05:00"
+}

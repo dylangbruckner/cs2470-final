@@ -87,6 +87,13 @@ Tolerances stored per-shape in results/baselines/<gpu_model>/tolerances.json (fr
 - Handoff test confirmed: successor chain works, flock prevents duplicates, single instance at all times.  
 **Consequences:** Self-healing: sbatch starts worker; worker exits cleanly; successors auto-chain.
 
+## ADR-012: Schema v2 — nested trials and paired speedup
+**Date:** 2026-12-03  
+**Context:** Flat trials_us conflated trial structure. CV of all 250 reps overstated noise (5-10%) while CV of 5 trial medians is tight (0-2%). Speedup as ratio of overall medians masks per-trial variance.  
+**Decision:** Schema v2: `trials_us` is nested `[[n_rep] × n_trials]`. Added `trial_medians_us`, `cv_of_medians`, `n_trials`. Paired speedup: `speedup_vs_cuda_inrun = median(cuda_trial_med_t / impl_trial_med_t)` with `speedup_min`/`speedup_max`. Default n_trials=5 everywhere.  
+**Verification:** CUDA benched against itself: speedup 0.9946–1.0003, well within noise bands.  
+**Consequences:** G3 uses paired per-trial speedup. Noise bands use CV of trial medians.
+
 ## ADR-008: Shape set
 **Date:** 2026-12-02  
 **Context:** Need to cover the range of real Mamba model dimensions while keeping the benchmark tractable.  

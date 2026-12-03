@@ -130,31 +130,40 @@ def time_fn(fn, inputs, n_warmup=5, n_rep=50):
     return times
 
 
-def bench_shape(shape, impl_fn, impl_name, n_trials=3, n_rep=50,
+def bench_shape(shape, impl_fn, impl_name, n_trials=5, n_rep=50,
                 cuda_fn=None, peak_bw=None):
-    """Benchmark one shape, optionally interleaved ABAB with CUDA."""
+    """Benchmark one shape, optionally interleaved ABAB with CUDA.
+
+    Stores trials nested: trials_us = [[n_rep] × n_trials].
+    Paired speedup computed per-trial: ratio_t = cuda_median_t / impl_median_t.
+    """
     B, D, L, N, dtype_str = shape["B"], shape["D"], shape["L"], shape["N"], shape["dtype"]
     inputs = make_inputs(B, D, L, N, dtype_str)
     bmin = bytes_model(B, D, L, N, dtype_str)
 
-    all_impl_us = []
-    all_cuda_us = []
+    impl_trials = []   # [[n_rep], [n_rep], ...]
+    cuda_trials = []
 
     for trial in range(n_trials):
         if cuda_fn is not None:
-            # ABAB interleaving
             cuda_times = time_fn(cuda_fn, inputs, n_rep=n_rep)
             impl_times = time_fn(impl_fn, inputs, n_rep=n_rep)
-            all_cuda_us.extend(cuda_times)
-            all_impl_us.extend(impl_times)
+            cuda_trials.append([round(t, 2) for t in cuda_times])
         else:
             impl_times = time_fn(impl_fn, inputs, n_rep=n_rep)
-            all_impl_us.extend(impl_times)
+        impl_trials.append([round(t, 2) for t in impl_times])
 
-    med_us = median(all_impl_us)
-    sorted_us = sorted(all_impl_us)
+    # Per-trial medians
+    impl_trial_meds = [median(trial) for trial in impl_trials]
+    all_impl_flat = [t for trial in impl_trials for t in trial]
+    med_us = median(all_impl_flat)
+    sorted_us = sorted(all_impl_flat)
     p10_us = sorted_us[max(0, len(sorted_us) // 10)]
     p90_us = sorted_us[min(len(sorted_us) - 1, 9 * len(sorted_us) // 10)]
+
+    from statistics import stdev as _stdev
+    cv_meds = _stdev(impl_trial_meds) / median(impl_trial_meds) if len(impl_trial_meds) > 1 and median(impl_trial_meds) > 0 else 0
+
     gbps = bmin / (med_us * 1e-6) / 1e9 if med_us > 0 else 0
     pct_bw = (gbps / peak_bw * 100) if peak_bw else 0
 
@@ -164,18 +173,32 @@ def bench_shape(shape, impl_fn, impl_name, n_trials=3, n_rep=50,
         "median_us": round(med_us, 2),
         "p10_us": round(p10_us, 2),
         "p90_us": round(p90_us, 2),
-        "trials_us": [round(t, 2) for t in all_impl_us],
-        "n_reps": len(all_impl_us),
+        "trial_medians_us": [round(m, 2) for m in impl_trial_meds],
+        "cv_of_medians": round(cv_meds, 6),
+        "trials_us": impl_trials,
+        "n_trials": n_trials,
+        "n_reps": len(all_impl_flat),
         "bytes_min": bmin,
         "gbps": round(gbps, 2),
         "pct_measured_bw": round(pct_bw, 1),
     }
 
-    if all_cuda_us:
-        cuda_med = median(all_cuda_us)
+    if cuda_trials:
+        cuda_trial_meds = [median(trial) for trial in cuda_trials]
+        all_cuda_flat = [t for trial in cuda_trials for t in trial]
+        cuda_med = median(all_cuda_flat)
+        cuda_cv = _stdev(cuda_trial_meds) / median(cuda_trial_meds) if len(cuda_trial_meds) > 1 and median(cuda_trial_meds) > 0 else 0
+
+        # Paired speedup: per-trial ratio
+        ratios = [cm / im if im > 0 else 0 for cm, im in zip(cuda_trial_meds, impl_trial_meds)]
+
         record["cuda_median_us"] = round(cuda_med, 2)
-        record["cuda_trials_us"] = [round(t, 2) for t in all_cuda_us]
-        record["speedup_vs_cuda_inrun"] = round(cuda_med / med_us, 4) if med_us > 0 else 0
+        record["cuda_trial_medians_us"] = [round(m, 2) for m in cuda_trial_meds]
+        record["cuda_cv_of_medians"] = round(cuda_cv, 6)
+        record["cuda_trials_us"] = cuda_trials
+        record["speedup_vs_cuda_inrun"] = round(median(ratios), 4)
+        record["speedup_min"] = round(min(ratios), 4)
+        record["speedup_max"] = round(max(ratios), 4)
 
     return record
 
@@ -203,7 +226,7 @@ def main():
     parser.add_argument("--profile-only", action="store_true")
     parser.add_argument("--kind", type=str, default="bench")
     parser.add_argument("--exp", type=str, default="none")
-    parser.add_argument("--n-trials", type=int, default=3)
+    parser.add_argument("--n-trials", type=int, default=5)
     parser.add_argument("--n-rep", type=int, default=50)
     parser.add_argument("--output", type=str, help="Path to write result.json")
     args = parser.parse_args()
@@ -279,7 +302,7 @@ def main():
     # Build result.json
     run_dir = os.environ.get("RUN_DIR", ".")
     result = {
-        "schema_version": 1,
+        "schema_version": 2,
         "run_id": os.environ.get("RUN_ID", ""),
         "kind": args.kind,
         "exp_id": args.exp,

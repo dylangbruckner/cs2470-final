@@ -36,10 +36,14 @@ RESULT_TOP_FIELDS = [
 RECORD_FIELDS = [
     "impl", "impl_version",
     "correct", "max_abs_err", "max_rel_err", "max_abs_err_vs_cuda",
-    "median_us", "p10_us", "p90_us", "n_reps",
+    "median_us", "p10_us", "p90_us", "cv_of_medians",
+    "n_trials", "n_reps",
     "bytes_min", "gbps", "pct_measured_bw",
-    "speedup_vs_cuda_inrun", "speedup_vs_best",
+    "cuda_median_us", "cuda_cv_of_medians",
+    "speedup_vs_cuda_inrun", "speedup_min", "speedup_max", "speedup_vs_best",
 ]
+# Nested fields excluded from CSV (too large): trials_us, cuda_trials_us,
+# trial_medians_us, cuda_trial_medians_us
 
 # Shape sub-fields (flattened as shape_B, shape_D, etc.)
 SHAPE_FIELDS = ["B", "D", "L", "N", "dtype"]

@@ -1,0 +1,274 @@
+diff --git a/harness/MANIFEST.sha256 b/harness/MANIFEST.sha256
+index 714569f..e2b247b 100644
+--- a/harness/MANIFEST.sha256
++++ b/harness/MANIFEST.sha256
+@@ -1,6 +1,6 @@
+ 964e921f2423888a12b87e3e5f9b597dd0cb42b25ea1863dfe2cdeb29f71f33e  ref.py
+ 0ddfa86991462eb41fc6bf61dd887967a20c972c827d4c00b37f5e56ef8318e1  shapes.yaml
+ f4ce9b54a47ca0b620cd18c29730aa6087b783ba5371ded2f4b63b1b12fed9c1  check.py
+-09aaa803eb85dcc7373c357845ed4e5d06226d28c419f9b29e51441dcb8b590c  bench.py
++b6708ac6e1640593579ff6e1c40a9804ab51ab28d75e69964751964096e5fb60  bench.py
+ aee2c8db0fa9a3c2a338a0768e17500186cf05e190bdadd4f62e83c59029e0b4  roofline.py
+ 3af533bd9b60ea782198b4126be09bf17a3f67e5d9992dd0d28b71b199c83f3c  gpus.yaml
+diff --git a/harness/bench.py b/harness/bench.py
+index c7d7573..75c5257 100644
+--- a/harness/bench.py
++++ b/harness/bench.py
+@@ -130,31 +130,40 @@ def time_fn(fn, inputs, n_warmup=5, n_rep=50):
+     return times
+ 
+ 
+-def bench_shape(shape, impl_fn, impl_name, n_trials=3, n_rep=50,
++def bench_shape(shape, impl_fn, impl_name, n_trials=5, n_rep=50,
+                 cuda_fn=None, peak_bw=None):
+-    """Benchmark one shape, optionally interleaved ABAB with CUDA."""
++    """Benchmark one shape, optionally interleaved ABAB with CUDA.
++
++    Stores trials nested: trials_us = [[n_rep] × n_trials].
++    Paired speedup computed per-trial: ratio_t = cuda_median_t / impl_median_t.
++    """
+     B, D, L, N, dtype_str = shape["B"], shape["D"], shape["L"], shape["N"], shape["dtype"]
+     inputs = make_inputs(B, D, L, N, dtype_str)
+     bmin = bytes_model(B, D, L, N, dtype_str)
+ 
+-    all_impl_us = []
+-    all_cuda_us = []
++    impl_trials = []   # [[n_rep], [n_rep], ...]
++    cuda_trials = []
+ 
+     for trial in range(n_trials):
+         if cuda_fn is not None:
+-            # ABAB interleaving
+             cuda_times = time_fn(cuda_fn, inputs, n_rep=n_rep)
+             impl_times = time_fn(impl_fn, inputs, n_rep=n_rep)
+-            all_cuda_us.extend(cuda_times)
+-            all_impl_us.extend(impl_times)
++            cuda_trials.append([round(t, 2) for t in cuda_times])
+         else:
+             impl_times = time_fn(impl_fn, inputs, n_rep=n_rep)
+-            all_impl_us.extend(impl_times)
++        impl_trials.append([round(t, 2) for t in impl_times])
+ 
+-    med_us = median(all_impl_us)
+-    sorted_us = sorted(all_impl_us)
++    # Per-trial medians
++    impl_trial_meds = [median(trial) for trial in impl_trials]
++    all_impl_flat = [t for trial in impl_trials for t in trial]
++    med_us = median(all_impl_flat)
++    sorted_us = sorted(all_impl_flat)
+     p10_us = sorted_us[max(0, len(sorted_us) // 10)]
+     p90_us = sorted_us[min(len(sorted_us) - 1, 9 * len(sorted_us) // 10)]
++
++    from statistics import stdev as _stdev
++    cv_meds = _stdev(impl_trial_meds) / median(impl_trial_meds) if len(impl_trial_meds) > 1 and median(impl_trial_meds) > 0 else 0
++
+     gbps = bmin / (med_us * 1e-6) / 1e9 if med_us > 0 else 0
+     pct_bw = (gbps / peak_bw * 100) if peak_bw else 0
+ 
+@@ -164,18 +173,32 @@ def bench_shape(shape, impl_fn, impl_name, n_trials=3, n_rep=50,
+         "median_us": round(med_us, 2),
+         "p10_us": round(p10_us, 2),
+         "p90_us": round(p90_us, 2),
+-        "trials_us": [round(t, 2) for t in all_impl_us],
+-        "n_reps": len(all_impl_us),
++        "trial_medians_us": [round(m, 2) for m in impl_trial_meds],
++        "cv_of_medians": round(cv_meds, 6),
++        "trials_us": impl_trials,
++        "n_trials": n_trials,
++        "n_reps": len(all_impl_flat),
+         "bytes_min": bmin,
+         "gbps": round(gbps, 2),
+         "pct_measured_bw": round(pct_bw, 1),
+     }
+ 
+-    if all_cuda_us:
+-        cuda_med = median(all_cuda_us)
++    if cuda_trials:
++        cuda_trial_meds = [median(trial) for trial in cuda_trials]
++        all_cuda_flat = [t for trial in cuda_trials for t in trial]
++        cuda_med = median(all_cuda_flat)
++        cuda_cv = _stdev(cuda_trial_meds) / median(cuda_trial_meds) if len(cuda_trial_meds) > 1 and median(cuda_trial_meds) > 0 else 0
++
++        # Paired speedup: per-trial ratio
++        ratios = [cm / im if im > 0 else 0 for cm, im in zip(cuda_trial_meds, impl_trial_meds)]
++
+         record["cuda_median_us"] = round(cuda_med, 2)
+-        record["cuda_trials_us"] = [round(t, 2) for t in all_cuda_us]
+-        record["speedup_vs_cuda_inrun"] = round(cuda_med / med_us, 4) if med_us > 0 else 0
++        record["cuda_trial_medians_us"] = [round(m, 2) for m in cuda_trial_meds]
++        record["cuda_cv_of_medians"] = round(cuda_cv, 6)
++        record["cuda_trials_us"] = cuda_trials
++        record["speedup_vs_cuda_inrun"] = round(median(ratios), 4)
++        record["speedup_min"] = round(min(ratios), 4)
++        record["speedup_max"] = round(max(ratios), 4)
+ 
+     return record
+ 
+@@ -203,7 +226,7 @@ def main():
+     parser.add_argument("--profile-only", action="store_true")
+     parser.add_argument("--kind", type=str, default="bench")
+     parser.add_argument("--exp", type=str, default="none")
+-    parser.add_argument("--n-trials", type=int, default=3)
++    parser.add_argument("--n-trials", type=int, default=5)
+     parser.add_argument("--n-rep", type=int, default=50)
+     parser.add_argument("--output", type=str, help="Path to write result.json")
+     args = parser.parse_args()
+@@ -279,7 +302,7 @@ def main():
+     # Build result.json
+     run_dir = os.environ.get("RUN_DIR", ".")
+     result = {
+-        "schema_version": 1,
++        "schema_version": 2,
+         "run_id": os.environ.get("RUN_ID", ""),
+         "kind": args.kind,
+         "exp_id": args.exp,
+diff --git a/results/SCHEMA.md b/results/SCHEMA.md
+index 3b46ef2..8386550 100644
+--- a/results/SCHEMA.md
++++ b/results/SCHEMA.md
+@@ -1,28 +1,22 @@
+-# Result JSON Schema v1
++# Result JSON Schema v2
+ 
+-Per PLAN.md §4.2, every benchmark run produces a `result.json` conforming to this schema.
++Per PLAN.md §4.2. Bump from v1: nested trials, per-trial medians, paired speedup.
+ 
+-## Schema Version: 1
++## Schema Version: 2
+ 
+ ```json
+ {
+-  "schema_version": 1,
++  "schema_version": 2,
+   "run_id": "20261202-143000-bench-e007",
+   "kind": "bench",
+   "exp_id": "e007",
++  "gpu_model": "NVIDIA A10G",
+   "env_drift": false,
+-  "noise_band": 0.02,
+   "records": [
+     {
+       "impl": "triton",
+       "impl_version": "scan_v007",
+-      "shape": {
+-        "B": 8,
+-        "D": 2048,
+-        "L": 2048,
+-        "N": 16,
+-        "dtype": "bf16"
+-      },
++      "shape": {"B": 8, "D": 2048, "L": 2048, "N": 16, "dtype": "bf16"},
+       "correct": true,
+       "max_abs_err": 0.0,
+       "max_rel_err": 0.0,
+@@ -30,12 +24,21 @@ Per PLAN.md §4.2, every benchmark run produces a `result.json` conforming to th
+       "median_us": 0.0,
+       "p10_us": 0.0,
+       "p90_us": 0.0,
+-      "trials_us": [],
+-      "n_reps": 0,
++      "trial_medians_us": [0.0, 0.0, 0.0, 0.0, 0.0],
++      "cv_of_medians": 0.0,
++      "trials_us": [[0.0], [0.0], [0.0], [0.0], [0.0]],
++      "n_trials": 5,
++      "n_reps": 250,
+       "bytes_min": 0,
+       "gbps": 0.0,
+       "pct_measured_bw": 0.0,
++      "cuda_median_us": 0.0,
++      "cuda_trial_medians_us": [0.0, 0.0, 0.0, 0.0, 0.0],
++      "cuda_cv_of_medians": 0.0,
++      "cuda_trials_us": [[0.0], [0.0], [0.0], [0.0], [0.0]],
+       "speedup_vs_cuda_inrun": 0.0,
++      "speedup_min": 0.0,
++      "speedup_max": 0.0,
+       "speedup_vs_best": 0.0
+     }
+   ]
+@@ -48,31 +51,42 @@ Per PLAN.md §4.2, every benchmark run produces a `result.json` conforming to th
+ 
+ | Field | Type | Description |
+ |---|---|---|
+-| `schema_version` | int | Always `1` for this version |
+-| `run_id` | string | Unique run identifier: `YYYYMMDD-HHMMSS-<kind>-<exp_id>` |
+-| `kind` | string | One of: `bench`, `check`, `profile`, `sweep`, `e2e`, `baseline`, `setup` |
+-| `exp_id` | string | Experiment identifier (e.g. `e007`) or `none` |
+-| `env_drift` | bool | True if the environment changed between baseline and this run |
+-| `noise_band` | float | Acceptable noise threshold (fraction); measurements within this band are not considered significant |
++| `schema_version` | int | `2` |
++| `run_id` | string | `YYYYMMDD-HHMMSS-<kind>-<exp_id>` |
++| `kind` | string | `bench`, `check`, `profile`, `sweep`, `e2e`, `baseline`, `setup` |
++| `exp_id` | string | Experiment id or `none` |
++| `gpu_model` | string | GPU name from `torch.cuda.get_device_name()` |
++| `env_drift` | bool | True if in-run CUDA drifted from frozen baseline |
+ 
+ ### Record fields
+ 
+ | Field | Type | Description |
+ |---|---|---|
+-| `impl` | string | Implementation name: `triton`, `cuda`, `ref` |
+-| `impl_version` | string | Kernel version tag (e.g. `scan_v007`) |
+-| `shape` | object | Input dimensions: `B`, `D`, `L`, `N`, `dtype` |
+-| `correct` | bool | Passed correctness check against FP32 reference |
+-| `max_abs_err` | float | Max absolute error vs FP32 reference |
+-| `max_rel_err` | float | Max relative error vs FP32 reference |
+-| `max_abs_err_vs_cuda` | float | Max absolute error vs CUDA kernel |
+-| `median_us` | float | Median kernel time in microseconds |
+-| `p10_us` | float | 10th percentile time in microseconds |
+-| `p90_us` | float | 90th percentile time in microseconds |
+-| `trials_us` | list[float] | All trial times in microseconds |
+-| `n_reps` | int | Number of repetitions |
+-| `bytes_min` | int | Minimum bytes transferred (theoretical) |
+-| `gbps` | float | Achieved throughput in GB/s |
+-| `pct_measured_bw` | float | Percentage of measured peak device bandwidth |
+-| `speedup_vs_cuda_inrun` | float | Speedup relative to CUDA kernel timed in the same run |
+-| `speedup_vs_best` | float | Speedup relative to best known result for this shape and GPU |
++| `impl` | string | `triton`, `cuda`, `ref` |
++| `impl_version` | string | Kernel version tag |
++| `shape` | object | `B`, `D`, `L`, `N`, `dtype` |
++| `correct` | bool | Passed correctness vs FP32 ref |
++| `median_us` | float | Overall median µs |
++| `p10_us` / `p90_us` | float | 10th/90th percentile µs |
++| `trial_medians_us` | list[float] | Per-trial medians (n_trials values) |
++| `cv_of_medians` | float | CV of trial medians (the noise statistic) |
++| `trials_us` | list[list[float]] | Nested: `[[n_rep reps] × n_trials]` |
++| `n_trials` | int | Number of independent trials |
++| `n_reps` | int | Total reps (n_trials × reps_per_trial) |
++| `bytes_min` | int | Minimum bytes from bytes model |
++| `gbps` | float | GB/s from bytes_min / median_us |
++| `pct_measured_bw` | float | % of measured peak bandwidth |
++| `cuda_median_us` | float | In-run CUDA overall median (when paired) |
++| `cuda_trial_medians_us` | list[float] | In-run CUDA per-trial medians |
++| `cuda_cv_of_medians` | float | In-run CUDA CV of trial medians |
++| `cuda_trials_us` | list[list[float]] | In-run CUDA nested reps |
++| `speedup_vs_cuda_inrun` | float | median(cuda_trial_med_t / impl_trial_med_t) — paired per-trial |
++| `speedup_min` / `speedup_max` | float | Range of per-trial ratios |
++| `speedup_vs_best` | float | vs leaderboard best for this shape+GPU |
++
++### Changes from v1
++- `trials_us` changed from flat list to nested `[[reps] × trials]`
++- Added `trial_medians_us`, `cv_of_medians`, `n_trials`
++- Added `cuda_trial_medians_us`, `cuda_cv_of_medians`
++- `speedup_vs_cuda_inrun` now median of per-trial ratios (paired), not ratio of overall medians
++- Added `speedup_min`, `speedup_max`
+diff --git a/scripts/index_runs.py b/scripts/index_runs.py
+index 816385f..29dd2e3 100755
+--- a/scripts/index_runs.py
++++ b/scripts/index_runs.py
+@@ -36,10 +36,14 @@ RESULT_TOP_FIELDS = [
+ RECORD_FIELDS = [
+     "impl", "impl_version",
+     "correct", "max_abs_err", "max_rel_err", "max_abs_err_vs_cuda",
+-    "median_us", "p10_us", "p90_us", "n_reps",
++    "median_us", "p10_us", "p90_us", "cv_of_medians",
++    "n_trials", "n_reps",
+     "bytes_min", "gbps", "pct_measured_bw",
+-    "speedup_vs_cuda_inrun", "speedup_vs_best",
++    "cuda_median_us", "cuda_cv_of_medians",
++    "speedup_vs_cuda_inrun", "speedup_min", "speedup_max", "speedup_vs_best",
+ ]
++# Nested fields excluded from CSV (too large): trials_us, cuda_trials_us,
++# trial_medians_us, cuda_trial_medians_us
+ 
+ # Shape sub-fields (flattened as shape_B, shape_D, etc.)
+ SHAPE_FIELDS = ["B", "D", "L", "N", "dtype"]
