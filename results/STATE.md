@@ -15,6 +15,11 @@ Phase C: Triton kernel development. Harness locked.
 ## In-Flight Runs
 None
 
+## Current Experiment
+- e003: add `batch` to autotune key (fix B=8 regressions from e002)
+- Gate: G0 (starting)
+- Kernel: kernels/scan_v003.py
+
 ## Last Completed Experiment
 - e002: accepted. 0.307x geomean (2.08x over v000). BLOCK_D tiling. 4 B=8 regressions from autotune key.
 - e001: rejected. 0.045x geomean. num_warps=4 wastes threads.
