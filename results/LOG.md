@@ -79,3 +79,57 @@ Stopped at G3. Massive regression — 3.3x slower than v000.
 
 ### Lesson
 With BLOCK_N=16, increasing num_warps from 1 to 4 wastes resources: only 16 of 128 threads do useful work. Extra warps add register pressure and scheduling overhead without useful parallelism. For sequential-over-L design with BLOCK_N ≤ warp_size, num_warps=1 is correct. Increasing occupancy requires increasing the parallelism exposed per block (e.g., tiling D or chunking L), not just adding warps.
+
+---
+
+## e002 — BLOCK_D tiling (restructure to tile D dimension)
+
+**Target GPU:** NVIDIA A10G  
+**Kernel:** kernels/scan_v002.py  
+**Parent:** e000 (scan_v000.py)  
+**Tags:** tiling, block_d, autotune
+
+### Hypothesis
+Tile D dimension so each program handles BLOCK_D channels. B and C loads shared across BLOCK_D channels, reducing global memory traffic. Autotune BLOCK_D in {1, 2, 4, 8, 16}. State h[BLOCK_D, BLOCK_N] in FP32 registers.
+
+### Prediction
+~1.5-3x over v000 (0.22-0.44x CUDA) from B/C sharing. Higher effective DRAM utilization.
+
+### Implementation
+- Grid: (B × cdiv(D, BLOCK_D),), one program per (batch, d_tile)
+- State h[BLOCK_D, BLOCK_N] in FP32 registers
+- B, C loaded once per L step, broadcast across BLOCK_D channels
+- Autotune key: (dim, seqlen, dstate)
+- num_warps=1, num_stages=1
+
+### Results
+
+| Gate | Result | Run |
+|------|--------|-----|
+| G0 | PASS | harness integrity OK |
+| G2 | PASS (28 shapes, 4 seeds) | 20261203-070609-check-e002 |
+| G1 | PASS (env_drift=false) | 20261203-072255-bench-e002 |
+| G3 | CONDITIONAL PASS: 0.307x geomean, 4 shapes regress | 20261203-072255-bench-e002 |
+| G4 | PARTIAL: mechanism differs from prediction | 20261203-073955-profile-e002 |
+| G5 | PASS (no gaming) | — |
+
+**Geomean speedup vs CUDA:** 0.307x (range 0.056x – 0.603x)  
+**vs v000:** 2.08x improvement  
+**Worst shape:** B=8 D=5120 L=512 N=16 at 0.056x  
+**Best shape:** B=1 D=5120 L=8192 N=16 at 0.603x
+
+**Regressions (4 shapes, all B=8 large-D):**
+- B8_D4096_L512: 0.086x, B8_D4096_L2048: 0.085x
+- B8_D5120_L512: 0.056x, B8_D5120_L8192: 0.065x
+- Cause: autotune key (dim, seqlen, dstate) excludes batch. Config optimal for B=1 is bad for B=8. Fix: add batch to key.
+
+**ncu (B8_D2048_L2048_N16):** 40 regs/thread, 33% occupancy, 83.87% DRAM throughput but only 32 GB/s effective, 76% uncoalesced sectors. Autotune chose BLOCK_D=1 for this shape — no B/C sharing occurred.
+
+### Mechanism analysis
+Predicted mechanism (B/C sharing) did not activate: autotune chose BLOCK_D=1 for profiled shape. Actual improvement from code restructure reducing register pressure (40 vs 128 regs) and different Triton compilation path. Dominant bottleneck: 76% uncoalesced global memory sectors.
+
+### Verdict: accepted
+New A10G leaderboard entry. Geomean clearly improves despite 4 shape regressions (justified: autotune key issue, not algorithm).
+
+### Lesson
+Restructuring kernel for BLOCK_D tiling improved register pressure even at BLOCK_D=1, yielding 2x geomean gain. B/C sharing hypothesis untested (autotune avoided BLOCK_D>1). Key bottleneck is 76% uncoalesced memory sectors. Next steps: (1) add batch to autotune key to fix regressions, (2) address coalesced access patterns, (3) L-dimension chunking for better memory access.

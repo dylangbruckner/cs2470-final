@@ -1,0 +1,2 @@
+==> Profiling impl=kernels/scan_v002.py shape=B8_D2048_L2048_N16 tag=e002
+==ERROR== The application returned an error code (2).

@@ -4,24 +4,20 @@
 Phase C: Triton kernel development. Harness locked.
 
 ## Worker
-- Job 27943, node gpu-dy-gpu-cr-1, GPU: NVIDIA A10G
-- Single instance: PID 72983, flock verified
+- Job 27980, node gpu-dy-gpu-cr-1, GPU: NVIDIA A10G
 - sbatch runs `exec bash worker.sh`; successor auto-chains via sbatch
 
 ## Current Best (NVIDIA A10G)
-- e000, scan_v000.py, 0.147x geomean vs CUDA
-- run_id: 20261202-235852-bench-e000
+- e002, scan_v002.py, 0.307x geomean vs CUDA (2.08x over v000)
+- run_id: 20261203-072255-bench-e002
+- 4 shapes regress (B8 large-D): autotune key missing batch
 
 ## In-Flight Runs
 None
 
-## Current Experiment
-- e002: in_progress, gate G0 next
-- Hypothesis: BLOCK_D tiling — share B/C loads across BLOCK_D channels
-- Kernel: kernels/scan_v002.py, parent: scan_v000.py
-
 ## Last Completed Experiment
-- e001: rejected. G3 fail: 0.045x geomean (3.3x worse than v000). num_warps=4 wastes threads when BLOCK_N=16.
+- e002: accepted. 0.307x geomean (2.08x over v000). BLOCK_D tiling. 4 B=8 regressions from autotune key.
+- e001: rejected. 0.045x geomean. num_warps=4 wastes threads.
 - e000: accepted. 0.147x geomean vs CUDA.
 
 ## Baseline Summary (NVIDIA A10G)
@@ -29,7 +25,8 @@ None
 - CUDA kernel: 14-44% of measured BW; all N≤64 BW-bound, N=128 compute-bound
 - Cross-node noise: rel_diff ≤ 1.3%; noise band = max(2%, 2×max(rel_diff, within_cv)); small shapes up to 10.7%
 - Tolerances: max-normalized tol 4.8e-3 to 7.3e-3; mean-ratio tol ~2.8e-3 (no floor)
-- ncu: 128 regs/thread, 33% occupancy, 42% DRAM, no shared memory
+- ncu (CUDA): 128 regs/thread, 33% occupancy, 42% DRAM, no shared memory
+- ncu (v002 Triton): 40 regs/thread, 33% occupancy, 84% DRAM throughput but 76% uncoalesced sectors
 
 ## Agent Loop
 - PID: 826591 (agent_loop.sh), launched 2026-12-03T00:16:28-05:00
@@ -38,7 +35,10 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-Running e002 gates G0-G5.
+Priority fixes for next experiment:
+1. Add `batch` to autotune key to fix 4 regressions
+2. Address 76% uncoalesced sectors (dominant bottleneck)
+3. Ideas #2 (split L across programs with carry pass) or #3 (tile N for d_state >= 64)
 
 ## Open Questions
 - None

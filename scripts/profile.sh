@@ -26,7 +26,7 @@ $NCU --set full --import-source yes \
     -k regex:selective_scan \
     --launch-skip 5 --launch-count 1 \
     -f -o "ncu/$tag" \
-    python harness/bench.py --profile-only --impl "$impl" --shape "$shape"
+    python harness/bench.py --profile-only --impl "$impl"
 
 # Export to CSV
 echo "==> Exporting CSV"

@@ -1,0 +1,4 @@
+usage: bench.py [-h] [--impl IMPL | --best | --cuda-only | --all-baselines]
+                [--profile-only] [--kind KIND] [--exp EXP]
+                [--n-trials N_TRIALS] [--n-rep N_REP] [--output OUTPUT]
+bench.py: error: unrecognized arguments: --shape B8_D2048_L2048_N16
