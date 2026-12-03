@@ -38,6 +38,16 @@ Worker job 27980: state=R
 [2026-12-03T09:41:21-05:00] Worker is RUNNING
 [2026-12-03T09:41:26-05:00] GPU model: NVIDIA A10G
 [2026-12-03T09:41:26-05:00] Starting agent iteration 3 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-094126.json)
-00] Worker is RUNNING
-[2026-12-03T09:41:26-05:00] GPU model: NVIDIA A10G
-[2026-12-03T09:41:26-05:00] Starting agent iteration 3 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-094126.json)
+[2026-12-03T09:56:53-05:00] Agent exited rc=0, classify=continue
+[2026-12-03T09:57:04-05:00] REFEREE: best kernel for NVIDIA_A10G = kernels/scan_v003.py
+[2026-12-03T09:57:04-05:00] REFEREE G6: running check --best for NVIDIA A10G
+[2026-12-03T09:58:06-05:00] REFEREE check run: 20261203-095721-check-referee
+Run 20261203-095721-check-referee: RUNNING (0s elapsed)
+Run 20261203-095721-check-referee: RUNNING (65s elapsed)
+Run 20261203-095721-check-referee: RUNNING (135s elapsed)
+Run 20261203-095721-check-referee: DONE
+Results pulled to results/runs/
+[2026-12-03T10:02:21-05:00] REFEREE G6: running bench --impl kernels/scan_v003.py for NVIDIA A10G
+[2026-12-03T10:03:22-05:00] REFEREE bench run: 20261203-100237-bench-referee
+Run 20261203-100237-bench-referee: RUNNING (0s elapsed)
+Run 20261203-100237-bench-referee: RUNNING (63s elapsed)

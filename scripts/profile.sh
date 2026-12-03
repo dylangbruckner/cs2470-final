@@ -17,23 +17,30 @@ tag="$3"
 
 NCU=/usr/local/cuda-13.0/bin/ncu
 
-mkdir -p ncu
+# Output goes to $RUN_DIR/ncu/ (set by caller), falling back to ./ncu/
+OUT_DIR="${RUN_DIR:-.}/ncu"
+mkdir -p "$OUT_DIR"
 
-echo "==> Profiling impl=$impl shape=$shape tag=$tag"
+echo "==> Profiling impl=$impl shape=$shape tag=$tag -> $OUT_DIR"
 
 # Run ncu profiling
 $NCU --set full --import-source yes \
     -k regex:selective_scan \
     --launch-skip 5 --launch-count 1 \
-    -f -o "ncu/$tag" \
+    -f -o "$OUT_DIR/$tag" \
     python harness/bench.py --profile-only --impl "$impl"
 
-# Export to CSV
-echo "==> Exporting CSV"
-$NCU --import "ncu/$tag.ncu-rep" --page details --csv > "ncu/$tag.csv"
+# Export details page to CSV
+echo "==> Exporting details CSV"
+$NCU --import "$OUT_DIR/$tag.ncu-rep" --page details --csv > "$OUT_DIR/$tag.csv"
+
+# Export raw page to CSV (for stall-reason breakdown)
+echo "==> Exporting raw CSV"
+$NCU --import "$OUT_DIR/$tag.ncu-rep" --page raw --csv > "$OUT_DIR/${tag}_raw.csv"
 
 # Summarize
 echo "==> Generating summary"
-python scripts/summarize_ncu.py "ncu/$tag.csv" "ncu/$tag.summary.md"
+python scripts/summarize_ncu.py "$OUT_DIR/$tag.csv" "$OUT_DIR/$tag.summary.md" \
+    --raw "$OUT_DIR/${tag}_raw.csv"
 
-echo "==> Done: ncu/$tag.summary.md"
+echo "==> Done: $OUT_DIR/$tag.summary.md"
