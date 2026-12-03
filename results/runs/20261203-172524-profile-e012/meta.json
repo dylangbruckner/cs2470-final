@@ -1,0 +1,9 @@
+{
+  "run_id": "20261203-172524-profile-e012",
+  "kind": "profile",
+  "exp_id": "e012",
+  "cmd": "bash scripts/profile.sh kernels/scan_v012.py B8_D2048_L2048_N16 e012",
+  "git_sha": "1c79bbd816053436f0b9bfbf1dc943ea2cfe7590",
+  "dirty": true,
+  "submit_time": "2026-12-03T17:25:41-05:00"
+}

@@ -1,0 +1,14 @@
+==> Profiling impl=kernels/scan_v012.py shape=B8_D2048_L2048_N16 tag=e012 -> /shared/home/dyb587/mamba-opt/runs/20261203-172524-profile-e012/ncu
+==PROF== Connected to process 54303 (/shared/home/dyb587/.conda/envs/mamba-opt/bin/python3.11)
+==PROF== Profiling "_selective_scan_fwd_v012": 0%....50%....100% - 43 passes
+GPU: NVIDIA A10G
+Measured bandwidth: 474.5 GB/s
+Shapes: 28
+profile-only: done
+==PROF== Disconnected from process 54303
+==PROF== Report: /shared/home/dyb587/mamba-opt/runs/20261203-172524-profile-e012/ncu/e012.ncu-rep
+==> Exporting details CSV
+==> Exporting raw CSV
+==> Generating summary
+Wrote /shared/home/dyb587/mamba-opt/runs/20261203-172524-profile-e012/ncu/e012.summary.md (64 lines)
+==> Done: /shared/home/dyb587/mamba-opt/runs/20261203-172524-profile-e012/ncu/e012.summary.md

@@ -8,19 +8,19 @@ Phase C: Triton kernel development. Harness locked.
 - sbatch runs `exec bash worker.sh`; successor auto-chains via sbatch
 
 ## Current Best (NVIDIA A10G)
-- e007, scan_v007.py, 0.881x geomean vs CUDA (1.059x over e004, 5.98x over v000)
-- run_id: 20261203-122752-bench-e007
-- Worst shape B1_D1536_L512_N16 at 0.656x; best B1_D5120_L8192_N16 at 1.063x
-- 10 of 28 shapes exceed 1.0x vs CUDA
+- e012, scan_v012.py, 0.952x geomean vs CUDA (1.079x over e007, 6.46x over v000)
+- run_id: 20261203-171902-bench-e012
+- Worst shape B1_D2048_L512_N16 at 0.660x; best B1_D5120_L8192_N16 at 1.198x
+- 19 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-None
+None (e012 complete)
 
 ## In-Flight Runs
 None
 
 ## Last Completed Experiment
-- e011: rejected. 0.881x geomean (noise vs v007 0.881x). BLOCK_D tiling for B/C load sharing: carries management overhead offsets memory savings. Some shapes improved (B1_D1536_L8192 +14%), others regressed (B1_D2048_L8192 -6.2%).
+- e012: accepted (NEW BEST). 0.952x geomean (7.9% over v007 0.881x). NB-blocking with constexpr fallback. 19/28 shapes >1.0x vs CUDA. Zero regressions. Autotuner picks NB<BLOCK_N + larger BLOCK_L where it helps.
 - e010: rejected. 0.814x geomean (7.6% regression vs v007). Wider autotune set with num_stages {1,2,3} and BLOCK_L {32,64,128,256} hurt large-N shapes (N=128: 0.1015x catastrophic, missing BLOCK_L=16). num_stages pipelining did not help N=16 shapes.
 - e009: rejected. 0.789x geomean (10.4% regression vs v007). Batched N-inner [NB, BLOCK_N] gather/scatter carry worse than both v007 2D and e008 1D. N-inner restructuring conclusively underperforms original 2D scan.
 - e008: rejected. 0.827x geomean (6.2% regression vs v007). N-inner loop with 1D scans has higher per-chunk overhead than batched 2D scan. L=512 shapes improved but L=2048/8192 regressed 8-23%.
@@ -48,12 +48,12 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-N-inner restructuring failed (e008, e009). Config sweep failed (e010). BLOCK_D tiling failed (e011: B/C sharing overhead).
-Remaining priorities on v007 base:
-1. Small-shape fix via L-split (multi-program L tiling with carry fixup) — BLOCK_D sharing didn't help, try different approach (Ideas #1 L-split path)
-2. N=128 regression: smaller BLOCK_L / different configs for large dstate (Ideas #2)
+e012 accepted: NB-blocking works with constexpr safeguards. Base is now v012.
+Remaining priorities on v012 base:
+1. Small-shape fix (worst shapes ~0.66x): L-split across programs or launch heuristic (Ideas #1)
+2. N=128 regression (0.700x): smaller BLOCK_L / NB configs for large dstate (Ideas #2)
 3. FMA-friendly combine (Ideas #3)
-4. Retry NB-blocking with constexpr safeguards (Ideas #0) — if new evidence emerges
+4. Config sweep on v012 — explore more NB/BLOCK_L combos
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.

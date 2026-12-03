@@ -1,0 +1,24 @@
+Traceback (most recent call last):
+  File "/shared/home/dyb587/mamba-opt/runs/20261203-170456-check-e012/code/harness/check.py", line 305, in <module>
+    main()
+  File "/shared/home/dyb587/mamba-opt/runs/20261203-170456-check-e012/code/harness/check.py", line 278, in main
+    passed, details = check_one(shape, impl_fn, tolerances, seed, is_cuda)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/mamba-opt/runs/20261203-170456-check-e012/code/harness/check.py", line 145, in check_one
+    out_impl = impl_fn(*inputs)
+               ^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/mamba-opt/runs/20261203-170456-check-e012/code/kernels/scan_v012.py", line 403, in selective_scan_fn
+    _selective_scan_fwd_v012[grid](
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/triton/runtime/jit.py", line 330, in <lambda>
+    return lambda *args, **kwargs: self.run(grid=grid, warmup=False, *args, **kwargs)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/triton/runtime/autotuner.py", line 184, in run
+    pruned_configs = self.prune_configs(kwargs)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/triton/runtime/autotuner.py", line 214, in prune_configs
+    pruned_configs = self.early_config_prune(self.configs, self.nargs, **kwargs)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/mamba-opt/runs/20261203-170456-check-e012/code/kernels/scan_v012.py", line 49, in _prune
+    BLOCK_N = named_args['BLOCK_N']
+              ~~~~~~~~~~^^^^^^^^^^^
+KeyError: 'BLOCK_N'

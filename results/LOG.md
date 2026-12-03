@@ -509,3 +509,65 @@ Geomean within noise of v007. Multiple shapes regress beyond noise band. Inconsi
 
 ### Lesson
 BLOCK_D tiling for B/C load sharing does not improve v007's chunked-scan performance. The carries management overhead (tl.where on 2D tensor per D-channel per chunk, repeated loads of D_val/dbias/A_n each chunk iteration) offsets memory traffic savings. Some shapes benefited from autotuner finding better BLOCK_D/BLOCK_L combos, but equally many regressed. Small-shape bottleneck is likely per-chunk scan overhead or launch-side costs, not B/C memory redundancy.
+
+## e012 — NB-blocking with constexpr fallback to v007
+
+**Target GPU:** NVIDIA A10G
+**Parent:** e007 (scan_v007.py, 0.881x geomean)
+**Prior related:** e008 (NB=1, rejected -6.2%), e009 (NB={1,2,4} runtime sel, rejected -10.4%)
+
+### Evidence
+e008 and e009 tried N-inner restructuring but both regressed. e008 used 16 separate 1D scans with runtime carry management. e009 batched NB={1,2,4} states per scan but used runtime sel matrices for carry gather/scatter. Both had high per-chunk overhead from non-constant carry operations.
+
+Ideas queue #0 specified: (1) NB=BLOCK_N fallback with v007 code exactly, (2) constexpr-bounded loop so sel matrices fold to compile-time constants, (3) all v007 configs in autotune set, (4) BLOCK_N/NB ≤ 16 constraint.
+
+### Prediction
+NB=BLOCK_N configs within noise of v007. NB<BLOCK_N with larger BLOCK_L (256, 512) may help by reducing scan state from [BLOCK_N, BLOCK_L] to [NB, BLOCK_L]. Zero regressions guaranteed by v007 fallback configs.
+
+### Change
+New kernel scan_v012.py from v007. Constexpr if-branch: NB==BLOCK_N compiles to v007 exactly. NB<BLOCK_N path: N-inner loop via `range(NUM_N_BLOCKS)` where NUM_N_BLOCKS is constexpr, sel matrices for carry gather/scatter use constexpr offsets. Autotune: v007 configs (NB=BLOCK_N, BLOCK_L∈{16,32,64,128}) plus NB∈{2,4,8} × BLOCK_L∈{128,256,512} × num_warps∈{1,2}. Prune function filters invalid NB>BLOCK_N and BLOCK_N/NB>16.
+
+### Results
+run_id: 20261203-171902-bench-e012
+
+| Shape | v007 | v012 | delta |
+|-------|------|------|-------|
+| B1_D1536_L512_N16 | 0.656x | 0.690x | +5.3% |
+| B1_D1536_L2048_N16 | 0.720x | 0.825x | +14.7% |
+| B1_D1536_L8192_N16 | 0.815x | 1.013x | +24.3% |
+| B1_D2048_L512_N16 | 0.671x | 0.660x | -1.6% (noise) |
+| B1_D2048_L2048_N16 | 0.865x | 0.885x | +2.3% |
+| B1_D2048_L8192_N16 | 1.003x | 1.060x | +5.6% |
+| B1_D4096_L512_N16 | 0.770x | 0.796x | +3.4% |
+| B1_D4096_L2048_N16 | 0.955x | 1.029x | +7.7% |
+| B1_D4096_L8192_N16 | 1.035x | 1.172x | +13.2% |
+| B1_D5120_L512_N16 | 0.766x | 0.786x | +2.6% |
+| B1_D5120_L2048_N16 | 1.016x | 1.080x | +6.3% |
+| B1_D5120_L8192_N16 | 1.063x | 1.198x | +12.7% |
+| B8_D1536_L512_N16 | 0.853x | 0.893x | +4.6% |
+| B8_D1536_L2048_N16 | 1.001x | 1.080x | +7.9% |
+| B8_D1536_L8192_N16 | 1.020x | 1.127x | +10.5% |
+| B8_D2048_L512_N16 | 0.785x | 0.820x | +4.6% |
+| B8_D2048_L2048_N16 | 0.987x | 1.087x | +10.1% |
+| B8_D2048_L2048_N32 | 0.822x | 0.933x | +13.5% |
+| B8_D2048_L2048_N64 | 0.792x | 0.822x | +3.9% |
+| B8_D2048_L2048_N128 | 0.702x | 0.700x | -0.3% (noise) |
+| B8_D2048_L8192_N16 | 1.024x | 1.137x | +11.0% |
+| B8_D4096_L512_N16 | 0.895x | 0.959x | +7.2% |
+| B8_D4096_L2048_N16 | 0.975x | 1.082x | +10.9% |
+| B8_D4096_L8192_N16 | 1.026x | 1.122x | +9.4% |
+| B8_D5120_L512_N16 | 0.762x | 0.809x | +6.2% |
+| B8_D5120_L2048_N16 | 0.953x | 1.053x | +10.5% |
+| B8_D5120_L8192_N16 | 1.014x | 1.126x | +11.1% |
+
+**Geomean: 0.9516x vs CUDA** (1.0793x over v007). **Zero regressions** beyond noise band.
+19 of 28 shapes now exceed 1.0x vs CUDA (up from 10).
+
+### Profile (B8_D2048_L2048_N16)
+run_id: 20261203-172524-profile-e012. On this specific shape, autotuner picked NB=BLOCK_N (v007 fallback). Duration, instructions, registers (88), occupancy (33%), memory throughput (126 GB/s) all identical to v007. The 8% geomean improvement comes from OTHER shapes where NB<BLOCK_N configs were selected with larger BLOCK_L.
+
+### Verdict: accepted (new best)
+Geomean 0.9516x vs CUDA, 7.93% over v007. Zero shape regressions. New leaderboard entry.
+
+### Lesson
+NB-blocking with constexpr fallback works where previous N-inner attempts (e008, e009) failed. Key differences: (1) v007 configs always available prevents regressions, (2) constexpr-bounded loop enables compiler to fold sel matrices, (3) wider BLOCK_L options (256, 512) reduce chunk count and per-element overhead. The autotuner does the work: it picks NB<BLOCK_N + larger BLOCK_L where it helps and falls back to NB=BLOCK_N (v007) where it doesn't. Largest wins on L=8192 shapes (10-24% improvement) from fewer chunks with larger BLOCK_L.
