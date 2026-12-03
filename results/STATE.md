@@ -1,11 +1,12 @@
 # STATE.md
 
 ## Current Phase
-Phase B complete. Baselines frozen for NVIDIA A10G (2 nodes, cross-node noise finalized). Waiting for harness lock.
+Phase B complete. Baselines frozen for NVIDIA A10G (2 nodes). Waiting for harness lock.
 
 ## Worker
-- Job 27855, node gpu-dy-gpu-cr-1, GPU: NVIDIA A10G, single instance (pid 60548, flock verified)
-- sbatch runs `sleep infinity`; worker started via `start_worker.sh`
+- Job 27943, node gpu-dy-gpu-cr-1, GPU: NVIDIA A10G
+- Single instance: PID 72983, flock verified
+- sbatch runs `exec bash worker.sh`; successor auto-chains via sbatch
 
 ## Current Best
 None yet (no Triton kernels)
@@ -16,7 +17,7 @@ None
 ## Baseline Summary (NVIDIA A10G)
 - Measured bandwidth: 474.5 GB/s (spec 600)
 - CUDA kernel: 14-44% of measured BW; all N≤64 BW-bound, N=128 compute-bound
-- Cross-node noise: CV ≤ 1.3% across 2 A10G nodes. Most shapes 2% band; B8_D5120_L512 at 2.57%.
+- Cross-node noise: rel_diff ≤ 1.3%; noise band = max(2%, 2×max(rel_diff, within_cv)); small shapes up to 10.7%
 - Tolerances: max-normalized tol 4.8e-3 to 7.3e-3; mean-ratio tol ~2.8e-3 (no floor)
 - ncu: 128 regs/thread, 33% occupancy, 42% DRAM, no shared memory
 

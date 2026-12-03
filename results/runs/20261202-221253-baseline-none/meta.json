@@ -1,0 +1,9 @@
+{
+  "run_id": "20261202-221253-baseline-none",
+  "kind": "baseline",
+  "exp_id": "none",
+  "cmd": "python -u scripts/run_baselines.py finalize",
+  "git_sha": "0dfbd05cdf3a1b8ea0418306c7d4005f8a8d8308",
+  "dirty": true,
+  "submit_time": "2026-12-02T22:13:07-05:00"
+}

@@ -75,9 +75,17 @@ Tolerances stored per-shape in results/baselines/<gpu_model>/tolerances.json (fr
 
 ## ADR-011: Worker handoff and lifecycle
 **Date:** 2026-12-03  
-**Context:** Job 27688 did not self-terminate after successor 27852 started, holding two GPUs. The old worker instance predated the successor mechanism code.  
-**Decision:** Worker lifecycle controls: STOP file ($RROOT/worker/STOP) for immediate exit, 3h idle timeout, scripts/start_worker.sh and scripts/stop_worker.sh. Successor check runs every loop iteration; when successor is R, worker breaks immediately (between jobs, never mid-job). Old job 27688 manually cancelled.  
-**Consequences:** Clean handoffs. GPU released promptly when idle or when successor is ready.
+**Context:** Killing processes inside a Slurm allocation terminated 3 jobs (27852-27854). Need clean lifecycle controls.  
+**Decision:**
+- worker.sbatch runs `exec bash worker.sh` as the main step. When worker.sh exits, the allocation ends.
+- flock ($RROOT/worker/worker.lock) prevents duplicate instances.
+- STOP file ($RROOT/worker/STOP) for clean exit. 3h idle timeout.
+- Successor: worker submits sbatch 3h before time limit. When successor reaches R, worker exits. Successor's sbatch starts its own worker.sh automatically.
+- stop_worker.sh creates STOP file and cancels pending successors.
+- start_worker.sh deploys cluster/ first, then starts via srun --overlap only if heartbeat is stale (>2 min).
+- **NEVER kill processes by PID/pattern inside the allocation.** Only STOP file or scancel.
+- Handoff test confirmed: successor chain works, flock prevents duplicates, single instance at all times.  
+**Consequences:** Self-healing: sbatch starts worker; worker exits cleanly; successors auto-chain.
 
 ## ADR-008: Shape set
 **Date:** 2026-12-02  

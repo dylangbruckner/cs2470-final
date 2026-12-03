@@ -15,6 +15,7 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
 10. Never time a kernel and run ncu in the same run.
 11. Never claim a number not in a result.json. Always cite run_id.
 12. Prefer the top untried item in the Ideas queue below.
+13. NEVER kill processes inside the worker allocation by PID or pattern. This has terminated 3 Slurm jobs. The only ways to stop a worker are: the STOP file (scripts/stop_worker.sh) or scancel by explicit human request.
 
 ## Ideas queue
 1. **Tiling along d_inner**: block the D dimension into tiles that fit in registers, reducing DRAM reads. Tags: tiling, block_d

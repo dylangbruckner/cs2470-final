@@ -17,7 +17,7 @@ MAX_ATTEMPTS=2
 HEARTBEAT_INTERVAL=30
 DEFAULT_TIMEOUT=7200
 CLAIM_CUTOFF=$((DEFAULT_TIMEOUT + 600))
-SUCCESSOR_LEAD_TIME=$((3 * 3600))
+SUCCESSOR_LEAD_TIME=${MAMBA_SUCCESSOR_LEAD:-$((3 * 3600))}
 IDLE_TIMEOUT=$((3 * 3600))
 
 export PATH="/usr/local/cuda-13.0/bin:$PATH"
@@ -45,7 +45,7 @@ GPU_MODEL=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1 | xargs)
 NODE=$(hostname)
 SLURM_JOB="${SLURM_JOB_ID:-unknown}"
 JOB_START=$(date +%s)
-TIME_LIMIT=$((12 * 3600))
+TIME_LIMIT=${MAMBA_TIME_LIMIT:-$((12 * 3600))}
 IDLE_SINCE=$JOB_START
 SUCCESSOR_SUBMITTED=false
 SUCCESSOR_ID=""
@@ -134,9 +134,8 @@ job_field() {
 }
 
 should_stop() {
-    # STOP file: only honor if no pending/running successor
     if [ -f "$STOP_FILE" ]; then
-        return 0
+        return 0  # STOP file present; caller breaks the loop
     fi
     return 1
 }
@@ -178,12 +177,7 @@ while true; do
     if [ "$SUCCESSOR_SUBMITTED" = true ] && check_successor_running; then
         succ_node=""
         succ_node=$(squeue -h -j "$SUCCESSOR_ID" -o '%N' 2>/dev/null || echo unknown)
-        log "Successor $SUCCESSOR_ID running on $succ_node. Starting worker there."
-        # Start worker.sh in the successor job
-        nohup srun --jobid="$SUCCESSOR_ID" --overlap bash "$RROOT/cluster/worker.sh" \
-            >> "$LOGFILE" 2>&1 &
-        disown
-        log "Handing off to successor $SUCCESSOR_ID"
+        log "Successor $SUCCESSOR_ID running on $succ_node. Exiting to hand off."
         break
     fi
 

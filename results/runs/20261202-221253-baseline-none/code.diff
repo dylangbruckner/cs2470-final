@@ -1,0 +1,58 @@
+diff --git a/scripts/run_baselines.py b/scripts/run_baselines.py
+index 4f6ae4e..bf6e7c1 100644
+--- a/scripts/run_baselines.py
++++ b/scripts/run_baselines.py
+@@ -479,39 +479,40 @@ def step_finalize():
+     node2_recs = json.loads(node2_path.read_text()) if node2_path.exists() else []
+     has_cross_node = len(node2_recs) > 0
+ 
++    # All fractions (not percentages) in computation; display as percentages
+     if has_cross_node:
+         lines.extend(["", "## Noise bands", "",
+-            "Within-job CV + cross-node CV from 2 nodes. noise_band = max(2%, 2 × cross_node_CV).", "",
+-            f"| {'Shape':30s} | Within CV | Cross-node CV | Noise band |",
+-            f"|{'-'*32}|{'-'*11}|{'-'*15}|{'-'*12}|"])
++            "noise_band = max(2%, 2 × max(rel_diff, within_cv)).",
++            "rel_diff = |a − b| / mean(a, b) across 2 nodes.", "",
++            f"| {'Shape':30s} | {'node1 µs':>9s} | {'node2 µs':>9s} | {'rel_diff':>8s} | {'within CV':>9s} | {'noise band':>10s} |",
++            f"|{'-'*32}|{'-'*11}|{'-'*11}|{'-'*10}|{'-'*11}|{'-'*12}|"])
+     else:
+         lines.extend(["", "## Noise bands", "",
+-            "Within-job CV from 5 trials × 50 reps. Cross-node pending.", "",
+-            f"| {'Shape':30s} | Within-job CV | Noise band |",
+-            f"|{'-'*32}|{'-'*15}|{'-'*12}|"])
++            "noise_band = max(2%, 2 × within_cv). Cross-node pending.", "",
++            f"| {'Shape':30s} | {'within CV':>9s} | {'noise band':>10s} |",
++            f"|{'-'*32}|{'-'*11}|{'-'*12}|"])
+ 
+     for sk in shape_keys:
+         cuda_recs = [r for r in all_records if r["shape_key"] == sk and r["impl"] == "cuda" and r.get("cv") is not None]
+         if not cuda_recs:
+             continue
+         within_cv = cuda_recs[0]["cv"]
++        node1_med = cuda_recs[0]["median_us"]
+ 
+         if has_cross_node:
+-            # Cross-node CV: compare medians across nodes
+-            node1_med = cuda_recs[0]["median_us"]
+             n2_match = [r for r in node2_recs if r["shape_key"] == sk and r["impl"] == "cuda"]
+             if n2_match and n2_match[0].get("median_us"):
+                 node2_med = n2_match[0]["median_us"]
+                 mean_med = (node1_med + node2_med) / 2
+-                cross_cv = abs(node1_med - node2_med) / mean_med if mean_med > 0 else 0
+-                band = max(0.02, 2 * cross_cv)
+-                lines.append(f"| {sk:30s} | {within_cv:9.4f} | {cross_cv:13.4f} | {band:10.2%} |")
++                rel_diff = abs(node1_med - node2_med) / mean_med if mean_med > 0 else 0
++                band = max(0.02, 2 * max(rel_diff, within_cv))
++                lines.append(f"| {sk:30s} | {node1_med:9.2f} | {node2_med:9.2f} | {rel_diff:7.4f}  | {within_cv:8.4f}  | {band:9.2%}   |")
+             else:
+                 band = max(0.02, 2 * within_cv)
+-                lines.append(f"| {sk:30s} | {within_cv:9.4f} | {'pending':>13s} | {band:10.2%} |")
++                lines.append(f"| {sk:30s} | {node1_med:9.2f} | {'?':>9s} | {'?':>8s} | {within_cv:8.4f}  | {band:9.2%}   |")
+         else:
+             band = max(0.02, 2 * within_cv)
+-            lines.append(f"| {sk:30s} | {within_cv:13.4f} | {band:10.2%} |")
++            lines.append(f"| {sk:30s} | {within_cv:8.4f}  | {band:9.2%}   |")
+ 
+     lines.extend(["", "## Tolerances (per-shape, floor = 2^-8 ≈ 3.9e-3)", "",
+         "Two criteria must both pass: max-normalized and mean-ratio.", "",
