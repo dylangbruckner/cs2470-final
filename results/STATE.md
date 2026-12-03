@@ -13,11 +13,12 @@ Phase C: Triton kernel development. Harness locked.
 - 4 shapes regress (B8 large-D): autotune key missing batch
 
 ## In-Flight Runs
-None
+- 20261203-094306-check-e003 (G1+G2 correctness)
+- 20261203-094410-bench-e003 (G1+G3 bench)
 
 ## Current Experiment
 - e003: add `batch` to autotune key (fix B=8 regressions from e002)
-- Gate: G0 (starting)
+- Gate: G1+G2, G1+G3 (submitted)
 - Kernel: kernels/scan_v003.py
 
 ## Last Completed Experiment

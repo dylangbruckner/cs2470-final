@@ -64,3 +64,9 @@ Log results after each gate. If any gate fails, record the failure and stop.
 - Never time and profile in the same run.
 - GPU work only through scripts/remote.sh.
 - If exit code 75 (unreachable): update STATE.md, checkpoint, wait. Do not revert.
+
+## Never end the session early
+- This is a headless session: your final message ends it. Do NOT end while any gate job is pending or while the current experiment's verdict is not recorded.
+- After every `remote.sh submit`, block on `./scripts/remote.sh wait <id> --timeout 540`; if it returns 124 the job is still running, so call wait again. Repeat until DONE/FAILED.
+- Stop only after the experiment has a final verdict in experiments.jsonl, STATE.md is updated, and checkpoint.sh has run — or after a gate fails and that failure is recorded.
+- If you are blocked (permission denied, a missing tool, a harness problem), write the exact blocker under Open Questions in STATE.md before stopping.

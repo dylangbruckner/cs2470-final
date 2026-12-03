@@ -1,0 +1,13 @@
+GPU: NVIDIA A10G
+Measured bandwidth: 474.5 GB/s
+Shapes: 28
+  kernels/scan_v003.py B=1 D=1536 L=512 N=16... 273.4 us (23.5 GB/s, 0.367x vs CUDA)
+  kernels/scan_v003.py B=8 D=1536 L=512 N=16... 696.3 us (72.8 GB/s, 0.477x vs CUDA)
+  kernels/scan_v003.py B=1 D=1536 L=2048 N=16... 773.1 us (32.9 GB/s, 0.277x vs CUDA)
+  kernels/scan_v003.py B=8 D=1536 L=2048 N=16... 3946.0 us (51.3 GB/s, 0.312x vs CUDA)
+  kernels/scan_v003.py B=1 D=1536 L=8192 N=16... 2783.2 us (36.4 GB/s, 0.254x vs CUDA)
+  kernels/scan_v003.py B=8 D=1536 L=8192 N=16... 15239.7 us (53.1 GB/s, 0.327x vs CUDA)
+  kernels/scan_v003.py B=1 D=2048 L=512 N=16... 275.5 us (31.1 GB/s, 0.383x vs CUDA)
+  kernels/scan_v003.py B=8 D=2048 L=512 N=16... 897.0 us (75.3 GB/s, 0.422x vs CUDA)
+  kernels/scan_v003.py B=1 D=2048 L=2048 N=16... 782.3 us (43.2 GB/s, 0.349x vs CUDA)
+  kernels/scan_v003.py B=8 D=2048 L=2048 N=16... 
