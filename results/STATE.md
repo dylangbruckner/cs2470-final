@@ -8,17 +8,18 @@ Phase C: Triton kernel development. Harness locked.
 - sbatch runs `exec bash worker.sh`; successor auto-chains via sbatch
 
 ## Current Best (NVIDIA A10G)
-- e003, scan_v003.py, 0.405x geomean vs CUDA (1.32x over e002, 2.75x over v000)
-- run_id: 20261203-094410-bench-e003
-- No regressions vs e000; worst shape B1_D1536_L8192_N16 at 0.254x
+- e004, scan_v004.py, 0.832x geomean vs CUDA (2.05x over e003, 5.65x over v000)
+- run_id: 20261203-102740-bench-e004
+- Worst shape B1_D1536_L512_N16 at 0.642x; best B1_D5120_L8192_N16 at 0.981x
 
 ## In-Flight Runs
 None
 
 ## Current Experiment
-None (e003 complete)
+None (e004 complete)
 
 ## Last Completed Experiment
+- e004: accepted. 0.832x geomean (2.05x over e003). Chunked L + tl.associative_scan fixed 76% uncoalesced sectors.
 - e003: accepted. 0.405x geomean (1.32x over e002). Autotune key fix recovered 4 B=8 regressions.
 - e002: accepted. 0.307x geomean (2.08x over v000). BLOCK_D tiling. 4 B=8 regressions from autotune key.
 - e001: rejected. 0.045x geomean. num_warps=4 wastes threads.
@@ -30,7 +31,7 @@ None (e003 complete)
 - Cross-node noise: rel_diff ≤ 1.3%; noise band = max(2%, 2×max(rel_diff, within_cv)); small shapes up to 10.7%
 - Tolerances: max-normalized tol 4.8e-3 to 7.3e-3; mean-ratio tol ~2.8e-3 (no floor)
 - ncu (CUDA): 128 regs/thread, 33% occupancy, 42% DRAM, no shared memory
-- ncu (v002 Triton): 40 regs/thread, 33% occupancy, 84% DRAM throughput but 76% uncoalesced sectors
+- ncu (v004 Triton): 82 regs/thread, 33% occupancy, 45% memory SOL, 81% SM, 119 GB/s, 0.02% uncoalesced
 
 ## Agent Loop
 - PID: 826591 (agent_loop.sh), launched 2026-12-03T00:16:28-05:00
@@ -39,9 +40,11 @@ None (e003 complete)
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-Priority for next experiment:
-1. Address 76% uncoalesced sectors (dominant bottleneck) — Ideas #0 (BLOCK_D per shape for SM utilization) or #1a (per-timestep vector form)
-2. Ideas #2 (split L across programs) or #3 (tile N for d_state >= 64)
+Priority for next experiment (now compute-bound, SM 81%):
+1. Reduce register pressure (82 regs/thread) to raise occupancy above 33% — Ideas queue original #1
+2. Stage B/C in shared memory — Ideas queue original #2
+3. BLOCK_D > 1 tiling with chunked scan (re-add D tiling on top of v004)
+4. Tile N for d_state >= 64 — Ideas queue original #4
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.

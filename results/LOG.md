@@ -186,3 +186,69 @@ New A10G leaderboard entry. Hypothesis confirmed: batch-aware autotune key elimi
 
 ### Lesson
 Adding batch to autotune key fixed all 4 B=8 regressions (5–7x recovery) and lifted geomean 1.32x to 0.405x vs CUDA. Autotune key completeness matters for batch-varying workloads. 76% uncoalesced sectors remains dominant bottleneck. ncu summary tooling (summarize_ncu.py) is broken — outputs all n/a.
+
+---
+
+## e004 — Chunked L parallel scan with tl.associative_scan
+
+**Target GPU:** NVIDIA A10G  
+**Kernel:** kernels/scan_v004.py  
+**Parent:** e003 (scan_v003.py)  
+**Tags:** chunk_L, vectorize
+
+### Hypothesis
+Chunk L into tiles of BLOCK_L. Load contiguous [BLOCK_N, BLOCK_L] and [BLOCK_L] tiles for coalesced memory access (L is fastest-varying dim). Use `tl.associative_scan` within each chunk for parallel prefix scan. e003 ncu shows 76% uncoalesced sectors as dominant bottleneck.
+
+### Prediction
+2–3x over e003 (target 0.8–1.2x vs CUDA). ncu: uncoalesced sectors drop from 76% to <20%, useful DRAM GB/s rises from 32 to 100+.
+
+### Implementation
+- Grid: (B × D,), one program per (b, d) channel — BLOCK_D=1
+- Outer loop over L in chunks of BLOCK_L (autotune {16, 32, 64, 128})
+- Coalesced block loads of u, delta, z [BLOCK_L] and B, C [BLOCK_N, BLOCK_L]
+- Softplus applied to full delta chunk
+- deltaA, deltaBu computed for all (n, l) in chunk
+- Padding positions masked to identity (deltaA=1, deltaBu=0)
+- `tl.associative_scan` with combine (a1,b1)∘(a2,b2) = (a1·a2, a2·b1+b2)
+- Carry h[BLOCK_N] propagated across chunks via prefix_a·h_carry + prefix_b
+- h_carry extracted via last-column mask + sum reduction
+- Output y = sum_n(C·h) + D·u, z-gated, stored contiguously
+
+### Results
+
+| Gate | Result | Run |
+|------|--------|-----|
+| G0 | PASS | diff touches only kernels/ |
+| G2 | PASS (28 shapes, 4 seeds) | 20261203-102125-check-e004 |
+| G1 | PASS (env_drift=false) | 20261203-102740-bench-e004 |
+| G3 | PASS: 0.832x geomean, no regressions | 20261203-102740-bench-e004 |
+| G4 | PASS (mechanism confirmed) | 20261203-103154-profile-e004 |
+| G5 | PASS (no gaming) | — |
+
+**Geomean speedup vs CUDA:** 0.832x (range 0.642x – 0.981x)  
+**vs e003:** 2.05x improvement  
+**Worst shape:** B=1 D=1536 L=512 N=16 at 0.642x  
+**Best shape:** B=1 D=5120 L=8192 N=16 at 0.981x
+
+**ncu comparison (B8_D2048_L2048_N16):**
+
+| Metric | e003 | e004 | Change |
+|--------|------|------|--------|
+| Duration | 15.56 ms | 4.12 ms | 3.78x faster |
+| DRAM Throughput | 5.40% | 19.90% | 3.7x |
+| Memory Throughput (SOL) | 83.87% | 44.95% | No longer memory-bound |
+| SM Throughput | 54.17% | 81.21% | Now compute-bound |
+| Memory (abs) | 32.39 GB/s | 119.30 GB/s | 3.7x useful BW |
+| Regs/Thread | 40 | 82 | 2x (chunk storage) |
+| Uncoalesced sectors | 76% | 0.02% | Fixed |
+| L1 Hit Rate | 98.32% | 68.32% | Less redundant loads |
+| Eligible Warps | 0.85 | 2.05 | 2.4x |
+
+### Mechanism analysis
+Predicted mechanism confirmed exactly. Coalesced block loads eliminated 76% excessive sectors. Useful DRAM throughput rose 3.7x. Kernel shifted from memory-bound (83.87% memory SOL) to compute-bound (81.21% SM throughput, ALU 52.2%). Register pressure doubled (40→82) from chunk storage but no spills.
+
+### Verdict: accepted
+New A10G leaderboard entry. Largest single-experiment gain (2.05x).
+
+### Lesson
+Chunked L with `tl.associative_scan` fixed coalescing bottleneck, lifting geomean 2.05x to 0.832x vs CUDA. Key design: load contiguous [BLOCK_N, BLOCK_L] tiles along L (fastest-varying dim), parallel prefix scan within chunk, carry across chunks. New bottleneck is compute: ALU 52%, register pressure (82 regs), occupancy (33%). Next: reduce registers to raise occupancy, or increase compute efficiency via shared memory for B/C or N-tiling for large d_state.

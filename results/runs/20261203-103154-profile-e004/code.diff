@@ -1,0 +1,53 @@
+diff --git a/results/STATE.md b/results/STATE.md
+index 19bf96c..584adbe 100644
+--- a/results/STATE.md
++++ b/results/STATE.md
+@@ -13,10 +13,12 @@ Phase C: Triton kernel development. Harness locked.
+ - No regressions vs e000; worst shape B1_D1536_L8192_N16 at 0.254x
+ 
+ ## In-Flight Runs
+-None
++- 20261203-102740-bench-e004 (G1+G3 benchmark)
+ 
+ ## Current Experiment
+-None (e003 complete)
++- e004: in_progress, chunked L parallel scan with tl.associative_scan
++- Parent: e003, kernel: kernels/scan_v004.py
++- Gate: G2 passed, G3 in-flight
+ 
+ ## Last Completed Experiment
+ - e003: accepted. 0.405x geomean (1.32x over e002). Autotune key fix recovered 4 B=8 regressions.
+diff --git a/results/agent_logs/loop_20261203-0933.log b/results/agent_logs/loop_20261203-0933.log
+index 2e7cb6c..09b06a7 100644
+--- a/results/agent_logs/loop_20261203-0933.log
++++ b/results/agent_logs/loop_20261203-0933.log
+@@ -56,4 +56,16 @@ Results pulled to results/runs/
+ [2026-12-03T10:06:01-05:00] REFEREE G6: PASSED
+ Results pulled to results/runs/
+ Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (203 rows, 43 columns)
+-Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (203 rows, 43 columns)
++[main 36b2ff9] loop iter 3: e003: accepted
++ 5 files changed, 15788 insertions(+), 3 deletions(-)
++ create mode 100644 results/runs/20261203-100237-bench-referee/result.json
++Checkpoint complete: loop iter 3: e003: accepted
++[2026-12-03T10:06:19-05:00] Iteration 3 complete: e003: accepted
++[2026-12-03T10:06:19-05:00] --- Iteration 4/10 ---
++Worker job 27980: state=R
++[2026-12-03T10:06:41-05:00] Waiting for worker to reach state R...
++[2026-12-03T10:07:00-05:00] Worker is RUNNING
++[2026-12-03T10:07:05-05:00] GPU model: NVIDIA A10G
++[2026-12-03T10:07:05-05:00] Starting agent iteration 4 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-100705.json)
++G
++[2026-12-03T10:07:05-05:00] Starting agent iteration 4 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-100705.json)
+diff --git a/results/experiments.jsonl b/results/experiments.jsonl
+index 2ccb4b8..9b35be5 100644
+--- a/results/experiments.jsonl
++++ b/results/experiments.jsonl
+@@ -2,3 +2,4 @@
+ {"exp_id": "e001", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e000", "kernel_file": "kernels/scan_v001.py", "portability": "generic", "hypothesis": "Increase num_warps from 1 to 4 and num_stages from 1 to 2. Move A_vals reload inside loop to reduce live register count. More active warps improve memory latency hiding.", "tags": ["registers", "num_warps", "num_stages", "launch_config"], "params": {"BLOCK_N": "next_power_of_2(dstate)", "num_warps": 4, "num_stages": 2}, "predicted_effect": "Timing: ~1.1-1.3x over v000 due to better latency hiding from more warps. ncu: lower regs/thread, higher achieved occupancy, potentially higher DRAM throughput %.", "prior_related": [], "diff_vs_prior": "No prior register/warp experiments.", "run_ids": ["20261203-003618-check-e001", "20261203-004527-bench-e001"], "gates_passed": ["G0", "G2"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 0.0445, "worst_speedup": 0.0313, "best_speedup": 0.0907, "worst_shape": "B8_D5120_L512_N16"}, "lesson": "With BLOCK_N=16, increasing num_warps from 1 to 4 makes kernel 3.3x slower. 112 of 128 threads idle (only 16 state elements). Extra warps add register pressure and scheduling overhead without useful parallelism. For sequential-over-L design, num_warps=1 is correct when BLOCK_N <= warp_size.", "status": "complete"}
+ {"exp_id": "e002", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e000", "kernel_file": "kernels/scan_v002.py", "portability": "generic", "hypothesis": "Tile D dimension: each program handles BLOCK_D channels sharing B/C loads. State h[BLOCK_D,BLOCK_N] in FP32 registers. Autotune BLOCK_D in {1,2,4,8,16}. Reduces global memory traffic by sharing B[N,L] and C[N,L] across BLOCK_D channels.", "tags": ["tiling", "block_d", "autotune"], "params": {"BLOCK_D": "autotune {1,2,4,8,16}", "BLOCK_N": "next_power_of_2(dstate)", "num_warps": 1, "num_stages": 1}, "predicted_effect": "Timing: ~1.5-3x over v000 (0.22-0.44x CUDA) from B/C sharing reducing memory traffic ~2-3x. ncu: higher effective DRAM utilization per useful byte, similar registers/thread and occupancy. Best BLOCK_D likely 4-8 for N=16.", "prior_related": [], "diff_vs_prior": "First tiling experiment. No prior D-dimension tiling.", "run_ids": ["20261203-070609-check-e002", "20261203-072255-bench-e002", "20261203-073955-profile-e002"], "gates_passed": ["G0", "G1", "G2", "G3", "G4", "G5"], "verdict": "accepted", "metrics": {"geomean_speedup_vs_cuda": 0.3071, "worst_speedup": 0.056, "best_speedup": 0.603, "worst_shape": "B8_D5120_L512_N16"}, "lesson": "BLOCK_D tiling structure improved geomean 2.08x over v000. Autotune picked BLOCK_D=1 for most shapes; improvement from register reduction (40 vs 128 regs) and code restructure, not B/C sharing. 4 shapes regress due to autotune key missing batch. 76% uncoalesced sectors is dominant bottleneck. Next: add batch to autotune key, then focus on coalesced access or L-chunking.", "status": "complete"}
+ {"exp_id": "e003", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e002", "kernel_file": "kernels/scan_v003.py", "portability": "generic", "hypothesis": "Add batch to triton.autotune key so B=8 shapes get independently tuned BLOCK_D configs instead of reusing B=1 results. e002 regressed 33-54% on 4 B=8 shapes because of this.", "tags": ["autotune", "launch_config"], "params": {"BLOCK_D": "autotune {1,2,4,8,16}", "BLOCK_N": "next_power_of_2(dstate)", "num_warps": 1, "num_stages": 1}, "predicted_effect": "No algorithm change. B=8 shapes recover to at least e000 levels. Geomean >= e002 (0.307x) or slight improvement. ncu: no change in coalescing or occupancy, only config selection differs for B=8.", "prior_related": ["e002"], "diff_vs_prior": "Only change: add batch to autotune key list (line 27). e002 key was [dim, seqlen, dstate]; e003 key is [batch, dim, seqlen, dstate].", "run_ids": ["20261203-094306-check-e003", "20261203-094410-bench-e003", "20261203-095231-profile-e003"], "gates_passed": ["G0", "G1", "G2", "G3", "G4", "G5"], "verdict": "accepted", "metrics": {"geomean_speedup_vs_cuda": 0.4053, "worst_speedup": 0.254, "best_speedup": 0.601, "worst_shape": "B1_D1536_L8192_N16"}, "lesson": "Adding batch to autotune key fixed all 4 B=8 regressions (5-7x recovery) and lifted geomean 1.32x to 0.405x vs CUDA. Confirms autotune key completeness matters. ncu summary tooling broken (all n/a); 76% uncoalesced sectors remains dominant bottleneck from e002. Next: address coalescing or move to per-timestep vector form.", "status": "complete"}
++{"exp_id": "e004", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e003", "kernel_file": "kernels/scan_v004.py", "portability": "generic", "hypothesis": "Chunk L dimension into tiles of BLOCK_L. Load contiguous [BLOCK_N, BLOCK_L] and [1, BLOCK_L] tiles for coalesced memory access (L is fastest-varying dim). Use tl.associative_scan within each chunk for parallel prefix scan. e003 ncu shows 76% uncoalesced sectors as dominant bottleneck.", "tags": ["chunk_L", "vectorize"], "params": {"BLOCK_D": 1, "BLOCK_L": "autotune {16, 32, 64, 128}", "BLOCK_N": "next_power_of_2(dstate)", "num_warps": 1, "num_stages": 1}, "predicted_effect": "Timing: 2-3x over e003 (target 0.8-1.2x vs CUDA). ncu: uncoalesced sectors drop from 76% to <20%, useful DRAM GB/s rises from 32 to 100+, L1TEX sectors/request drops dramatically. Register pressure may increase due to chunk storage.", "prior_related": [], "diff_vs_prior": "No prior chunk_L or associative_scan experiments.", "run_ids": [], "gates_passed": [], "verdict": null, "metrics": null, "lesson": null, "status": "in_progress"}
+diff --git a/scripts/progress.sh b/scripts/progress.sh
+old mode 100644
+new mode 100755
