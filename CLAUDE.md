@@ -18,6 +18,12 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
 13. NEVER kill processes inside the worker allocation by PID or pattern. This has terminated 3 Slurm jobs. The only ways to stop a worker are: the STOP file (scripts/stop_worker.sh) or scancel by explicit human request.
 
 ## Ideas queue
+### Suggested newly by Claude chat
+1. **Restructure to match CUDA's structure (do this first):** each program handles a tile of BLOCK_D channels × N states, with state h[BLOCK_D, N] kept in FP32 registers. Loop over L in chunks of BLOCK_L, loading u/Δ/z and B/C chunks with coalesced, vectorized loads; B/C are then shared across the BLOCK_D channels automatically. Autotune BLOCK_D (16–128), BLOCK_L (32–256) and num_warps. Expect the largest single jump. Tags: tiling, block_d, chunk_L, vectorize
+2. After 1: split L across programs with a carry pass for small B·D shapes. Tags: chunk_L
+3. After 1: tile N for d_state ≥ 64. Tags: dstate, tiling
+4. Register-pressure and warp-count tuning only make sense after 1. e001 showed that more warps on the one-channel-per-program design is 3.3× slower.
+### Original ideas
 1. **Cut register pressure to raise occupancy above 33%**: reduce registers/thread to allow more concurrent warps. Tags: registers, launch_config
 2. **Stage B/C in shared memory**: B and C are reused across D channels; load once into smem. Tags: smem
 3. **Split L across blocks with carry pass**: parallelize over L for small B·D shapes. Tags: chunk_L, tiling
