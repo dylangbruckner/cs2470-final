@@ -126,19 +126,34 @@ Worker job 27980: state=R
 [2026-12-03T11:23:07-05:00] Last experiment not accepted, skipping referee
 Results pulled to results/runs/
 Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (321 rows, 43 columns)
-sults pulled to results/runs/
-Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (291 rows, 43 columns)
-[main 0ed47fa] loop iter 5: e005: rejected
- 2 files changed, 12 insertions(+), 5 deletions(-)
-Checkpoint complete: loop iter 5: e005: rejected
-[2026-12-03T11:02:21-05:00] Iteration 5 complete: e005: rejected
-[2026-12-03T11:02:21-05:00] --- Iteration 6/10 ---
+[main 7acad5c] loop iter 6: e006: rejected
+ 3 files changed, 42 insertions(+), 4 deletions(-)
+Checkpoint complete: loop iter 6: e006: rejected
+[2026-12-03T11:23:21-05:00] Iteration 6 complete: e006: rejected
+[2026-12-03T11:23:21-05:00] --- Iteration 7/10 ---
 Worker job 27980: state=R
-[2026-12-03T11:02:42-05:00] Waiting for worker to reach state R...
-[2026-12-03T11:02:58-05:00] Worker is RUNNING
-[2026-12-03T11:03:03-05:00] GPU model: NVIDIA A10G
-[2026-12-03T11:03:03-05:00] Starting agent iteration 6 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-110303.json)
-[2026-12-03T11:23:07-05:00] Agent exited rc=0, classify=continue
-[2026-12-03T11:23:07-05:00] Last experiment not accepted, skipping referee
+[2026-12-03T11:23:44-05:00] Waiting for worker to reach state R...
+[2026-12-03T11:24:00-05:00] Worker is RUNNING
+[2026-12-03T11:24:06-05:00] GPU model: NVIDIA A10G
+[2026-12-03T11:24:06-05:00] Starting agent iteration 7 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-112406.json)
+[2026-12-03T11:49:23-05:00] Agent exited rc=1, classify=backoff
+[2026-12-03T11:49:23-05:00] Agent failed (rc=1), failure 1/6
+[2026-12-03T11:49:23-05:00] Backing off 1800s
 Results pulled to results/runs/
-Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (321 rows, 43 columns)
+Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (351 rows, 43 columns)
+rote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (321 rows, 43 columns)
+[main 7acad5c] loop iter 6: e006: rejected
+ 3 files changed, 42 insertions(+), 4 deletions(-)
+Checkpoint complete: loop iter 6: e006: rejected
+[2026-12-03T11:23:21-05:00] Iteration 6 complete: e006: rejected
+[2026-12-03T11:23:21-05:00] --- Iteration 7/10 ---
+Worker job 27980: state=R
+[2026-12-03T11:23:44-05:00] Waiting for worker to reach state R...
+[2026-12-03T11:24:00-05:00] Worker is RUNNING
+[2026-12-03T11:24:06-05:00] GPU model: NVIDIA A10G
+[2026-12-03T11:24:06-05:00] Starting agent iteration 7 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-112406.json)
+[2026-12-03T11:49:23-05:00] Agent exited rc=1, classify=backoff
+[2026-12-03T11:49:23-05:00] Agent failed (rc=1), failure 1/6
+[2026-12-03T11:49:23-05:00] Backing off 1800s
+Results pulled to results/runs/
+Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (351 rows, 43 columns)

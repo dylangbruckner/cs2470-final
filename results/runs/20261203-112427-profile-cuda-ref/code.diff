@@ -1,0 +1,94 @@
+diff --git a/results/agent_logs/loop_20261203-0933.log b/results/agent_logs/loop_20261203-0933.log
+index ee2f830..200f869 100644
+--- a/results/agent_logs/loop_20261203-0933.log
++++ b/results/agent_logs/loop_20261203-0933.log
+@@ -126,19 +126,28 @@ Worker job 27980: state=R
+ [2026-12-03T11:23:07-05:00] Last experiment not accepted, skipping referee
+ Results pulled to results/runs/
+ Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (321 rows, 43 columns)
+-sults pulled to results/runs/
+-Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (291 rows, 43 columns)
+-[main 0ed47fa] loop iter 5: e005: rejected
+- 2 files changed, 12 insertions(+), 5 deletions(-)
+-Checkpoint complete: loop iter 5: e005: rejected
+-[2026-12-03T11:02:21-05:00] Iteration 5 complete: e005: rejected
+-[2026-12-03T11:02:21-05:00] --- Iteration 6/10 ---
++[main 7acad5c] loop iter 6: e006: rejected
++ 3 files changed, 42 insertions(+), 4 deletions(-)
++Checkpoint complete: loop iter 6: e006: rejected
++[2026-12-03T11:23:21-05:00] Iteration 6 complete: e006: rejected
++[2026-12-03T11:23:21-05:00] --- Iteration 7/10 ---
+ Worker job 27980: state=R
+-[2026-12-03T11:02:42-05:00] Waiting for worker to reach state R...
+-[2026-12-03T11:02:58-05:00] Worker is RUNNING
+-[2026-12-03T11:03:03-05:00] GPU model: NVIDIA A10G
+-[2026-12-03T11:03:03-05:00] Starting agent iteration 6 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-110303.json)
++[2026-12-03T11:23:44-05:00] Waiting for worker to reach state R...
++[2026-12-03T11:24:00-05:00] Worker is RUNNING
++[2026-12-03T11:24:06-05:00] GPU model: NVIDIA A10G
++[2026-12-03T11:24:06-05:00] Starting agent iteration 7 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-112406.json)
++0] Starting agent iteration 6 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-110303.json)
+ [2026-12-03T11:23:07-05:00] Agent exited rc=0, classify=continue
+ [2026-12-03T11:23:07-05:00] Last experiment not accepted, skipping referee
+ Results pulled to results/runs/
+ Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (321 rows, 43 columns)
++[main 7acad5c] loop iter 6: e006: rejected
++ 3 files changed, 42 insertions(+), 4 deletions(-)
++Checkpoint complete: loop iter 6: e006: rejected
++[2026-12-03T11:23:21-05:00] Iteration 6 complete: e006: rejected
++[2026-12-03T11:23:21-05:00] --- Iteration 7/10 ---
++Worker job 27980: state=R
++[2026-12-03T11:23:44-05:00] Waiting for worker to reach state R...
++[2026-12-03T11:24:00-05:00] Worker is RUNNING
++[2026-12-03T11:24:06-05:00] GPU model: NVIDIA A10G
++[2026-12-03T11:24:06-05:00] Starting agent iteration 7 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-112406.json)
+diff --git a/results/runs/20261203-103154-profile-e004/ncu/e004.summary.md b/results/runs/20261203-103154-profile-e004/ncu/e004.summary.md
+index c4196a8..be15d65 100644
+--- a/results/runs/20261203-103154-profile-e004/ncu/e004.summary.md
++++ b/results/runs/20261203-103154-profile-e004/ncu/e004.summary.md
+@@ -3,6 +3,7 @@
+ | Metric                                   |                Value |
+ |------------------------------------------|----------------------|
+ | Duration                                 |              4.12 ms |
++| Thread Inst / Element                    |                 84.1 |
+ | DRAM Throughput                          |              19.90 % |
+ | Memory Throughput (SOL)                  |              44.95 % |
+ | SM Throughput                            |              81.21 % |
+@@ -24,8 +25,36 @@
+ | # SMs                                    |                80 SM |
+ | Waves Per SM                             |                12.80 |
+ 
++## Pipe Utilization (% of peak, elapsed)
++- alu: 52.23%
++- fma: 44.10%
++- lsu: 43.49%
++- xu: 30.93%
++- adu: 1.94%
++
++## Issue Slots / IPC
++- Issue Slots Busy: 81.21%
++- Executed Inst (% of peak): 81.21%
++- IPC (active cycles): 3.283
++- IPC (elapsed cycles): 3.248
++
++## Instruction Mix
++- other (int/cvt/pred/ctrl): 636,715,008 (45.1%)
++- fp32_nonfused (add/mul/other): 455,081,984 (32.3%)
++- fp32_fused (fma): 297,795,584 (21.1%)
++- global_ld: 10,534,912 (0.7%)
++- branch: 4,194,304 (0.3%)
++- global_st: 2,097,152 (0.1%)
++- shared_ld: 2,097,152 (0.1%)
++- shared_st: 2,097,152 (0.1%)
++- **total warp instructions: 1,410,613,248**
++
+ ## Top Warp Stall Reasons
+-- (not available; re-export with --page raw --csv to get stall breakdown)
++- not_selected: 31.0%
++- selected: 21.3%
++- long_scoreboard: 16.0%
++- wait: 13.5%
++- math_pipe_throttle: 9.2%
+ 
+ ## NCU Rule Warnings
+ - **SOLBottleneck** (SpeedOfLight): This workload is utilizing greater than 80.0% of the available compute or memory performance of the device.

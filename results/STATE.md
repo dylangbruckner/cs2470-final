@@ -16,7 +16,7 @@ Phase C: Triton kernel development. Harness locked.
 None
 
 ## Current Experiment
-None (e006 complete)
+e007: in_progress, gate G0 pending. Reduce ALU-pipe instructions via unmasked full-chunk loop + pointer hoisting. Parent: e004.
 
 ## Last Completed Experiment
 - e006: rejected. 0.840x geomean (noise vs e004). Manual FP32 precomputation only removed 3.7% non-fused FP32 (455M→438M); Triton compiler already does CSE. Regs 82→83.
