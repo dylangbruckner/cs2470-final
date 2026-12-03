@@ -1,0 +1,9 @@
+{
+  "run_id": "20261203-131831-check-e009",
+  "kind": "check",
+  "exp_id": "e009",
+  "cmd": "python -u harness/check.py --impl kernels/scan_v009.py",
+  "git_sha": "4537f58ff3c4583e2d0e66d5d0923bcfb9e5a74c",
+  "dirty": true,
+  "submit_time": "2026-12-03T13:18:45-05:00"
+}
