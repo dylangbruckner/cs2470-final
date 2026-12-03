@@ -85,7 +85,22 @@ def time_fn(fn, inputs, n_warmup=5, n_rep=50):
     return times
 
 
-def make_record(impl_name, shape, all_times, bmin, peak_bw, note=None):
+def per_trial_medians(flat_times, n_trials):
+    if not flat_times or n_trials == 0:
+        return []
+    n_rep = len(flat_times) // n_trials
+    return [median(flat_times[t * n_rep:(t + 1) * n_rep]) for t in range(n_trials)]
+
+
+def cv_of_trial_medians(flat_times, n_trials):
+    meds = per_trial_medians(flat_times, n_trials)
+    if len(meds) < 2:
+        return 0.0
+    m = median(meds)
+    return stdev(meds) / m if m > 0 else 0.0
+
+
+def make_record(impl_name, shape, all_times, bmin, peak_bw, n_trials=5, note=None):
     if not all_times:
         return {"impl": impl_name, "shape": shape, "shape_key": shape_key(shape),
                 "median_us": None, "note": note or "no data", "bytes_min": bmin}
@@ -93,14 +108,17 @@ def make_record(impl_name, shape, all_times, bmin, peak_bw, note=None):
     sorted_t = sorted(all_times)
     p10 = sorted_t[max(0, len(sorted_t) // 10)]
     p90 = sorted_t[min(len(sorted_t) - 1, 9 * len(sorted_t) // 10)]
-    cv = stdev(all_times) / med if len(all_times) > 1 and med > 0 else 0
+    trial_meds = per_trial_medians(all_times, n_trials)
+    cv_meds = cv_of_trial_medians(all_times, n_trials)
     gbps = bmin / (med * 1e-6) / 1e9 if med > 0 else 0
     pct_bw = (gbps / peak_bw * 100) if peak_bw else 0
     rec = {
         "impl": impl_name, "shape": shape, "shape_key": shape_key(shape),
         "median_us": round(med, 2), "p10_us": round(p10, 2), "p90_us": round(p90, 2),
-        "cv": round(cv, 4), "trials_us": [round(t, 2) for t in all_times],
-        "n_reps": len(all_times), "bytes_min": bmin,
+        "cv_of_medians": round(cv_meds, 6),
+        "trial_medians_us": [round(m, 2) for m in trial_meds],
+        "trials_us": [round(t, 2) for t in all_times],
+        "n_trials": n_trials, "n_reps": len(all_times), "bytes_min": bmin,
         "gbps": round(gbps, 2), "pct_measured_bw": round(pct_bw, 1),
     }
     if note:
@@ -493,10 +511,16 @@ def step_finalize():
             f"|{'-'*32}|{'-'*11}|{'-'*12}|"])
 
     for sk in shape_keys:
-        cuda_recs = [r for r in all_records if r["shape_key"] == sk and r["impl"] == "cuda" and r.get("cv") is not None]
+        cuda_recs = [r for r in all_records if r["shape_key"] == sk and r["impl"] == "cuda" and r.get("median_us") is not None]
         if not cuda_recs:
             continue
-        within_cv = cuda_recs[0]["cv"]
+        # Use cv_of_medians if available, else recompute from trials_us
+        if "cv_of_medians" in cuda_recs[0]:
+            within_cv = cuda_recs[0]["cv_of_medians"]
+        else:
+            flat = cuda_recs[0].get("trials_us", [])
+            nt = cuda_recs[0].get("n_trials", 5)
+            within_cv = cv_of_trial_medians(flat, nt) if flat else 0
         node1_med = cuda_recs[0]["median_us"]
 
         if has_cross_node:
@@ -513,6 +537,11 @@ def step_finalize():
         else:
             band = max(0.02, 2 * within_cv)
             lines.append(f"| {sk:30s} | {within_cv:8.4f}  | {band:9.2%}   |")
+
+    lines.extend(["",
+        "**Note:** B8_D4096_L512_N16 per-launch times appear bimodal (~700 vs ~760 µs),",
+        "contributing to its elevated CV of medians. Investigate in ncu.",
+        ""])
 
     lines.extend(["", "## Tolerances (per-shape, floor = 2^-8 ≈ 3.9e-3)", "",
         "Two criteria must both pass: max-normalized and mean-ratio.", "",
