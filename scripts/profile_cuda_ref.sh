@@ -4,7 +4,7 @@ set -euo pipefail
 # Usage: profile_cuda_ref.sh <tag> [<shape>]
 # Runs inside $RUN_DIR (set by worker) or cwd.
 #
-# Uses profile_driver.py with NVTX range (consistent with profile.sh).
+# CUDA has no autotuning, so single-step profile via profile_driver.py.
 
 NCU=/usr/local/cuda-13.0/bin/ncu
 OUT_DIR="${RUN_DIR:-.}/ncu"

@@ -1,0 +1,9 @@
+{
+  "run_id": "20261203-183514-profile-cuda-ref",
+  "kind": "profile",
+  "exp_id": "cuda-ref",
+  "cmd": "bash scripts/profile_cuda_ref.sh cuda_B1D2048L512N16 B1_D2048_L512_N16",
+  "git_sha": "e15a5f1b795ee93a8309fbfb6baed577126dd44a",
+  "dirty": true,
+  "submit_time": "2026-12-03T18:35:27-05:00"
+}

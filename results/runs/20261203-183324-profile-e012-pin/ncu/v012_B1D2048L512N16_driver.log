@@ -1,0 +1,11 @@
+==PROF== Connected to process 70836 (/shared/home/dyb587/.conda/envs/mamba-opt/bin/python3.11)
+==PROF== Profiling "_selective_scan_fwd_v012": 0%....50%....100% - 43 passes
+GPU: NVIDIA A10G
+Shape: B=1 D=2048 L=512 N=16
+PINNED: _selective_scan_fwd_v012 -> BLOCK_L: 64, NB: 16, num_warps: 1, num_ctas: 1, num_stages: 1, num_buffers_warp_spec: 0, num_consumer_groups: 0, reg_dec_producer: 0, reg_inc_consumer: 0, maxnreg: None
+Phase 1: warmup with pinned config (1 call)...
+SELECTED_CONFIG: kernel=_selective_scan_fwd_v012 BLOCK_L: 64, NB: 16, num_warps: 1, num_ctas: 1, num_stages: 1, num_buffers_warp_spec: 0, num_consumer_groups: 0, reg_dec_producer: 0, reg_inc_consumer: 0, maxnreg: None
+Phase 2: profiled call inside NVTX 'profile' range...
+profile-driver: done
+==PROF== Disconnected from process 70836
+==PROF== Report: /shared/home/dyb587/mamba-opt/runs/20261203-183324-profile-e012-pin/ncu/v012_B1D2048L512N16.ncu-rep

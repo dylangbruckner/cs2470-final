@@ -1,0 +1,1 @@
+bash scripts/profile_cuda_ref.sh cuda_B1D2048L512N16 B1_D2048_L512_N16

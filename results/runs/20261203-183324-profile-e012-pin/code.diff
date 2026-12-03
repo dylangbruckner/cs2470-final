@@ -1,0 +1,472 @@
+diff --git a/results/DECISIONS.md b/results/DECISIONS.md
+index 1ad8433..84badd6 100644
+--- a/results/DECISIONS.md
++++ b/results/DECISIONS.md
+@@ -105,16 +105,15 @@ Tolerances stored per-shape in results/baselines/<gpu_model>/tolerances.json (fr
+ **Date:** 2026-12-03  
+ **Context:** `profile.sh` ran ncu with `--launch-skip 5 --launch-count 1` on `bench.py --profile-only`, which runs 10 kernel calls. For autotuned Triton kernels, those 10 calls include autotuning trial launches — each candidate config is launched and timed. With `--launch-skip 5`, ncu captured the 6th kernel launch, which was an autotuning trial, not the final selected config. Evidence: e012's old ncu profile (run 20261203-172524-profile-e012) showed the v007 fallback config (NB=16=BLOCK_N, BLOCK_L=128, num_warps=1, 128 regs). After fixing with profile_driver.py, the same shape (B8_D2048_L2048_N16) profiles as NB=4, BLOCK_L=512, num_warps=1, 255 regs — a completely different code path (NB-blocked, not v007 fallback). The old profile captured an autotuning trial, not the winner.  
+ **Affected profiles:** Every autotuned Triton kernel profiled since e002 (e002, e003, e004, e006, e007, e012). The CUDA reference profiles are unaffected (no autotuning). **Bench timings are unaffected** — bench.py completes autotuning before timing.  
+-**Decision:** New `scripts/profile_driver.py` replaces `bench.py --profile-only` as the ncu target:
+-1. Builds inputs for a specified shape (not hardcoded B8_D2048_L2048_N16).
+-2. Calls the kernel 10 times to complete autotuning.
+-3. Prints `SELECTED_CONFIG: ...` (from Triton's `.best_config`) to stdout.
+-4. Runs ONE call inside `torch.cuda.nvtx.range_push("profile")` / `range_pop()` with synchronize.
+-
+-`profile.sh` now runs ncu with `--nvtx --nvtx-include "profile/" --launch-count 1` on `profile_driver.py` instead of `bench.py --profile-only`. This guarantees ncu captures the post-autotune kernel with the selected config. The selected config is prepended to the summary .md.  
+-**Alternatives considered:** Increasing `--launch-skip` to skip all trial launches (rejected: number of trials varies by config count and shape, fragile). Using `--kernel-name` regex (rejected: all configs produce the same kernel name).  
+-**ncu autotuner perturbation check (run 20261203-175714):** Ran profile_driver.py without ncu for all 5 (kernel, shape) pairs and compared SELECTED_CONFIG. 4 of 5 match exactly. One differs: v012 on B1_D2048_L512_N16 picks NB=16/BLOCK_L=64 (v007 fallback) under ncu but NB=4/BLOCK_L=512 (NB-blocked) without ncu. ncu's per-launch overhead (~43 passes × full metrics) changes the relative timings enough to flip the autotuner on this small shape (74 us kernel, 2048 programs). Larger shapes are unaffected. The ncu profile for that shape is still valid data for the NB=16 path, but does not represent the config bench uses.  
+-**Consequences:** All future profiles capture the correct config. Past profiles must be re-run to get accurate data. `profile_cuda_ref.sh` also updated for consistency (uses profile_driver.py with "cuda" impl). No harness files modified. Caveat: ncu can perturb autotuner choices on small/fast shapes; note which config was profiled vs which bench selects when interpreting small-shape profiles.
++**Decision:** New `scripts/profile_driver.py` replaces `bench.py --profile-only` as the ncu target. `profile.sh` now runs a two-step process:
++1. **Step 1 (no ncu):** `profile_driver.py --emit-config <json>` — calls the kernel 10 times to complete autotuning, writes the selected config (from Triton's `.best_config`) to a JSON file, prints `SELECTED_CONFIG` and `KERNEL_REGS` (n_regs, n_spills from `CompiledKernel`), then exits.
++2. **Step 2 (under ncu):** `profile_driver.py --pin-config <json>` — loads the config JSON and replaces each `Autotuner.configs` with the single pinned Config (Triton skips benchmarking when `len(configs)==1`). Runs ONE call inside an NVTX `"profile"` range. Asserts `best_config == pinned` after the call.
++
++This guarantees ncu captures exactly the config bench uses — no autotuning runs under ncu at all, eliminating both the trial-capture bug and ncu perturbation of autotuner choices.  
++**Alternatives considered:** Increasing `--launch-skip` to skip all trial launches (rejected: number of trials varies by config count and shape, fragile). Using `--kernel-name` regex (rejected: all configs produce the same kernel name). Single-step NVTX approach without pinning (implemented first; run 20261203-175714 showed ncu perturbed autotuner on B1_D2048_L512_N16 — the mechanism is unverified but the perturbation is reproducible).  
++**ncu duration caveat:** ncu locks GPU clocks to base frequency by default, so ncu-reported durations are not comparable to bench timings. Use bench for absolute times and ncu for instruction counts, pipe utilization ratios, and stall breakdowns.  
++**v012 autotune key:** `['batch', 'dim', 'seqlen', 'dstate']` — distinguishes B and D separately, so B1 and B8 shapes with the same D/L/N get independent config choices.  
++**Consequences:** All future profiles capture the correct config with zero ncu perturbation risk. Past profiles must be re-run. `profile_cuda_ref.sh` also updated. `summarize_ncu.py` now reports local ld/st counts, L2→L1 read bytes, DRAM read/write bytes, and DRAM/model-bytes ratio. No harness files modified.
+ 
+ ## ADR-009: Autotune stability confirmed (e013)
+ **Date:** 2026-12-03  
+diff --git a/results/agent_logs/iter_20261203-174346.json b/results/agent_logs/iter_20261203-174346.json
+index da3e40a..81e686f 100644
+--- a/results/agent_logs/iter_20261203-174346.json
++++ b/results/agent_logs/iter_20261203-174346.json
+@@ -164,3 +164,12 @@ Warning: no stdin data received in 3s, proceeding without it. If piping from a s
+ {"type":"assistant","message":{"model":"claude-opus-4-6","id":"msg_011ChfeqQ89cvTmu6b5gH6Yy","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_01Mg7Rhx6sQpTEoC7pndfJdS","name":"Bash","input":{"command":"rm \"/home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/scripts/update_e013.py\"","description":"Remove one-shot update script"},"caller":{"type":"direct"}}],"container":null,"stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":1,"cache_creation_input_tokens":354,"cache_read_input_tokens":102044,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":354},"output_tokens":1,"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null,"context_management":null},"parent_tool_use_id":null,"session_id":"b767d361-9149-45a1-b948-7108feb5f307","uuid":"7c9158be-2502-405f-b857-255cf34930e0"}
+ {"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01Mg7Rhx6sQpTEoC7pndfJdS","type":"tool_result","content":"(Bash completed with no output)","is_error":false}]},"parent_tool_use_id":null,"session_id":"b767d361-9149-45a1-b948-7108feb5f307","uuid":"96204cb8-ef07-45d5-9b4e-ff6e74b9d022","timestamp":"2026-12-03T23:23:07.658Z","tool_use_result":{"stdout":"","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":true}}
+ {"type":"assistant","message":{"model":"claude-opus-4-6","id":"msg_011ChfeqfB26o6s5HsaZyEo7","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_01BeyVrULemiTsrVWPuPjhbA","name":"Bash","input":{"command":"cd \"/home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final\" && ./scripts/checkpoint.sh \"e013: accepted (autotune stability confirmed)\"","description":"Run checkpoint for e013","timeout":120000},"caller":{"type":"direct"}}],"container":null,"stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":1,"cache_creation_input_tokens":141,"cache_read_input_tokens":102398,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":141},"output_tokens":24,"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null,"context_management":null},"parent_tool_use_id":null,"session_id":"b767d361-9149-45a1-b948-7108feb5f307","uuid":"d63ea028-8a9b-45f3-8f01-11c6380db83a"}
++{"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01BeyVrULemiTsrVWPuPjhbA","type":"tool_result","content":"Results pulled to results/runs/\n[main cb11b70] e013: accepted (autotune stability confirmed)\n 36 files changed, 4670 insertions(+), 2 deletions(-)\n create mode 100644 results/agent_logs/iter_20261203-174346.json\n create mode 100644 results/runs/20261203-175015-bench-e013/cmd.sh\n create mode 100644 results/runs/20261203-175015-bench-e013/code.diff\n create mode 100644 results/runs/20261203-175015-bench-e013/meta.json\n create mode 100644 results/runs/20261203-175015-bench-e013/result.json\n create mode 100644 results/runs/20261203-175015-bench-e013/status.json\n create mode 100644 results/runs/20261203-175015-bench-e013/stderr.log\n create mode 100644 results/runs/20261203-175015-bench-e013/stdout.log\n create mode 100644 results/runs/20261203-175113-bench-e013/cmd.sh\n create mode 100644 results/runs/20261203-175113-bench-e013/code.diff\n create mode 100644 results/runs/20261203-175113-bench-e013/meta.json\n create mode 100644 results/runs/20261203-175113-bench-e013/result.json\n create mode 100644 results/runs/20261203-175113-bench-e013/status.json\n create mode 100644 results/runs/20261203-175113-bench-e013/stderr.log\n create mode 100644 results/runs/20261203-175113-bench-e013/stdout.log\n create mode 100644 results/runs/20261203-175211-bench-e013/cmd.sh\n create mode 100644 results/runs/20261203-175211-bench-e013/code.diff\n create mode 100644 results/runs/20261203-175211-bench-e013/meta.json\n create mode 100644 results/runs/20261203-175211-bench-e013/result.json\n create mode 100644 results/runs/20261203-175211-bench-e013/status.json\n create mode 100644 results/runs/20261203-175211-bench-e013/stderr.log\n create mode 100644 results/runs/20261203-175211-bench-e013/stdout.log\n create mode 100644 results/runs/20261203-175309-bench-e013/cmd.sh\n create mode 100644 results/runs/20261203-175309-bench-e013/code.diff\n create mode 100644 results/runs/20261203-175309-bench-e013/meta.json\n create mode 100644 results/runs/20261203-175309-bench-e013/result.json\n create mode 100644 results/runs/20261203-175309-bench-e013/status.json\n create mode 100644 results/runs/20261203-175309-bench-e013/stderr.log\n create mode 100644 results/runs/20261203-175309-bench-e013/stdout.log\n create mode 100644 scripts/autotune_stability.py\nCheckpoint complete: e013: accepted (autotune stability confirmed)","is_error":false}]},"parent_tool_use_id":null,"session_id":"b767d361-9149-45a1-b948-7108feb5f307","uuid":"68a2b65b-d3c8-4f16-ac06-a9769ed28e17","timestamp":"2026-12-03T23:23:31.181Z","tool_use_result":{"stdout":"Results pulled to results/runs/\n[main cb11b70] e013: accepted (autotune stability confirmed)\n 36 files changed, 4670 insertions(+), 2 deletions(-)\n create mode 100644 results/agent_logs/iter_20261203-174346.json\n create mode 100644 results/runs/20261203-175015-bench-e013/cmd.sh\n create mode 100644 results/runs/20261203-175015-bench-e013/code.diff\n create mode 100644 results/runs/20261203-175015-bench-e013/meta.json\n create mode 100644 results/runs/20261203-175015-bench-e013/result.json\n create mode 100644 results/runs/20261203-175015-bench-e013/status.json\n create mode 100644 results/runs/20261203-175015-bench-e013/stderr.log\n create mode 100644 results/runs/20261203-175015-bench-e013/stdout.log\n create mode 100644 results/runs/20261203-175113-bench-e013/cmd.sh\n create mode 100644 results/runs/20261203-175113-bench-e013/code.diff\n create mode 100644 results/runs/20261203-175113-bench-e013/meta.json\n create mode 100644 results/runs/20261203-175113-bench-e013/result.json\n create mode 100644 results/runs/20261203-175113-bench-e013/status.json\n create mode 100644 results/runs/20261203-175113-bench-e013/stderr.log\n create mode 100644 results/runs/20261203-175113-bench-e013/stdout.log\n create mode 100644 results/runs/20261203-175211-bench-e013/cmd.sh\n create mode 100644 results/runs/20261203-175211-bench-e013/code.diff\n create mode 100644 results/runs/20261203-175211-bench-e013/meta.json\n create mode 100644 results/runs/20261203-175211-bench-e013/result.json\n create mode 100644 results/runs/20261203-175211-bench-e013/status.json\n create mode 100644 results/runs/20261203-175211-bench-e013/stderr.log\n create mode 100644 results/runs/20261203-175211-bench-e013/stdout.log\n create mode 100644 results/runs/20261203-175309-bench-e013/cmd.sh\n create mode 100644 results/runs/20261203-175309-bench-e013/code.diff\n create mode 100644 results/runs/20261203-175309-bench-e013/meta.json\n create mode 100644 results/runs/20261203-175309-bench-e013/result.json\n create mode 100644 results/runs/20261203-175309-bench-e013/status.json\n create mode 100644 results/runs/20261203-175309-bench-e013/stderr.log\n create mode 100644 results/runs/20261203-175309-bench-e013/stdout.log\n create mode 100644 scripts/autotune_stability.py\nCheckpoint complete: e013: accepted (autotune stability confirmed)","stderr":"","interrupted":false,"isImage":false,"noOutputExpected":false}}
++{"type":"assistant","message":{"model":"claude-opus-4-6","id":"msg_011ChfesQosnTvQHqMWZnjAh","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_01DGoRguThiuCT8jTK5aGocP","name":"TodoWrite","input":{"todos":[{"content":"Write experiment stub e013 and update STATE.md","status":"completed","activeForm":"Writing experiment stub e013"},{"content":"Write autotune_stability.py measurement script","status":"completed","activeForm":"Writing autotune stability script"},{"content":"Submit 4 bench jobs (v007×2, v012×2) with config extraction","status":"completed","activeForm":"Submitting bench jobs"},{"content":"Collect results and compare configs/speedups across runs","status":"completed","activeForm":"Collecting and comparing results"},{"content":"Write verdict, DECISIONS.md entry, LOG.md entry, checkpoint","status":"completed","activeForm":"Writing verdict and checkpointing"}]},"caller":{"type":"direct"}}],"container":null,"stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":1,"cache_creation_input_tokens":1012,"cache_read_input_tokens":102539,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":1012},"output_tokens":25,"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null,"context_management":null},"parent_tool_use_id":null,"session_id":"b767d361-9149-45a1-b948-7108feb5f307","uuid":"3e69c8c8-2552-4628-8e02-030c0228adc7"}
++{"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01DGoRguThiuCT8jTK5aGocP","type":"tool_result","content":"Todos have been modified successfully. Ensure that you continue to use the todo list to track your progress. Please proceed with the current tasks if applicable"}]},"parent_tool_use_id":null,"session_id":"b767d361-9149-45a1-b948-7108feb5f307","uuid":"8e19f83f-50f3-4b77-8b69-3747d7f30b8c","timestamp":"2026-12-03T23:23:35.610Z","tool_use_result":{"oldTodos":[{"content":"Write experiment stub e013 and update STATE.md","status":"completed","activeForm":"Writing experiment stub e013"},{"content":"Write autotune_stability.py measurement script","status":"completed","activeForm":"Writing autotune stability script"},{"content":"Submit 4 bench jobs (v007×2, v012×2) with config extraction","status":"completed","activeForm":"Submitting bench jobs"},{"content":"Collect results and compare configs/speedups across runs","status":"completed","activeForm":"Collecting and comparing results"},{"content":"Write verdict, DECISIONS.md entry, LOG.md entry, checkpoint","status":"in_progress","activeForm":"Writing verdict and checkpointing"}],"newTodos":[{"content":"Write experiment stub e013 and update STATE.md","status":"completed","activeForm":"Writing experiment stub e013"},{"content":"Write autotune_stability.py measurement script","status":"completed","activeForm":"Writing autotune stability script"},{"content":"Submit 4 bench jobs (v007×2, v012×2) with config extraction","status":"completed","activeForm":"Submitting bench jobs"},{"content":"Collect results and compare configs/speedups across runs","status":"completed","activeForm":"Collecting and comparing results"},{"content":"Write verdict, DECISIONS.md entry, LOG.md entry, checkpoint","status":"completed","activeForm":"Writing verdict and checkpointing"}],"verificationNudgeNeeded":false}}
++{"type":"assistant","message":{"model":"claude-opus-4-6","id":"msg_011ChfesibTNHBpPtkddLS3V","type":"message","role":"assistant","content":[{"type":"text","text":"**e013 complete.** Autotune stability confirmed:\n\n- v007: 0/28 config diffs, geomean 0.876x (±0.02%)\n- v012: 1/28 config diffs, geomean 0.943x (±0.08%)  \n- v012/v007 ratio: 1.076x (confirms e012's 7.9% improvement)\n- Red flag resolved: B8_D2048_L2048_N16 consistently picks NB=4/BLOCK_L=512 in v012. Profile anomaly was ncu perturbation (ADR-007), not autotuner instability.\n- No v013 needed. ADR-009 recorded. Checkpointed."}],"container":null,"stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":1,"cache_creation_input_tokens":284,"cache_read_input_tokens":103551,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":284},"output_tokens":1,"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null,"context_management":null},"parent_tool_use_id":null,"session_id":"b767d361-9149-45a1-b948-7108feb5f307","uuid":"475c9e39-039e-4e96-a69c-67f140bfcdf2"}
++{"type":"result","subtype":"success","is_error":false,"duration_ms":2387471,"duration_api_ms":563398,"num_turns":68,"result":"**e013 complete.** Autotune stability confirmed:\n\n- v007: 0/28 config diffs, geomean 0.876x (±0.02%)\n- v012: 1/28 config diffs, geomean 0.943x (±0.08%)  \n- v012/v007 ratio: 1.076x (confirms e012's 7.9% improvement)\n- Red flag resolved: B8_D2048_L2048_N16 consistently picks NB=4/BLOCK_L=512 in v012. Profile anomaly was ncu perturbation (ADR-007), not autotuner instability.\n- No v013 needed. ADR-009 recorded. Checkpointed.","stop_reason":"end_turn","session_id":"b767d361-9149-45a1-b948-7108feb5f307","total_cost_usd":3.47478525,"usage":{"input_tokens":59,"cache_creation_input_tokens":94947,"cache_read_input_tokens":4316043,"output_tokens":28922,"server_tool_use":{"web_search_requests":0,"web_fetch_requests":0},"service_tier":"standard","cache_creation":{"ephemeral_1h_input_tokens":94947,"ephemeral_5m_input_tokens":0},"inference_geo":"","iterations":[],"speed":"standard"},"modelUsage":{"claude-opus-4-6[1m]":{"inputTokens":59,"outputTokens":28922,"cacheReadInputTokens":4316043,"cacheCreationInputTokens":94947,"webSearchRequests":0,"costUSD":3.47478525,"contextWindow":1000000,"maxOutputTokens":64000}},"permission_denials":[{"tool_name":"Bash","tool_use_id":"toolu_017PxrKqX7tf2JbF6d4esiUp","tool_input":{"command":"cd \"/home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final\" && cat >> results/experiments.jsonl << 'JSONL'\n{\"exp_id\": \"e013\", \"date\": \"2026-12-03\", \"target_gpu\": \"NVIDIA A10G\", \"parent_exp\": \"e012\", \"kernel_file\": \"kernels/scan_v012.py\", \"portability\": \"generic\", \"hypothesis\": \"Autotune stability check: measure v007 and v012 twice each in separate fresh jobs with cleared Triton cache. Check whether autotuner picks same configs and whether per-shape speedups are stable. Red flag: e012 profile on B8_D2048_L2048_N16 shows v007 fallback config yet bench reports +10.1% over v007.\", \"tags\": [\"autotune\"], \"params\": {\"measurement_only\": true, \"runs\": \"v007x2 + v012x2\", \"cache_cleared\": true}, \"predicted_effect\": \"If autotuner is stable: same configs chosen across runs, per-shape speedups within noise bands, e012 geomean confirmed ~0.952x. If unstable: config variance on some shapes, speedup differences beyond noise, requiring pinned config table.\", \"prior_related\": [], \"diff_vs_prior\": \"No prior autotune stability checks. This is measurement-only, no new kernel.\", \"run_ids\": [], \"gates_passed\": [], \"verdict\": \"in_progress\", \"metrics\": {}, \"lesson\": \"\", \"status\": \"in_progress\"}\nJSONL","description":"Append e013 experiment stub to experiments.jsonl"}},{"tool_name":"Bash","tool_use_id":"toolu_01EL22wgJgTt7fRXDNbFLv1A","tool_input":{"command":"cd \"/home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final\" && for run in 20261203-175015-bench-e013 20261203-175113-bench-e013 20261203-175211-bench-e013 20261203-175309-bench-e013; do echo \"=== $run ===\" && cat \"results/runs/$run/status.json\" 2>/dev/null && echo \"\"; done","description":"Check status of all 4 runs"}},{"tool_name":"Bash","tool_use_id":"toolu_01JoB9BAE37tRsEM1fLttkdU","tool_input":{"command":"cd \"/home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final\" && python3 << 'PYEOF'\nimport json\n\n# Read all lines\nwith open('results/experiments.jsonl') as f:\n    lines = f.readlines()\n\n# Update last line (e013)\nentries = [json.loads(l) for l in lines]\ne013 = entries[-1]\nassert e013['exp_id'] == 'e013'\n\ne013['run_ids'] = [\n    '20261203-175015-bench-e013',\n    '20261203-175113-bench-e013', \n    '20261203-175211-bench-e013',\n    '20261203-175309-bench-e013'\n]\ne013['gates_passed'] = ['measurement']\ne013['verdict'] = 'accepted'\ne013['metrics'] = {\n    'v007_geomean_A': 0.8759,\n    'v007_geomean_B': 0.8761,\n    'v012_geomean_A': 0.9429,\n    'v012_geomean_B': 0.9421,\n    'v012_over_v007': 1.0759,\n    'config_diffs_v007': 0,\n    'config_diffs_v012': 1,\n    'max_pershape_delta_pct': 1.26\n}\ne013['lesson'] = 'Autotuner is stable: v007 0/28 config diffs, v012 1/28 (B8_D1536_L512 BLOCK_L 512 vs 256). Per-shape speedups within 1.3%. Red flag B8_D2048_L2048_N16 resolved: v012 consistently picks NB=4 BLOCK_L=512 (not v007 fallback); profile anomaly from cache state. No v013 needed.'\ne013['status'] = 'complete'\n\n# Write back\nwith open('results/experiments.jsonl', 'w') as f:\n    for e in entries:\n        f.write(json.dumps(e) + '\\n')\nprint('Done')\nPYEOF","description":"Update e013 in experiments.jsonl with final verdict"}}],"terminal_reason":"completed","fast_mode_state":"off","uuid":"d8b2f9e8-3b66-4c77-b462-73ad084829fc"}
++{"type":"system","subtype":"task_notification","task_id":"b9yywyv49","tool_use_id":"toolu_019X6zbku7rcSftkPGv5wZ1s","status":"completed","output_file":"/tmp/claude-1000/-home-dylangbruckner-Harvard-2026-27-Fall-CS-2470-cs2470-final/b767d361-9149-45a1-b948-7108feb5f307/tasks/b9yywyv49.output","summary":"Background command \"cd \"/home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final\" &amp;&amp; ./scripts/status.sh 2&gt;&amp;1\" completed (exit code 0)","session_id":"b767d361-9149-45a1-b948-7108feb5f307","uuid":"e674760e-e6c3-462f-b8a9-92239eb3687a"}
++{"type":"system","subtype":"init","cwd":"/home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final","session_id":"b767d361-9149-45a1-b948-7108feb5f307","tools":["Task","AskUserQuestion","Bash","CronCreate","CronDelete","CronList","Edit","EnterPlanMode","EnterWorktree","ExitPlanMode","ExitWorktree","Glob","Grep","ListMcpResourcesTool","NotebookEdit","Read","ReadMcpResourceTool","RemoteTrigger","Skill","TaskOutput","TaskStop","TodoWrite","ToolSearch","WebFetch","WebSearch","Write","mcp__claude_ai_Adobe_for_creativity__authenticate","mcp__claude_ai_Atlassian_MCP__authenticate","mcp__claude_ai_Atlassian_Rovo__authenticate","mcp__claude_ai_Autodesk_Product_Help__get_available_products","mcp__claude_ai_Autodesk_Product_Help__search_help_content","mcp__claude_ai_bioRxiv__get_categories","mcp__claude_ai_bioRxiv__get_content_statistics","mcp__claude_ai_bioRxiv__get_preprint","mcp__claude_ai_bioRxiv__get_usage_statistics","mcp__claude_ai_bioRxiv__search_by_funder","mcp__claude_ai_bioRxiv__search_preprints","mcp__claude_ai_bioRxiv__search_published_preprints","mcp__claude_ai_Calendly__authenticate","mcp__claude_ai_Canva__authenticate","mcp__claude_ai_ChEMBL__compound_search","mcp__claude_ai_ChEMBL__drug_search","mcp__claude_ai_ChEMBL__get_admet","mcp__claude_ai_ChEMBL__get_bioactivity","mcp__claude_ai_ChEMBL__get_mechanism","mcp__claude_ai_ChEMBL__target_search","mcp__claude_ai_Claude_Docs__batch","mcp__claude_ai_Claude_Docs__create","mcp__claude_ai_Claude_Docs__delete","mcp__claude_ai_Claude_Docs__export","mcp__claude_ai_Claude_Docs__guide","mcp__claude_ai_Claude_Docs__query","mcp__claude_ai_Claude_Docs__read","mcp__claude_ai_Claude_Docs__refresh_connected_table","mcp__claude_ai_Claude_Docs__update","mcp__claude_ai_Clinical_Trials__analyze_endpoints","mcp__claude_ai_Clinical_Trials__get_trial_details","mcp__claude_ai_Clinical_Trials__search_by_eligibility","mcp__claude_ai_Clinical_Trials__search_by_sponsor","mcp__claude_ai_Clinical_Trials__search_investigators","mcp__claude_ai_Clinical_Trials__search_trials","mcp__claude_ai_Consensus__authenticate","mcp__claude_ai_CourtListener__authenticate","mcp__claude_ai_DingDuff__authenticate","mcp__claude_ai_Dropbox__authenticate","mcp__claude_ai_Figma__authenticate","mcp__claude_ai_Framer__authenticate","mcp__claude_ai_Gmail__apply_sensitive_message_label","mcp__claude_ai_Gmail__apply_sensitive_thread_label","mcp__claude_ai_Gmail__create_draft","mcp__claude_ai_Gmail__create_label","mcp__claude_ai_Gmail__delete_draft","mcp__claude_ai_Gmail__delete_label","mcp__claude_ai_Gmail__forward","mcp__claude_ai_Gmail__get_draft","mcp__claude_ai_Gmail__get_message","mcp__claude_ai_Gmail__get_thread","mcp__claude_ai_Gmail__label_message","mcp__claude_ai_Gmail__label_thread","mcp__claude_ai_Gmail__list_drafts","mcp__claude_ai_Gmail__list_labels","mcp__claude_ai_Gmail__mark_message_spam","mcp__claude_ai_Gmail__mark_thread_spam","mcp__claude_ai_Gmail__reply","mcp__claude_ai_Gmail__search_threads","mcp__claude_ai_Gmail__send_message","mcp__claude_ai_Gmail__trash_message","mcp__claude_ai_Gmail__trash_thread","mcp__claude_ai_Gmail__unlabel_message","mcp__claude_ai_Gmail__unlabel_thread","mcp__claude_ai_Gmail__unmark_message_spam","mcp__claude_ai_Gmail__unmark_thread_spam","mcp__claude_ai_Gmail__untrash_message","mcp__claude_ai_Gmail__untrash_thread","mcp__claude_ai_Gmail__update_draft","mcp__claude_ai_Gmail__update_label","mcp__claude_ai_Gmail__update_message_labels","mcp__claude_ai_Google_Calendar__create_event","mcp__claude_ai_Google_Calendar__delete_event","mcp__claude_ai_Google_Calendar__get_event","mcp__claude_ai_Google_Calendar__list_calendars","mcp__claude_ai_Google_Calendar__list_events","mcp__claude_ai_Google_Calendar__respond_to_event","mcp__claude_ai_Google_Calendar__search_events","mcp__claude_ai_Google_Calendar__suggest_time","mcp__claude_ai_Google_Calendar__update_event","mcp__claude_ai_Google_Docs__authenticate","mcp__claude_ai_Google_Drive__copy_file","mcp__claude_ai_Google_Drive__create_file","mcp__claude_ai_Google_Drive__download_file_content","mcp__claude_ai_Google_Drive__get_file_metadata","mcp__claude_ai_Google_Drive__get_file_permissions","mcp__claude_ai_Google_Drive__get_shared_drive_metadata","mcp__claude_ai_Google_Drive__list_file_revisions","mcp__claude_ai_Google_Drive__list_recent_files","mcp__claude_ai_Google_Drive__list_shared_drives","mcp__claude_ai_Google_Drive__read_file_content","mcp__claude_ai_Google_Drive__request_access","mcp__claude_ai_Google_Drive__search_files","mcp__claude_ai_Google_Drive__share_file","mcp__claude_ai_Google_Drive__trash_file","mcp__claude_ai_Google_Drive__update_file","mcp__claude_ai_Google_Sheets__authenticate","mcp__claude_ai_Google_Slides__authenticate","mcp__claude_ai_Lucid__authenticate","mcp__claude_ai_Microsoft_365__authenticate","mcp__claude_ai_Miro__authenticate","mcp__claude_ai_monday_com__authenticate","mcp__claude_ai_PubMed__convert_article_ids","mcp__claude_ai_PubMed__find_related_articles","mcp__claude_ai_PubMed__get_article_metadata","mcp__claude_ai_PubMed__get_copyright_status","mcp__claude_ai_PubMed__get_full_text_article","mcp__claude_ai_PubMed__lookup_article_by_citation","mcp__claude_ai_PubMed__search_articles","mcp__claude_ai_Robin_Workplace__authenticate","mcp__claude_ai_Slack__authenticate","mcp__claude_ai_Smartsheet__authenticate","mcp__claude_ai_Todoist__authenticate"],"mcp_servers":[{"name":"claude.ai Claude Docs","status":"connected"},{"name":"claude.ai Framer","status":"needs-auth"},{"name":"claude.ai Autodesk Product Help","status":"connected"},{"name":"claude.ai Atlassian MCP","status":"needs-auth"},{"name":"claude.ai Canva","status":"needs-auth"},{"name":"claude.ai Figma","status":"needs-auth"},{"name":"claude.ai Robin (Workplace)","status":"needs-auth"},{"name":"claude.ai Miro","status":"needs-auth"},{"name":"claude.ai Slack","status":"needs-auth"},{"name":"claude.ai CourtListener","status":"needs-auth"},{"name":"claude.ai DingDuff","status":"needs-auth"},{"name":"claude.ai Todoist","status":"needs-auth"},{"name":"claude.ai Google Docs","status":"needs-auth"},{"name":"claude.ai Google Slides","status":"needs-auth"},{"name":"claude.ai Google Sheets","status":"needs-auth"},{"name":"claude.ai monday.com","status":"needs-auth"},{"name":"claude.ai Consensus","status":"needs-auth"},{"name":"claude.ai PubMed","status":"connected"},{"name":"claude.ai Clinical Trials","status":"connected"},{"name":"claude.ai ChEMBL","status":"connected"},{"name":"claude.ai bioRxiv","status":"connected"},{"name":"claude.ai Lucid","status":"needs-auth"},{"name":"claude.ai Microsoft 365","status":"needs-auth"},{"name":"claude.ai Dropbox","status":"needs-auth"},{"name":"claude.ai Smartsheet","status":"needs-auth"},{"name":"claude.ai Calendly","status":"needs-auth"},{"name":"claude.ai Adobe for creativity","status":"needs-auth"},{"name":"claude.ai Atlassian Rovo","status":"needs-auth"},{"name":"claude.ai Google Drive","status":"connected"},{"name":"claude.ai Gmail","status":"connected"},{"name":"claude.ai Google Calendar","status":"connected"}],"model":"claude-opus-4-6[1m]","permissionMode":"acceptEdits","slash_commands":["update-config","debug","simplify","batch","loop","schedule","claude-api","claudius-test","caveman:caveman-init","caveman:caveman","caveman:cavecrew","caveman:caveman-commit","caveman:caveman-discover","caveman:caveman-explore","caveman:caveman-evidence-review","caveman:caveman-help","caveman:caveman-compress","caveman:caveman-learn","caveman:caveman-manage","caveman:caveman-optimize","caveman:caveman-review","caveman:caveman-setup","caveman:caveman-stats","caveman:investigate-first","caveman:lean-build","caveman:migration","caveman:safe-refactor","caveman:surgical-patch","caveman:verify-and-stop","compact","context","cost","heapdump","init","review","security-review","extra-usage","insights","team-onboarding","mcp__claude_ai_ChEMBL__analyze_compound","mcp__claude_ai_ChEMBL__compare_drugs","mcp__claude_ai_ChEMBL__assess_admet","mcp__claude_ai_bioRxiv__analyze_preprint"],"apiKeySource":"none","claude_code_version":"2.1.94","output_style":"default","agents":["general-purpose","statusline-setup","Explore","Plan","caveman:cavecrew-builder","caveman:cavecrew-investigator","caveman:cavecrew-reviewer"],"skills":["update-config","debug","simplify","batch","loop","schedule","claude-api","claudius-test","caveman:caveman","caveman:cavecrew","caveman:caveman-commit","caveman:caveman-discover","caveman:caveman-explore","caveman:caveman-evidence-review","caveman:caveman-help","caveman:caveman-compress","caveman:caveman-learn","caveman:caveman-manage","caveman:caveman-optimize","caveman:caveman-review","caveman:caveman-setup","caveman:caveman-stats","caveman:investigate-first","caveman:lean-build","caveman:migration","caveman:safe-refactor","caveman:surgical-patch","caveman:verify-and-stop"],"plugins":[{"name":"caveman","path":"/home/dylangbruckner/.claude/plugins/cache/caveman/caveman/2.7.0","source":"caveman@caveman"}],"uuid":"4cf17b40-f7e7-4f6f-814d-1805331e1a42","fast_mode_state":"off"}
++{"type":"assistant","message":{"model":"claude-opus-4-6","id":"msg_011Chfet67GPxF1DMiMPUYbg","type":"message","role":"assistant","content":[{"type":"text","text":"Background task from earlier startup completed (status.sh). Already consumed that output at session start. No action needed — e013 is done and checkpointed."}],"container":null,"stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":3,"cache_creation_input_tokens":487,"cache_read_input_tokens":103835,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":487},"output_tokens":2,"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null,"context_management":null},"parent_tool_use_id":null,"session_id":"b767d361-9149-45a1-b948-7108feb5f307","uuid":"42630381-bf1d-4c5f-b96d-12396ed60fb8"}
++{"type":"result","subtype":"success","is_error":false,"duration_ms":3049,"duration_api_ms":566391,"num_turns":1,"result":"Background task from earlier startup completed (status.sh). Already consumed that output at session start. No action needed — e013 is done and checkpointed.","stop_reason":"end_turn","session_id":"b767d361-9149-45a1-b948-7108feb5f307","total_cost_usd":3.5306865,"usage":{"input_tokens":3,"cache_creation_input_tokens":487,"cache_read_input_tokens":103835,"output_tokens":37,"server_tool_use":{"web_search_requests":0,"web_fetch_requests":0},"service_tier":"standard","cache_creation":{"ephemeral_1h_input_tokens":487,"ephemeral_5m_input_tokens":0},"inference_geo":"","iterations":[],"speed":"standard"},"modelUsage":{"claude-opus-4-6[1m]":{"inputTokens":62,"outputTokens":28959,"cacheReadInputTokens":4419878,"cacheCreationInputTokens":95434,"webSearchRequests":0,"costUSD":3.5306865,"contextWindow":1000000,"maxOutputTokens":64000}},"permission_denials":[],"terminal_reason":"completed","fast_mode_state":"off","uuid":"375366df-2301-4fd8-9b5e-ad0a16f16fb9"}
+diff --git a/results/agent_logs/loop_20261203-1506.log b/results/agent_logs/loop_20261203-1506.log
+index d7297de..dcf5a08 100644
+--- a/results/agent_logs/loop_20261203-1506.log
++++ b/results/agent_logs/loop_20261203-1506.log
+@@ -65,3 +65,9 @@ Worker job 28109: state=R
+ [2026-12-03T17:43:41-05:00] Worker is RUNNING
+ [2026-12-03T17:43:46-05:00] GPU model: NVIDIA A10G
+ [2026-12-03T17:43:46-05:00] Starting agent iteration 4 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-174346.json)
++[2026-12-03T18:23:44-05:00] Agent exited rc=0, classify=continue
++[2026-12-03T18:23:54-05:00] REFEREE: best kernel for NVIDIA_A10G = kernels/scan_v012.py
++[2026-12-03T18:23:54-05:00] REFEREE G6: running check --best for NVIDIA A10G
++[2026-12-03T18:24:51-05:00] REFEREE check run: 20261203-182410-check-referee
++[2026-12-03T18:31:12-05:00] REFEREE G6: running bench --impl kernels/scan_v012.py for NVIDIA A10G
++[2026-12-03T18:32:06-05:00] REFEREE bench run: 20261203-183126-bench-referee
+diff --git a/results/agent_logs/nohup.out b/results/agent_logs/nohup.out
+index b8bfe80..8de8567 100644
+--- a/results/agent_logs/nohup.out
++++ b/results/agent_logs/nohup.out
+@@ -78,3 +78,18 @@ Worker job 28109: state=R
+ [2026-12-03T17:43:41-05:00] Worker is RUNNING
+ [2026-12-03T17:43:46-05:00] GPU model: NVIDIA A10G
+ [2026-12-03T17:43:46-05:00] Starting agent iteration 4 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-174346.json)
++[2026-12-03T18:23:44-05:00] Agent exited rc=0, classify=continue
++[2026-12-03T18:23:54-05:00] REFEREE: best kernel for NVIDIA_A10G = kernels/scan_v012.py
++[2026-12-03T18:23:54-05:00] REFEREE G6: running check --best for NVIDIA A10G
++[2026-12-03T18:24:51-05:00] REFEREE check run: 20261203-182410-check-referee
++Run 20261203-182410-check-referee: RUNNING (0s elapsed)
++Run 20261203-182410-check-referee: RUNNING (62s elapsed)
++Run 20261203-182410-check-referee: RUNNING (129s elapsed)
++Run 20261203-182410-check-referee: RUNNING (211s elapsed)
++Run 20261203-182410-check-referee: RUNNING (293s elapsed)
++Run 20261203-182410-check-referee: DONE
++Results pulled to results/runs/
++[2026-12-03T18:31:12-05:00] REFEREE G6: running bench --impl kernels/scan_v012.py for NVIDIA A10G
++[2026-12-03T18:32:06-05:00] REFEREE bench run: 20261203-183126-bench-referee
++Run 20261203-183126-bench-referee: RUNNING (0s elapsed)
++Run 20261203-183126-bench-referee: RUNNING (61s elapsed)
+diff --git a/scripts/profile.sh b/scripts/profile.sh
+index 6e65ad2..89caa62 100755
+--- a/scripts/profile.sh
++++ b/scripts/profile.sh
+@@ -4,9 +4,11 @@ set -euo pipefail
+ # Profiling script per PLAN.md §11
+ # Usage: profile.sh <impl> <shape> <tag>
+ #
+-# Uses profile_driver.py to complete autotuning BEFORE ncu captures,
+-# then profiles a single post-autotune call via NVTX range.
+-# See ADR-014 for the bug this fixes.
++# Two-step approach (ADR-014):
++#   Step 1: Run profile_driver.py WITHOUT ncu to complete autotuning and
++#           emit the selected config to a JSON file.
++#   Step 2: Run ncu with --pin-config so the kernel runs the EXACT config
++#           bench uses, without any autotuning under ncu.
+ 
+ if [[ $# -ne 3 ]]; then
+     echo "Usage: $0 <impl> <shape> <tag>" >&2
+@@ -23,22 +25,40 @@ NCU=/usr/local/cuda-13.0/bin/ncu
+ OUT_DIR="${RUN_DIR:-.}/ncu"
+ mkdir -p "$OUT_DIR"
+ 
+-echo "==> Profiling impl=$impl shape=$shape tag=$tag -> $OUT_DIR"
+-
+-# Capture selected config (profile_driver.py prints it to stdout)
+-# ncu inherits stdout, so we tee to get the config line later.
++CONFIG_JSON="$OUT_DIR/${tag}_config.json"
+ LOG="$OUT_DIR/${tag}_driver.log"
+ 
+-$NCU --set full --import-source yes \
+-    -k regex:selective_scan \
+-    --nvtx --nvtx-include "profile/" \
+-    --launch-count 1 \
+-    -f -o "$OUT_DIR/$tag" \
+-    python scripts/profile_driver.py "$impl" "$shape" 2>&1 | tee "$LOG"
++echo "==> Profiling impl=$impl shape=$shape tag=$tag -> $OUT_DIR"
++
++# --- Step 1: Autotune without ncu, emit config ---
++echo "==> Step 1: autotuning without ncu"
++python scripts/profile_driver.py "$impl" "$shape" --emit-config "$CONFIG_JSON" 2>&1 | tee "$LOG.step1"
+ 
+-# Extract selected config from driver log
+-SELECTED_CONFIG=$(grep "^SELECTED_CONFIG:" "$LOG" || echo "SELECTED_CONFIG: unknown")
++# Extract selected config from step 1 log
++SELECTED_CONFIG=$(grep "^SELECTED_CONFIG:" "$LOG.step1" || echo "SELECTED_CONFIG: unknown")
++KERNEL_REGS=$(grep "^KERNEL_REGS:" "$LOG.step1" || echo "KERNEL_REGS: unknown")
+ echo "==> $SELECTED_CONFIG"
++echo "==> $KERNEL_REGS"
++
++# --- Step 2: Profile with pinned config under ncu ---
++if [[ "$impl" == "cuda" ]]; then
++    # CUDA: no autotuning, single step
++    echo "==> Step 2: ncu profiling (cuda, no pinning needed)"
++    $NCU --set full --import-source yes \
++        -k regex:selective_scan \
++        --nvtx --nvtx-include "profile/" \
++        --launch-count 1 \
++        -f -o "$OUT_DIR/$tag" \
++        python scripts/profile_driver.py "$impl" "$shape" 2>&1 | tee "$LOG"
++else
++    echo "==> Step 2: ncu profiling with pinned config"
++    $NCU --set full --import-source yes \
++        -k regex:selective_scan \
++        --nvtx --nvtx-include "profile/" \
++        --launch-count 1 \
++        -f -o "$OUT_DIR/$tag" \
++        python scripts/profile_driver.py "$impl" "$shape" --pin-config "$CONFIG_JSON" 2>&1 | tee "$LOG"
++fi
+ 
+ # Export details page to CSV
+ echo "==> Exporting details CSV"
+@@ -48,14 +68,14 @@ $NCU --import "$OUT_DIR/$tag.ncu-rep" --page details --csv > "$OUT_DIR/$tag.csv"
+ echo "==> Exporting raw CSV"
+ $NCU --import "$OUT_DIR/$tag.ncu-rep" --page raw --csv > "$OUT_DIR/${tag}_raw.csv"
+ 
+-# Summarize — prepend selected config to summary
++# Summarize — prepend selected config + regs to summary
+ echo "==> Generating summary"
+ python scripts/summarize_ncu.py "$OUT_DIR/$tag.csv" "$OUT_DIR/$tag.summary.md" \
+     --raw "$OUT_DIR/${tag}_raw.csv" --shape "$shape"
+ 
+-# Prepend selected config to summary
+ {
+     echo "**$SELECTED_CONFIG**"
++    echo "**$KERNEL_REGS**"
+     echo ""
+     cat "$OUT_DIR/$tag.summary.md"
+ } > "$OUT_DIR/${tag}_summary_tmp.md"
+diff --git a/scripts/profile_cuda_ref.sh b/scripts/profile_cuda_ref.sh
+index ad09176..1a07c41 100755
+--- a/scripts/profile_cuda_ref.sh
++++ b/scripts/profile_cuda_ref.sh
+@@ -4,7 +4,7 @@ set -euo pipefail
+ # Usage: profile_cuda_ref.sh <tag> [<shape>]
+ # Runs inside $RUN_DIR (set by worker) or cwd.
+ #
+-# Uses profile_driver.py with NVTX range (consistent with profile.sh).
++# CUDA has no autotuning, so single-step profile via profile_driver.py.
+ 
+ NCU=/usr/local/cuda-13.0/bin/ncu
+ OUT_DIR="${RUN_DIR:-.}/ncu"
+diff --git a/scripts/profile_driver.py b/scripts/profile_driver.py
+index b121371..8429e99 100644
+--- a/scripts/profile_driver.py
++++ b/scripts/profile_driver.py
+@@ -2,21 +2,20 @@
+ """Profile driver that completes autotuning before the ncu-captured call.
+ 
+ Usage:
+-    python scripts/profile_driver.py <impl> <shape>
++    python scripts/profile_driver.py <impl> <shape> [--emit-config FILE] [--pin-config FILE]
+ 
+     impl:  path to kernel file (e.g. kernels/scan_v012.py) or "cuda"
+     shape: B<B>_D<D>_L<L>_N<N> (e.g. B8_D2048_L2048_N16)
+ 
+-Workflow:
+-  1. Build inputs matching the shape.
+-  2. Run the kernel ~10 times so Triton autotuning completes.
+-  3. Print the selected config (best_config) to stdout.
+-  4. Run ONE call inside an NVTX "profile" range with synchronize,
+-     so ncu --nvtx --nvtx-include "profile/" --launch-count 1
+-     captures exactly the post-autotune kernel.
++Modes:
++  (default)       Run 10 warmup calls, print selected config, profiled call in NVTX range.
++  --emit-config   Run 10 warmup calls, write selected config to JSON, exit (no NVTX call).
++  --pin-config    Load config from JSON, pin it into the Autotuner (skips benchmarking),
++                  then run profiled call in NVTX range. Asserts best_config matches pinned.
+ """
+ 
+ import argparse
++import json
+ import re
+ import sys
+ 
+@@ -48,22 +47,102 @@ def make_inputs(B, D, L, N, device="cuda", seed=42):
+     return u, delta, A, B_mat, C, D_vec, z, delta_bias
+ 
+ 
+-def get_best_config(impl_mod, kernel_name=None):
+-    """Extract best_config from the autotuned JIT kernel in the module."""
++def find_autotuners(impl_mod):
++    """Find all triton.runtime.autotuner.Autotuner instances in a module."""
++    from triton.runtime.autotuner import Autotuner
++    found = []
++    for name in dir(impl_mod):
++        obj = getattr(impl_mod, name)
++        if isinstance(obj, Autotuner):
++            found.append((name, obj))
++    return found
++
++
++def config_to_dict(config):
++    """Serialize a triton.Config to a JSON-safe dict."""
++    return {
++        "kwargs": config.kwargs,
++        "num_warps": config.num_warps,
++        "num_stages": config.num_stages,
++        "num_ctas": config.num_ctas,
++        "maxnreg": config.maxnreg,
++    }
++
++
++def dict_to_config(d):
++    """Deserialize a dict back to a triton.Config."""
+     import triton
+-    # Walk module attributes looking for autotuned kernels
++    return triton.Config(
++        kwargs=d["kwargs"],
++        num_warps=d["num_warps"],
++        num_stages=d["num_stages"],
++        num_ctas=d.get("num_ctas", 1),
++        maxnreg=d.get("maxnreg", None),
++    )
++
++
++def pin_autotuners(impl_mod, config_data):
++    """Replace each Autotuner's configs with the single pinned config.
++
++    config_data: dict mapping kernel_name -> config_dict.
++    When len(configs)==1, Triton Autotuner skips benchmarking entirely.
++    """
++    autotuners = find_autotuners(impl_mod)
++    if not autotuners:
++        print("WARNING: no autotuned kernels found in module", file=sys.stderr)
++        return
++
++    for name, autotuner in autotuners:
++        if name not in config_data:
++            print(f"FATAL: autotuned kernel '{name}' not found in pin-config file", file=sys.stderr)
++            sys.exit(1)
++        pinned = dict_to_config(config_data[name])
++        autotuner.configs = [pinned]
++        # Clear cache so the pinned config is used fresh
++        autotuner.cache.clear()
++        print(f"PINNED: {name} -> {pinned}")
++
++
++def get_kernel_regs_spills(impl_mod):
++    """Extract n_regs and n_spills from the CompiledKernel in JITFunction cache.
++
++    After a kernel runs, JITFunction.cache[device][key] holds a CompiledKernel
++    with .n_regs and .n_spills attributes.
++    """
++    from triton.runtime.autotuner import Autotuner
++    results = {}
+     for name in dir(impl_mod):
+         obj = getattr(impl_mod, name)
+-        if hasattr(obj, "best_config"):
+-            if kernel_name is None or kernel_name in name:
+-                return name, obj.best_config
+-    return None, None
++        if not isinstance(obj, Autotuner):
++            continue
++        # autotuner.fn is the JITFunction
++        jit_fn = obj.fn
++        # Walk through JITFunction wrappers (Heuristics, etc.)
++        while hasattr(jit_fn, 'fn'):
++            jit_fn = jit_fn.fn
++        if not hasattr(jit_fn, 'cache'):
++            continue
++        for device_id, device_cache in jit_fn.cache.items():
++            for key, compiled_kernel in device_cache.items():
++                if hasattr(compiled_kernel, 'n_regs'):
++                    results[name] = {
++                        "n_regs": compiled_kernel.n_regs,
++                        "n_spills": compiled_kernel.n_spills,
++                    }
++                    break
++            if name in results:
++                break
++    return results
+ 
+ 
+ def main():
+     parser = argparse.ArgumentParser(description="Profile driver with NVTX range")
+     parser.add_argument("impl", help="Kernel file path or 'cuda'")
+     parser.add_argument("shape", help="Shape string B<B>_D<D>_L<L>_N<N>")
++    parser.add_argument("--emit-config", metavar="FILE",
++                        help="Write selected config to JSON and exit (no NVTX call)")
++    parser.add_argument("--pin-config", metavar="FILE",
++                        help="Pin config from JSON before profiled call (skip autotuning under ncu)")
+     args = parser.parse_args()
+ 
+     shape = parse_shape(args.shape)
+@@ -90,21 +169,79 @@ def main():
+         impl_mod = mod
+         fn = lambda *inp: mod.selective_scan_fn(*inp)
+ 
+-    # --- Phase 1: warmup / autotuning (10 calls) ---
+-    print("Phase 1: warmup + autotuning (10 calls)...")
+-    for i in range(10):
++    # --- --pin-config mode: pin before any calls ---
++    if args.pin_config and impl_mod is not None:
++        with open(args.pin_config) as f:
++            config_data = json.load(f)
++        pin_autotuners(impl_mod, config_data)
++        # Single warmup call to compile the pinned config
++        print("Phase 1: warmup with pinned config (1 call)...")
+         fn(*inputs)
+-    torch.cuda.synchronize()
++        torch.cuda.synchronize()
++
++        # Verify best_config matches pinned
++        autotuners = find_autotuners(impl_mod)
++        for name, autotuner in autotuners:
++            best = autotuner.best_config
++            pinned = config_data[name]
++            if best.kwargs != pinned["kwargs"] or best.num_warps != pinned["num_warps"]:
++                print(f"FATAL: best_config mismatch for {name}: "
++                      f"got {best}, expected {pinned}", file=sys.stderr)
++                sys.exit(1)
++            print(f"SELECTED_CONFIG: kernel={name} {best}")
++
++        # Print regs/spills
++        regs_info = get_kernel_regs_spills(impl_mod)
++        for kname, info in regs_info.items():
++            print(f"KERNEL_REGS: kernel={kname} n_regs={info['n_regs']} n_spills={info['n_spills']}")
++
++    elif args.emit_config:
++        # --- --emit-config mode: autotune normally, save config, exit ---
++        print("Phase 1: warmup + autotuning (10 calls)...")
++        for _ in range(10):
++            fn(*inputs)
++        torch.cuda.synchronize()
++
++        if impl_mod is not None:
++            autotuners = find_autotuners(impl_mod)
++            config_data = {}
++            for name, autotuner in autotuners:
++                best = autotuner.best_config
++                config_data[name] = config_to_dict(best)
++                print(f"SELECTED_CONFIG: kernel={name} {best}")
+ 
+-    # --- Print selected config ---
+-    if impl_mod is not None:
+-        kernel_name, best = get_best_config(impl_mod)
+-        if best is not None:
+-            print(f"SELECTED_CONFIG: kernel={kernel_name} {best}")
++            # Print regs/spills
++            regs_info = get_kernel_regs_spills(impl_mod)
++            for kname, info in regs_info.items():
++                print(f"KERNEL_REGS: kernel={kname} n_regs={info['n_regs']} n_spills={info['n_spills']}")
++
++            with open(args.emit_config, 'w') as f:
++                json.dump(config_data, f, indent=2)
++            print(f"Wrote config to {args.emit_config}")
+         else:
+-            print("SELECTED_CONFIG: (no autotuned kernel found or not yet tuned)")
++            print("SELECTED_CONFIG: cuda (no Triton autotuning)")
++
++        print("emit-config: done (no NVTX call)")
++        return
++
+     else:
+-        print("SELECTED_CONFIG: cuda (no Triton autotuning)")
++        # --- Default mode: autotune + NVTX profiled call ---
++        print("Phase 1: warmup + autotuning (10 calls)...")
++        for _ in range(10):
++            fn(*inputs)
++        torch.cuda.synchronize()
++
++        if impl_mod is not None:
++            autotuners = find_autotuners(impl_mod)
++            for name, autotuner in autotuners:
++                best = autotuner.best_config
++                print(f"SELECTED_CONFIG: kernel={name} {best}")
++
++            regs_info = get_kernel_regs_spills(impl_mod)
++            for kname, info in regs_info.items():
++                print(f"KERNEL_REGS: kernel={kname} n_regs={info['n_regs']} n_spills={info['n_spills']}")
++        else:
++            print("SELECTED_CONFIG: cuda (no Triton autotuning)")
+ 
+     # --- Phase 2: single profiled call inside NVTX range ---
+     print("Phase 2: profiled call inside NVTX 'profile' range...")
+diff --git a/scripts/summarize_ncu.py b/scripts/summarize_ncu.py
+index 3ecad60..a76b8ac 100644
+--- a/scripts/summarize_ncu.py
++++ b/scripts/summarize_ncu.py
+@@ -284,6 +284,47 @@ def build_summary(
+     if spill:
+         lines.append(fmt("Spill Requests", spill, bm(MEM, "Local Memory Spilling Requests")))
+ 
++    # Local load/store instructions (from raw CSV)
++    if raw_metrics:
++        local_ld = raw_metrics.get("sass__inst_executed_local_loads", "0")
++        local_st = raw_metrics.get("sass__inst_executed_local_stores", "0")
++        lines.append(fmt("Local Loads (inst)", local_ld, None))
++        lines.append(fmt("Local Stores (inst)", local_st, None))
++
++    # L2 -> L1 read bytes
++    if raw_metrics:
++        l2_to_l1 = raw_metrics.get("l1tex__m_xbar2l1tex_read_bytes.sum")
++        if l2_to_l1:
++            try:
++                l2_to_l1_gb = float(l2_to_l1) / 1e9
++                lines.append(fmt("L2 -> L1 Read", f"{l2_to_l1_gb:.3f} GB", None))
++            except ValueError:
++                lines.append(fmt("L2 -> L1 Read", l2_to_l1, None))
++
++    # DRAM read + write bytes and ratio to bytes model
++    if raw_metrics:
++        dram_rd = raw_metrics.get("dram__bytes_read.sum")
++        dram_wr = raw_metrics.get("dram__bytes_write.sum")
++        if dram_rd and dram_wr:
++            try:
++                rd_gb = float(dram_rd) / 1e9
++                wr_gb = float(dram_wr) / 1e9
++                total_gb = rd_gb + wr_gb
++                lines.append(fmt("DRAM Read", f"{rd_gb:.3f} GB", None))
++                lines.append(fmt("DRAM Write", f"{wr_gb:.3f} GB", None))
++                lines.append(fmt("DRAM Total", f"{total_gb:.3f} GB", None))
++                if shape:
++                    elem = 2  # bf16
++                    bmin = (4 * shape["B"] * shape["D"] * shape["L"] * elem +
++                            2 * shape["B"] * shape["N"] * shape["L"] * elem +
++                            shape["D"] * shape["N"] * 4 +
++                            shape["D"] * 4)
++                    bmin_gb = bmin / 1e9
++                    ratio = total_gb / bmin_gb if bmin_gb > 0 else 0
++                    lines.append(fmt("DRAM / Model Bytes", f"{ratio:.2f}x ({bmin_gb:.3f} GB model)", None))
++            except ValueError:
++                pass
++
+     # Scheduler stats
+     active_warps = m(SCHED, "Active Warps Per Scheduler")
+     eligible_warps = m(SCHED, "Eligible Warps Per Scheduler")

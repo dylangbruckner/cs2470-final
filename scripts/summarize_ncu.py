@@ -284,6 +284,47 @@ def build_summary(
     if spill:
         lines.append(fmt("Spill Requests", spill, bm(MEM, "Local Memory Spilling Requests")))
 
+    # Local load/store instructions (from raw CSV)
+    if raw_metrics:
+        local_ld = raw_metrics.get("sass__inst_executed_local_loads", "0")
+        local_st = raw_metrics.get("sass__inst_executed_local_stores", "0")
+        lines.append(fmt("Local Loads (inst)", local_ld, None))
+        lines.append(fmt("Local Stores (inst)", local_st, None))
+
+    # L2 -> L1 read bytes
+    if raw_metrics:
+        l2_to_l1 = raw_metrics.get("l1tex__m_xbar2l1tex_read_bytes.sum")
+        if l2_to_l1:
+            try:
+                l2_to_l1_gb = float(l2_to_l1) / 1e9
+                lines.append(fmt("L2 -> L1 Read", f"{l2_to_l1_gb:.3f} GB", None))
+            except ValueError:
+                lines.append(fmt("L2 -> L1 Read", l2_to_l1, None))
+
+    # DRAM read + write bytes and ratio to bytes model
+    if raw_metrics:
+        dram_rd = raw_metrics.get("dram__bytes_read.sum")
+        dram_wr = raw_metrics.get("dram__bytes_write.sum")
+        if dram_rd and dram_wr:
+            try:
+                rd_gb = float(dram_rd) / 1e9
+                wr_gb = float(dram_wr) / 1e9
+                total_gb = rd_gb + wr_gb
+                lines.append(fmt("DRAM Read", f"{rd_gb:.3f} GB", None))
+                lines.append(fmt("DRAM Write", f"{wr_gb:.3f} GB", None))
+                lines.append(fmt("DRAM Total", f"{total_gb:.3f} GB", None))
+                if shape:
+                    elem = 2  # bf16
+                    bmin = (4 * shape["B"] * shape["D"] * shape["L"] * elem +
+                            2 * shape["B"] * shape["N"] * shape["L"] * elem +
+                            shape["D"] * shape["N"] * 4 +
+                            shape["D"] * 4)
+                    bmin_gb = bmin / 1e9
+                    ratio = total_gb / bmin_gb if bmin_gb > 0 else 0
+                    lines.append(fmt("DRAM / Model Bytes", f"{ratio:.2f}x ({bmin_gb:.3f} GB model)", None))
+            except ValueError:
+                pass
+
     # Scheduler stats
     active_warps = m(SCHED, "Active Warps Per Scheduler")
     eligible_warps = m(SCHED, "Eligible Warps Per Scheduler")

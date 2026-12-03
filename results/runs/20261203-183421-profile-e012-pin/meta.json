@@ -1,0 +1,9 @@
+{
+  "run_id": "20261203-183421-profile-e012-pin",
+  "kind": "profile",
+  "exp_id": "e012-pin",
+  "cmd": "bash scripts/profile.sh kernels/scan_v012.py B8_D2048_L2048_N128 v012_B8D2048L2048N128",
+  "git_sha": "e15a5f1b795ee93a8309fbfb6baed577126dd44a",
+  "dirty": true,
+  "submit_time": "2026-12-03T18:34:35-05:00"
+}

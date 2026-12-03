@@ -2,21 +2,20 @@
 """Profile driver that completes autotuning before the ncu-captured call.
 
 Usage:
-    python scripts/profile_driver.py <impl> <shape>
+    python scripts/profile_driver.py <impl> <shape> [--emit-config FILE] [--pin-config FILE]
 
     impl:  path to kernel file (e.g. kernels/scan_v012.py) or "cuda"
     shape: B<B>_D<D>_L<L>_N<N> (e.g. B8_D2048_L2048_N16)
 
-Workflow:
-  1. Build inputs matching the shape.
-  2. Run the kernel ~10 times so Triton autotuning completes.
-  3. Print the selected config (best_config) to stdout.
-  4. Run ONE call inside an NVTX "profile" range with synchronize,
-     so ncu --nvtx --nvtx-include "profile/" --launch-count 1
-     captures exactly the post-autotune kernel.
+Modes:
+  (default)       Run 10 warmup calls, print selected config, profiled call in NVTX range.
+  --emit-config   Run 10 warmup calls, write selected config to JSON, exit (no NVTX call).
+  --pin-config    Load config from JSON, pin it into the Autotuner (skips benchmarking),
+                  then run profiled call in NVTX range. Asserts best_config matches pinned.
 """
 
 import argparse
+import json
 import re
 import sys
 
@@ -48,22 +47,102 @@ def make_inputs(B, D, L, N, device="cuda", seed=42):
     return u, delta, A, B_mat, C, D_vec, z, delta_bias
 
 
-def get_best_config(impl_mod, kernel_name=None):
-    """Extract best_config from the autotuned JIT kernel in the module."""
-    import triton
-    # Walk module attributes looking for autotuned kernels
+def find_autotuners(impl_mod):
+    """Find all triton.runtime.autotuner.Autotuner instances in a module."""
+    from triton.runtime.autotuner import Autotuner
+    found = []
     for name in dir(impl_mod):
         obj = getattr(impl_mod, name)
-        if hasattr(obj, "best_config"):
-            if kernel_name is None or kernel_name in name:
-                return name, obj.best_config
-    return None, None
+        if isinstance(obj, Autotuner):
+            found.append((name, obj))
+    return found
+
+
+def config_to_dict(config):
+    """Serialize a triton.Config to a JSON-safe dict."""
+    return {
+        "kwargs": config.kwargs,
+        "num_warps": config.num_warps,
+        "num_stages": config.num_stages,
+        "num_ctas": config.num_ctas,
+        "maxnreg": config.maxnreg,
+    }
+
+
+def dict_to_config(d):
+    """Deserialize a dict back to a triton.Config."""
+    import triton
+    return triton.Config(
+        kwargs=d["kwargs"],
+        num_warps=d["num_warps"],
+        num_stages=d["num_stages"],
+        num_ctas=d.get("num_ctas", 1),
+        maxnreg=d.get("maxnreg", None),
+    )
+
+
+def pin_autotuners(impl_mod, config_data):
+    """Replace each Autotuner's configs with the single pinned config.
+
+    config_data: dict mapping kernel_name -> config_dict.
+    When len(configs)==1, Triton Autotuner skips benchmarking entirely.
+    """
+    autotuners = find_autotuners(impl_mod)
+    if not autotuners:
+        print("WARNING: no autotuned kernels found in module", file=sys.stderr)
+        return
+
+    for name, autotuner in autotuners:
+        if name not in config_data:
+            print(f"FATAL: autotuned kernel '{name}' not found in pin-config file", file=sys.stderr)
+            sys.exit(1)
+        pinned = dict_to_config(config_data[name])
+        autotuner.configs = [pinned]
+        # Clear cache so the pinned config is used fresh
+        autotuner.cache.clear()
+        print(f"PINNED: {name} -> {pinned}")
+
+
+def get_kernel_regs_spills(impl_mod):
+    """Extract n_regs and n_spills from the CompiledKernel in JITFunction cache.
+
+    After a kernel runs, JITFunction.cache[device][key] holds a CompiledKernel
+    with .n_regs and .n_spills attributes.
+    """
+    from triton.runtime.autotuner import Autotuner
+    results = {}
+    for name in dir(impl_mod):
+        obj = getattr(impl_mod, name)
+        if not isinstance(obj, Autotuner):
+            continue
+        # autotuner.fn is the JITFunction
+        jit_fn = obj.fn
+        # Walk through JITFunction wrappers (Heuristics, etc.)
+        while hasattr(jit_fn, 'fn'):
+            jit_fn = jit_fn.fn
+        if not hasattr(jit_fn, 'cache'):
+            continue
+        for device_id, device_cache in jit_fn.cache.items():
+            for key, compiled_kernel in device_cache.items():
+                if hasattr(compiled_kernel, 'n_regs'):
+                    results[name] = {
+                        "n_regs": compiled_kernel.n_regs,
+                        "n_spills": compiled_kernel.n_spills,
+                    }
+                    break
+            if name in results:
+                break
+    return results
 
 
 def main():
     parser = argparse.ArgumentParser(description="Profile driver with NVTX range")
     parser.add_argument("impl", help="Kernel file path or 'cuda'")
     parser.add_argument("shape", help="Shape string B<B>_D<D>_L<L>_N<N>")
+    parser.add_argument("--emit-config", metavar="FILE",
+                        help="Write selected config to JSON and exit (no NVTX call)")
+    parser.add_argument("--pin-config", metavar="FILE",
+                        help="Pin config from JSON before profiled call (skip autotuning under ncu)")
     args = parser.parse_args()
 
     shape = parse_shape(args.shape)
@@ -90,21 +169,79 @@ def main():
         impl_mod = mod
         fn = lambda *inp: mod.selective_scan_fn(*inp)
 
-    # --- Phase 1: warmup / autotuning (10 calls) ---
-    print("Phase 1: warmup + autotuning (10 calls)...")
-    for i in range(10):
+    # --- --pin-config mode: pin before any calls ---
+    if args.pin_config and impl_mod is not None:
+        with open(args.pin_config) as f:
+            config_data = json.load(f)
+        pin_autotuners(impl_mod, config_data)
+        # Single warmup call to compile the pinned config
+        print("Phase 1: warmup with pinned config (1 call)...")
         fn(*inputs)
-    torch.cuda.synchronize()
+        torch.cuda.synchronize()
 
-    # --- Print selected config ---
-    if impl_mod is not None:
-        kernel_name, best = get_best_config(impl_mod)
-        if best is not None:
-            print(f"SELECTED_CONFIG: kernel={kernel_name} {best}")
+        # Verify best_config matches pinned
+        autotuners = find_autotuners(impl_mod)
+        for name, autotuner in autotuners:
+            best = autotuner.best_config
+            pinned = config_data[name]
+            if best.kwargs != pinned["kwargs"] or best.num_warps != pinned["num_warps"]:
+                print(f"FATAL: best_config mismatch for {name}: "
+                      f"got {best}, expected {pinned}", file=sys.stderr)
+                sys.exit(1)
+            print(f"SELECTED_CONFIG: kernel={name} {best}")
+
+        # Print regs/spills
+        regs_info = get_kernel_regs_spills(impl_mod)
+        for kname, info in regs_info.items():
+            print(f"KERNEL_REGS: kernel={kname} n_regs={info['n_regs']} n_spills={info['n_spills']}")
+
+    elif args.emit_config:
+        # --- --emit-config mode: autotune normally, save config, exit ---
+        print("Phase 1: warmup + autotuning (10 calls)...")
+        for _ in range(10):
+            fn(*inputs)
+        torch.cuda.synchronize()
+
+        if impl_mod is not None:
+            autotuners = find_autotuners(impl_mod)
+            config_data = {}
+            for name, autotuner in autotuners:
+                best = autotuner.best_config
+                config_data[name] = config_to_dict(best)
+                print(f"SELECTED_CONFIG: kernel={name} {best}")
+
+            # Print regs/spills
+            regs_info = get_kernel_regs_spills(impl_mod)
+            for kname, info in regs_info.items():
+                print(f"KERNEL_REGS: kernel={kname} n_regs={info['n_regs']} n_spills={info['n_spills']}")
+
+            with open(args.emit_config, 'w') as f:
+                json.dump(config_data, f, indent=2)
+            print(f"Wrote config to {args.emit_config}")
         else:
-            print("SELECTED_CONFIG: (no autotuned kernel found or not yet tuned)")
+            print("SELECTED_CONFIG: cuda (no Triton autotuning)")
+
+        print("emit-config: done (no NVTX call)")
+        return
+
     else:
-        print("SELECTED_CONFIG: cuda (no Triton autotuning)")
+        # --- Default mode: autotune + NVTX profiled call ---
+        print("Phase 1: warmup + autotuning (10 calls)...")
+        for _ in range(10):
+            fn(*inputs)
+        torch.cuda.synchronize()
+
+        if impl_mod is not None:
+            autotuners = find_autotuners(impl_mod)
+            for name, autotuner in autotuners:
+                best = autotuner.best_config
+                print(f"SELECTED_CONFIG: kernel={name} {best}")
+
+            regs_info = get_kernel_regs_spills(impl_mod)
+            for kname, info in regs_info.items():
+                print(f"KERNEL_REGS: kernel={kname} n_regs={info['n_regs']} n_spills={info['n_spills']}")
+        else:
+            print("SELECTED_CONFIG: cuda (no Triton autotuning)")
 
     # --- Phase 2: single profiled call inside NVTX range ---
     print("Phase 2: profiled call inside NVTX 'profile' range...")
