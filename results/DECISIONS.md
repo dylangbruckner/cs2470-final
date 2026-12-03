@@ -64,6 +64,21 @@
 **Decision:** rsync now excludes `results/runs/` and `results/agent_logs/` but includes `results/baselines/`, `results/SCHEMA.md`, etc. This puts frozen baseline data into every code snapshot. Missing peak.json or tolerances.json is a hard error in bench.py and check.py (except during the baseline creation runs themselves).  
 **Consequences:** Each snapshot carries ~1KB of baselines data. All harness lookups work on the cluster.
 
+## ADR-010: Tolerance methodology
+**Date:** 2026-12-03  
+**Context:** Need per-shape tolerances for correctness checks. Absolute tolerances scale with output magnitude. BF16 accumulation introduces ~0.3 ULP error.  
+**Decision:** Two criteria, both must pass:
+1. Max-normalized: max|out − ref| / max|ref| ≤ tolerance. Tolerance = max(2 × CUDA's normalized error, 2^-8). The 2^-8 floor = 1 BF16 ULP in relative terms.
+2. Mean-ratio: mean|out − ref| / mean|ref| ≤ tolerance. Same formula. Catches systematic drift that max-based misses.
+Tolerances stored per-shape in results/baselines/<gpu_model>/tolerances.json (frozen, with MANIFEST.sha256). CUDA normalized error ~3e-3 across all shapes; mean ratio ~1.4e-3. Tolerance (max) ranges 4.8e-3 to 7.3e-3; tolerance (mean) at floor 3.9e-3.  
+**Consequences:** Tolerances are ~2× CUDA error, tight enough to catch bugs but not so tight they reject equivalent implementations.
+
+## ADR-011: Worker handoff and lifecycle
+**Date:** 2026-12-03  
+**Context:** Job 27688 did not self-terminate after successor 27852 started, holding two GPUs. The old worker instance predated the successor mechanism code.  
+**Decision:** Worker lifecycle controls: STOP file ($RROOT/worker/STOP) for immediate exit, 3h idle timeout, scripts/start_worker.sh and scripts/stop_worker.sh. Successor check runs every loop iteration; when successor is R, worker breaks immediately (between jobs, never mid-job). Old job 27688 manually cancelled.  
+**Consequences:** Clean handoffs. GPU released promptly when idle or when successor is ready.
+
 ## ADR-008: Shape set
 **Date:** 2026-12-02  
 **Context:** Need to cover the range of real Mamba model dimensions while keeping the benchmark tractable.  

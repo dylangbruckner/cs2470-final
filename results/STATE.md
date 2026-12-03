@@ -1,12 +1,11 @@
 # STATE.md
 
 ## Current Phase
-Phase B complete. Baselines frozen for NVIDIA A10G. Waiting for harness lock.
+Phase B complete. Baselines frozen for NVIDIA A10G (2 nodes). Waiting for harness lock.
 
 ## Worker
 - Job 27852, node gpu-dy-gpu-cr-1, GPU: NVIDIA A10G
-- Successor of job 27688 (gpu-dy-gpu-cr-7, also A10G). Handoff 2026-12-03T01:30 UTC.
-- Job 27688 still allocated but should self-terminate.
+- Job 27688 cancelled (was idle on gpu-dy-gpu-cr-7, also A10G)
 
 ## Current Best
 None yet (no Triton kernels)
@@ -16,16 +15,15 @@ None
 
 ## Baseline Summary (NVIDIA A10G)
 - Measured bandwidth: 474.5 GB/s (spec 600)
-- CUDA kernel: 14-44% of measured BW (geomean 28%), all N=16 shapes BW-bound
-- N=128 is compute-bound (AI=125 > ridge=66)
-- Normalized tolerance: ~3e-3 across shapes (< 1 BF16 ULP)
-- ncu: 128 regs/thread, 33% occupancy, no shared memory, 42% DRAM throughput
-- Cross-node noise: pending (need timing on new node gpu-dy-gpu-cr-1)
+- CUDA kernel: 14-44% of measured BW (geomean 28%), all N≤64 shapes BW-bound, N=128 compute-bound
+- Cross-node noise: CV ≈ 0.000 (two A10G nodes gave identical medians). Noise band = 2% floor.
+- Tolerances: max-normalized ~3e-3, mean-ratio ~1.4e-3, floor 2^-8 ≈ 3.9e-3
+- ncu: 128 regs/thread, 33% occupancy, 42% DRAM throughput, no shared memory
+- Per-GPU data: results/baselines/NVIDIA_A10G/ with MANIFEST.sha256
 
 ## Next Step
-1. Human locks harness
-2. Rerun CUDA timing on gpu-dy-gpu-cr-1 for cross-node noise bands
-3. Begin Triton kernel development
+1. Human reviews and locks harness
+2. Begin Phase C: write first Triton kernel
 
 ## Open Questions
 - None

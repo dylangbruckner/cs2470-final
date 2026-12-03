@@ -66,21 +66,30 @@ def load_shapes():
 
 
 def load_tolerances(gpu_model, allow_missing=False):
-    """Load tolerances for the given GPU model. Hard error if missing."""
-    tol_path = HARNESS_DIR / "tolerances.json"
+    """Load tolerances from results/baselines/<gpu_model>/tolerances.json."""
+    model_key = gpu_model.replace(" ", "_")
+    tol_path = RESULTS_DIR / "baselines" / model_key / "tolerances.json"
     if not tol_path.exists():
         if allow_missing:
             return None
         print(f"ERROR: {tol_path} not found. Run 'python -u scripts/run_baselines.py tolerances' first.")
         sys.exit(1)
+    # Verify per-model MANIFEST if present
+    manifest_path = RESULTS_DIR / "baselines" / model_key / "MANIFEST.sha256"
+    if manifest_path.exists():
+        import hashlib as _h
+        for line in manifest_path.read_text().strip().split("\n"):
+            if not line.strip():
+                continue
+            sha, path = line.strip().split("  ", 1)
+            full = RESULTS_DIR / "baselines" / model_key / path
+            if full.exists():
+                actual = _h.sha256(full.read_bytes()).hexdigest()
+                if actual != sha:
+                    print(f"ERROR: {model_key}/{path} hash mismatch (baseline tampered?)")
+                    sys.exit(1)
     with open(tol_path) as f:
-        tols = json.load(f)
-    model_key = gpu_model.replace(" ", "_")
-    result = tols.get(model_key)
-    if result is None and not allow_missing:
-        print(f"ERROR: No tolerances for {gpu_model} in {tol_path}. Run baselines first.")
-        sys.exit(1)
-    return result
+        return json.load(f)
 
 
 def get_gpu_model():
@@ -102,11 +111,9 @@ def make_inputs(B, D, L, N, dtype, device="cuda", seed=42):
 
 
 def run_ref(u, delta, A, B_mat, C, D_vec, z, delta_bias):
-    from mamba_ssm.ops.selective_scan_interface import selective_scan_ref
-    return selective_scan_ref(
-        u.float(), delta.float(), A, B_mat.float(), C.float(), D_vec,
-        z=z.float(), delta_bias=delta_bias, delta_softplus=True
-    )
+    """Chunked FP32 reference oracle — works on all shapes."""
+    from harness.ref import run_ref_fp32
+    return run_ref_fp32(u, delta, A, B_mat, C, D_vec, z, delta_bias)
 
 
 def run_cuda(u, delta, A, B_mat, C, D_vec, z, delta_bias):
@@ -146,30 +153,39 @@ def check_one(shape, impl_fn, tolerances, seed, is_cuda=False):
         return False, {"error": f"shape mismatch: {out_impl.shape} vs {out_ref.shape}"}
 
     # Compute errors
-    diff = (out_impl.float() - out_ref.float()).abs()
+    ref_f = out_ref.float()
+    impl_f = out_impl.float()
+    diff = (impl_f - ref_f).abs()
+    ref_abs_max = ref_f.abs().max().item()
     max_abs_err = diff.max().item()
-    ref_scale = out_ref.float().abs().clamp(min=1.0)
-    max_rel_err = (diff / ref_scale).max().item()
+    normalized_err = max_abs_err / max(ref_abs_max, 1e-30)
+    mean_ratio = diff.mean().item() / max(ref_f.abs().mean().item(), 1e-30)
 
     details = {
         "max_abs_err": max_abs_err,
-        "max_rel_err": max_rel_err,
-        "output_abs_max": out_ref.float().abs().max().item(),
+        "normalized_err": normalized_err,
+        "mean_ratio": mean_ratio,
+        "output_abs_max": ref_abs_max,
     }
 
-    # Also compare against CUDA output if this is a Triton impl
+    # Compare against CUDA output if this is a Triton impl
     if not is_cuda:
         out_cuda = run_cuda(*inputs)
-        diff_vs_cuda = (out_impl.float() - out_cuda.float()).abs()
+        diff_vs_cuda = (impl_f - out_cuda.float()).abs()
         details["max_abs_err_vs_cuda"] = diff_vs_cuda.max().item()
 
-    # Check tolerances
+    # Check tolerances: both max-normalized and mean-ratio must pass
     if tolerances:
         shape_key = f"B{B}_D{D}_L{L}_N{N}"
-        tol = tolerances.get(shape_key, tolerances.get("default", {}))
-        max_allowed = tol.get("max_abs_err", float("inf"))
-        if max_abs_err > max_allowed:
-            details["error"] = f"abs_err {max_abs_err:.6e} > tolerance {max_allowed:.6e}"
+        tol = tolerances.get(shape_key, {})
+        tol_norm = tol.get("tolerance_normalized", float("inf"))
+        tol_mean = tol.get("tolerance_mean_ratio", float("inf"))
+
+        if normalized_err > tol_norm:
+            details["error"] = f"normalized_err {normalized_err:.4e} > tolerance {tol_norm:.4e}"
+            return False, details
+        if mean_ratio > tol_mean:
+            details["error"] = f"mean_ratio {mean_ratio:.4e} > tolerance {tol_mean:.4e}"
             return False, details
 
     return True, details

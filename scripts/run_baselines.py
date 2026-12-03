@@ -153,43 +153,50 @@ def step_tolerances():
         worst_normalized = 0.0
         worst_abs = 0.0
         worst_ulps = 0.0
+        worst_mean_ratio = 0.0
         ref_max = 0.0
         for seed in [42, 123, 7, 999, 314]:
             inputs = make_inputs(B, D, L, N, seed=seed)
             out_ref = run_ref_fp32(*inputs)
             out_cuda = run_cuda(*inputs)
 
-            ref_abs_max = out_ref.float().abs().max().item()
+            ref_f = out_ref.float()
+            cuda_f = out_cuda.float()
+            ref_abs_max = ref_f.abs().max().item()
             ref_max = max(ref_max, ref_abs_max)
-            diff = (out_cuda.float() - out_ref.float()).abs()
+            diff = (cuda_f - ref_f).abs()
+
             abs_err = diff.max().item()
             normalized = abs_err / max(ref_abs_max, 1e-30)
             ulps = abs_err / bf16_ulp(ref_abs_max)
+            mean_ratio = diff.mean().item() / max(ref_f.abs().mean().item(), 1e-30)
 
             worst_normalized = max(worst_normalized, normalized)
             worst_abs = max(worst_abs, abs_err)
             worst_ulps = max(worst_ulps, ulps)
-            del inputs, out_ref, out_cuda, diff
+            worst_mean_ratio = max(worst_mean_ratio, mean_ratio)
+            del inputs, out_ref, out_cuda, diff, ref_f, cuda_f
 
-        # Tolerance = 2× worst normalized, floor of 4 BF16 ULPs at output scale
-        floor_ulps = 4
-        floor_normalized = floor_ulps * bf16_ulp(ref_max) / max(ref_max, 1e-30)
-        tol_normalized = max(worst_normalized * 2, floor_normalized)
+        # Tolerance = max(2× worst normalized, 2^-8 ≈ 3.9e-3)
+        FLOOR = 2**-8  # 1 BF16 ULP in relative terms
+        tol_normalized = max(worst_normalized * 2, FLOOR)
+        tol_mean_ratio = max(worst_mean_ratio * 2, FLOOR)
 
         tolerances[sk] = {
             "cuda_normalized_err": round(worst_normalized, 10),
             "tolerance_normalized": round(tol_normalized, 10),
+            "cuda_mean_ratio": round(worst_mean_ratio, 10),
+            "tolerance_mean_ratio": round(tol_mean_ratio, 10),
             "cuda_abs_err": round(worst_abs, 8),
             "cuda_ulps": round(worst_ulps, 2),
             "ref_abs_max": round(ref_max, 4),
         }
-        print(f"  {sk}: norm_err={worst_normalized:.6e} tol={tol_normalized:.6e} "
+        print(f"  {sk}: norm={worst_normalized:.4e} mean={worst_mean_ratio:.4e} "
+              f"tol_max={tol_normalized:.4e} tol_mean={tol_mean_ratio:.4e} "
               f"ulps={worst_ulps:.1f} ref_max={ref_max:.1f}")
 
-    tol_path = HARNESS_DIR / "tolerances.json"
-    all_tols = json.loads(tol_path.read_text()) if tol_path.exists() else {}
-    all_tols[gk] = tolerances
-    tol_path.write_text(json.dumps(all_tols, indent=2))
+    tol_path = base_dir() / "tolerances.json"
+    tol_path.write_text(json.dumps(tolerances, indent=2))
     print(f"Wrote {tol_path}")
 
 
@@ -393,10 +400,10 @@ def step_finalize():
         if p.exists():
             all_records.extend(json.loads(p.read_text()))
 
-    tol_path = HARNESS_DIR / "tolerances.json"
+    tol_path = base_dir() / "tolerances.json"
     tolerances = {}
     if tol_path.exists():
-        tolerances = json.loads(tol_path.read_text()).get(gk, {})
+        tolerances = json.loads(tol_path.read_text())
 
     seen = set()
     shape_keys = []
@@ -406,12 +413,8 @@ def step_finalize():
             shape_keys.append(sk)
             seen.add(sk)
 
-    # Parse shape params from shape_key
+    import re
     def parse_sk(sk):
-        parts = {p.split("_")[0] if "_" not in p else p[0]: int(p.split("_")[-1] if "_" in p else p[1:])
-                 for p in sk.split("_") if p[0] in "BDLN"}
-        # Simpler approach
-        import re
         m = re.match(r'B(\d+)_D(\d+)_L(\d+)_N(\d+)', sk)
         return int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))
 
@@ -475,27 +478,57 @@ def step_finalize():
         row += f" {cuda_gbps_val:9.1f} | {pct_bw:4.1f}% | {gflops:12.1f} | {pct_fp32:5.2f}% | {ai:4.1f} | {bound:8s} |"
         lines.append(row)
 
-    lines.extend(["", "## Noise bands", "",
-        "Within-job CV from 5 trials × 50 reps. Cross-node pending (single node so far).", "",
-        f"| {'Shape':30s} | Within-job CV | Noise band |",
-        f"|{'-'*32}|{'-'*15}|{'-'*12}|"])
+    # Load node2 timing if available for cross-node noise
+    node2_path = base_dir() / "cuda_timing_node2.json"
+    node2_recs = json.loads(node2_path.read_text()) if node2_path.exists() else []
+    has_cross_node = len(node2_recs) > 0
+
+    if has_cross_node:
+        lines.extend(["", "## Noise bands", "",
+            "Within-job CV + cross-node CV from 2 nodes. noise_band = max(2%, 2 × cross_node_CV).", "",
+            f"| {'Shape':30s} | Within CV | Cross-node CV | Noise band |",
+            f"|{'-'*32}|{'-'*11}|{'-'*15}|{'-'*12}|"])
+    else:
+        lines.extend(["", "## Noise bands", "",
+            "Within-job CV from 5 trials × 50 reps. Cross-node pending.", "",
+            f"| {'Shape':30s} | Within-job CV | Noise band |",
+            f"|{'-'*32}|{'-'*15}|{'-'*12}|"])
 
     for sk in shape_keys:
         cuda_recs = [r for r in all_records if r["shape_key"] == sk and r["impl"] == "cuda" and r.get("cv") is not None]
-        if cuda_recs:
-            cv = cuda_recs[0]["cv"]
-            band = max(0.02, 2 * cv)
-            lines.append(f"| {sk:30s} | {cv:13.4f} | {band:10.2%} |")
+        if not cuda_recs:
+            continue
+        within_cv = cuda_recs[0]["cv"]
 
-    lines.extend(["", "## Tolerances (normalized: max_abs_err / max|ref|)", "",
-        f"| {'Shape':30s} | norm_err  | tolerance | BF16 ulps | ref_max |",
-        f"|{'-'*32}|{'-'*11}|{'-'*11}|{'-'*11}|{'-'*9}|"])
+        if has_cross_node:
+            # Cross-node CV: compare medians across nodes
+            node1_med = cuda_recs[0]["median_us"]
+            n2_match = [r for r in node2_recs if r["shape_key"] == sk and r["impl"] == "cuda"]
+            if n2_match and n2_match[0].get("median_us"):
+                node2_med = n2_match[0]["median_us"]
+                mean_med = (node1_med + node2_med) / 2
+                cross_cv = abs(node1_med - node2_med) / mean_med if mean_med > 0 else 0
+                band = max(0.02, 2 * cross_cv)
+                lines.append(f"| {sk:30s} | {within_cv:9.4f} | {cross_cv:13.4f} | {band:10.2%} |")
+            else:
+                band = max(0.02, 2 * within_cv)
+                lines.append(f"| {sk:30s} | {within_cv:9.4f} | {'pending':>13s} | {band:10.2%} |")
+        else:
+            band = max(0.02, 2 * within_cv)
+            lines.append(f"| {sk:30s} | {within_cv:13.4f} | {band:10.2%} |")
+
+    lines.extend(["", "## Tolerances (per-shape, floor = 2^-8 ≈ 3.9e-3)", "",
+        "Two criteria must both pass: max-normalized and mean-ratio.", "",
+        f"| {'Shape':30s} | max norm_err | tol (max) | mean_ratio | tol (mean) | ulps | ref_max |",
+        f"|{'-'*32}|{'-'*13}|{'-'*11}|{'-'*12}|{'-'*12}|{'-'*6}|{'-'*9}|"])
     for sk, tol in sorted(tolerances.items()):
-        ne = tol.get("cuda_normalized_err", tol.get("cuda_worst_abs", 0))
-        tn = tol.get("tolerance_normalized", tol.get("max_abs_err", 0))
+        ne = tol.get("cuda_normalized_err", 0)
+        tn = tol.get("tolerance_normalized", 0)
+        mr = tol.get("cuda_mean_ratio", 0)
+        tm = tol.get("tolerance_mean_ratio", 0)
         ulps = tol.get("cuda_ulps", 0)
         rm = tol.get("ref_abs_max", 0)
-        lines.append(f"| {sk:30s} | {ne:9.2e} | {tn:9.2e} | {ulps:9.1f} | {rm:7.1f} |")
+        lines.append(f"| {sk:30s} | {ne:11.4e} | {tn:9.4e} | {mr:10.4e} | {tm:10.4e} | {ulps:4.1f} | {rm:7.1f} |")
 
     text = "\n".join(lines) + "\n"
     (base_dir() / "BASELINE.md").write_text(text)
@@ -505,7 +538,18 @@ def step_finalize():
         "gpu_model": gm, "records": all_records
     }, indent=2))
 
-    print(f"Wrote BASELINE.md and baseline_runs.json")
+    # Per-model MANIFEST.sha256 for frozen baselines
+    import hashlib
+    manifest_lines = []
+    for fname in ["tolerances.json", "peak.json", "cuda_timing.json",
+                   "ref_timing.json", "compiled_timing.json", "baseline_runs.json"]:
+        p = base_dir() / fname
+        if p.exists():
+            sha = hashlib.sha256(p.read_bytes()).hexdigest()
+            manifest_lines.append(f"{sha}  {fname}")
+    (base_dir() / "MANIFEST.sha256").write_text("\n".join(manifest_lines) + "\n")
+
+    print(f"Wrote BASELINE.md, baseline_runs.json, MANIFEST.sha256")
 
 
 if __name__ == "__main__":

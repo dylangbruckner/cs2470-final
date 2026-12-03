@@ -1,0 +1,584 @@
+diff --git a/cluster/worker.sh b/cluster/worker.sh
+index dab4e8d..111ba41 100755
+--- a/cluster/worker.sh
++++ b/cluster/worker.sh
+@@ -36,6 +36,9 @@ echo "idle" > "$WORKER_STATE_FILE"
+ 
+ SUCCESSOR_SUBMITTED=false
+ SUCCESSOR_ID=""
++IDLE_SINCE=$JOB_START
++IDLE_TIMEOUT=$((3 * 3600))  # Exit after 3h idle
++STOP_FILE="$WORKER_DIR/STOP"
+ 
+ log() { echo "$(date -Iseconds) $*" >> "$LOG"; }
+ log "Worker starting: gpu=$GPU_MODEL node=$NODE job=$SLURM_JOB"
+@@ -142,28 +145,29 @@ trap "kill $HB_PID 2>/dev/null; wait $HB_PID 2>/dev/null" EXIT
+ while true; do
+     remaining=$(time_remaining)
+ 
++    # Check STOP file
++    if [ -f "$STOP_FILE" ]; then
++        log "STOP file detected, exiting"
++        rm -f "$STOP_FILE"
++        break
++    fi
++
+     # Submit successor early (3h before limit) so it queues while we work
+     if [ "$remaining" -lt "$SUCCESSOR_LEAD_TIME" ] && [ "$SUCCESSOR_SUBMITTED" = false ]; then
+         submit_successor
+     fi
+ 
+-    # If successor is running, finish current job then exit (avoid holding 2 GPUs long)
++    # If successor is running, exit immediately (we're between jobs here)
+     if [ "$SUCCESSOR_SUBMITTED" = true ] && check_successor_running; then
+-        log "Successor $SUCCESSOR_ID is running. Finishing current work and exiting."
+-        # Don't claim any new jobs; break after current job (if any) finishes
+-        # If idle, break immediately
+-        local_state=$(cat "$WORKER_STATE_FILE" 2>/dev/null || echo "idle")
+-        if [ "$local_state" = "idle" ]; then
+-            log "Idle. Handing off to successor $SUCCESSOR_ID on $(squeue -h -j $SUCCESSOR_ID -o '%N' 2>/dev/null || echo unknown)"
+-            break
+-        fi
+-        # If running a job, the loop will finish it and then break on next iteration
++        local succ_node
++        succ_node=$(squeue -h -j "$SUCCESSOR_ID" -o '%N' 2>/dev/null || echo unknown)
++        log "Successor $SUCCESSOR_ID running on $succ_node. Handing off."
++        break
+     fi
+ 
+     # Hard cutoff: stop claiming near time limit
+     if [ "$remaining" -lt "$CLAIM_CUTOFF" ]; then
+         log "Time limit approaching (${remaining}s left), stopping claims"
+-        # Last-resort successor if not already submitted
+         submit_successor
+         break
+     fi
+@@ -172,6 +176,13 @@ while true; do
+     job_file=$(ls -1tr "$QUEUE/pending/"*.job 2>/dev/null | head -1 || true)
+ 
+     if [ -z "$job_file" ]; then
++        # Idle timeout: exit after 3h idle to release GPU
++        local now_epoch
++        now_epoch=$(date +%s)
++        if [ $((now_epoch - IDLE_SINCE)) -gt "$IDLE_TIMEOUT" ]; then
++            log "Idle for ${IDLE_TIMEOUT}s, exiting to release GPU"
++            break
++        fi
+         write_heartbeat
+         sleep 5
+         continue
+@@ -246,6 +257,7 @@ EOFJ
+     log "Job $base finished: state=$state exit=$exit_code"
+ 
+     echo "idle" > "$WORKER_STATE_FILE"
++    IDLE_SINCE=$(date +%s)
+     write_heartbeat
+ done
+ 
+diff --git a/harness/MANIFEST.sha256 b/harness/MANIFEST.sha256
+index 5531d5d..2809e0e 100644
+--- a/harness/MANIFEST.sha256
++++ b/harness/MANIFEST.sha256
+@@ -4,4 +4,3 @@ ac6050ad5fd9360390becfc44e51b693915225563c1929ad6a680eca2da159e8  check.py
+ 09aaa803eb85dcc7373c357845ed4e5d06226d28c419f9b29e51441dcb8b590c  bench.py
+ aee2c8db0fa9a3c2a338a0768e17500186cf05e190bdadd4f62e83c59029e0b4  roofline.py
+ 3af533bd9b60ea782198b4126be09bf17a3f67e5d9992dd0d28b71b199c83f3c  gpus.yaml
+-d1ef7d3b23482177323b3f7fd6081fb2230f9198e85795ffc2a670eccabd0c3e  tolerances.json
+diff --git a/harness/check.py b/harness/check.py
+index 2e57960..5cf4e02 100644
+--- a/harness/check.py
++++ b/harness/check.py
+@@ -66,21 +66,30 @@ def load_shapes():
+ 
+ 
+ def load_tolerances(gpu_model, allow_missing=False):
+-    """Load tolerances for the given GPU model. Hard error if missing."""
+-    tol_path = HARNESS_DIR / "tolerances.json"
++    """Load tolerances from results/baselines/<gpu_model>/tolerances.json."""
++    model_key = gpu_model.replace(" ", "_")
++    tol_path = RESULTS_DIR / "baselines" / model_key / "tolerances.json"
+     if not tol_path.exists():
+         if allow_missing:
+             return None
+         print(f"ERROR: {tol_path} not found. Run 'python -u scripts/run_baselines.py tolerances' first.")
+         sys.exit(1)
++    # Verify per-model MANIFEST if present
++    manifest_path = RESULTS_DIR / "baselines" / model_key / "MANIFEST.sha256"
++    if manifest_path.exists():
++        import hashlib as _h
++        for line in manifest_path.read_text().strip().split("\n"):
++            if not line.strip():
++                continue
++            sha, path = line.strip().split("  ", 1)
++            full = RESULTS_DIR / "baselines" / model_key / path
++            if full.exists():
++                actual = _h.sha256(full.read_bytes()).hexdigest()
++                if actual != sha:
++                    print(f"ERROR: {model_key}/{path} hash mismatch (baseline tampered?)")
++                    sys.exit(1)
+     with open(tol_path) as f:
+-        tols = json.load(f)
+-    model_key = gpu_model.replace(" ", "_")
+-    result = tols.get(model_key)
+-    if result is None and not allow_missing:
+-        print(f"ERROR: No tolerances for {gpu_model} in {tol_path}. Run baselines first.")
+-        sys.exit(1)
+-    return result
++        return json.load(f)
+ 
+ 
+ def get_gpu_model():
+@@ -102,11 +111,9 @@ def make_inputs(B, D, L, N, dtype, device="cuda", seed=42):
+ 
+ 
+ def run_ref(u, delta, A, B_mat, C, D_vec, z, delta_bias):
+-    from mamba_ssm.ops.selective_scan_interface import selective_scan_ref
+-    return selective_scan_ref(
+-        u.float(), delta.float(), A, B_mat.float(), C.float(), D_vec,
+-        z=z.float(), delta_bias=delta_bias, delta_softplus=True
+-    )
++    """Chunked FP32 reference oracle — works on all shapes."""
++    from harness.ref import run_ref_fp32
++    return run_ref_fp32(u, delta, A, B_mat, C, D_vec, z, delta_bias)
+ 
+ 
+ def run_cuda(u, delta, A, B_mat, C, D_vec, z, delta_bias):
+@@ -146,30 +153,39 @@ def check_one(shape, impl_fn, tolerances, seed, is_cuda=False):
+         return False, {"error": f"shape mismatch: {out_impl.shape} vs {out_ref.shape}"}
+ 
+     # Compute errors
+-    diff = (out_impl.float() - out_ref.float()).abs()
++    ref_f = out_ref.float()
++    impl_f = out_impl.float()
++    diff = (impl_f - ref_f).abs()
++    ref_abs_max = ref_f.abs().max().item()
+     max_abs_err = diff.max().item()
+-    ref_scale = out_ref.float().abs().clamp(min=1.0)
+-    max_rel_err = (diff / ref_scale).max().item()
++    normalized_err = max_abs_err / max(ref_abs_max, 1e-30)
++    mean_ratio = diff.mean().item() / max(ref_f.abs().mean().item(), 1e-30)
+ 
+     details = {
+         "max_abs_err": max_abs_err,
+-        "max_rel_err": max_rel_err,
+-        "output_abs_max": out_ref.float().abs().max().item(),
++        "normalized_err": normalized_err,
++        "mean_ratio": mean_ratio,
++        "output_abs_max": ref_abs_max,
+     }
+ 
+-    # Also compare against CUDA output if this is a Triton impl
++    # Compare against CUDA output if this is a Triton impl
+     if not is_cuda:
+         out_cuda = run_cuda(*inputs)
+-        diff_vs_cuda = (out_impl.float() - out_cuda.float()).abs()
++        diff_vs_cuda = (impl_f - out_cuda.float()).abs()
+         details["max_abs_err_vs_cuda"] = diff_vs_cuda.max().item()
+ 
+-    # Check tolerances
++    # Check tolerances: both max-normalized and mean-ratio must pass
+     if tolerances:
+         shape_key = f"B{B}_D{D}_L{L}_N{N}"
+-        tol = tolerances.get(shape_key, tolerances.get("default", {}))
+-        max_allowed = tol.get("max_abs_err", float("inf"))
+-        if max_abs_err > max_allowed:
+-            details["error"] = f"abs_err {max_abs_err:.6e} > tolerance {max_allowed:.6e}"
++        tol = tolerances.get(shape_key, {})
++        tol_norm = tol.get("tolerance_normalized", float("inf"))
++        tol_mean = tol.get("tolerance_mean_ratio", float("inf"))
++
++        if normalized_err > tol_norm:
++            details["error"] = f"normalized_err {normalized_err:.4e} > tolerance {tol_norm:.4e}"
++            return False, details
++        if mean_ratio > tol_mean:
++            details["error"] = f"mean_ratio {mean_ratio:.4e} > tolerance {tol_mean:.4e}"
+             return False, details
+ 
+     return True, details
+diff --git a/harness/tolerances.json b/harness/tolerances.json
+deleted file mode 100644
+index 9d9f1d1..0000000
+--- a/harness/tolerances.json
++++ /dev/null
+@@ -1,193 +0,0 @@
+-{
+-  "NVIDIA_A10G": {
+-    "B1_D1536_L512_N16": {
+-      "cuda_normalized_err": 0.0026247841,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 0.96603394,
+-      "cuda_ulps": 0.34,
+-      "ref_abs_max": 408.3963
+-    },
+-    "B8_D1536_L512_N16": {
+-      "cuda_normalized_err": 0.002923336,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 0.92626953,
+-      "cuda_ulps": 0.37,
+-      "ref_abs_max": 508.6093
+-    },
+-    "B1_D1536_L2048_N16": {
+-      "cuda_normalized_err": 0.0031444929,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 1.9072876,
+-      "cuda_ulps": 0.4,
+-      "ref_abs_max": 676.514
+-    },
+-    "B8_D1536_L2048_N16": {
+-      "cuda_normalized_err": 0.0029918994,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 1.97979736,
+-      "cuda_ulps": 0.38,
+-      "ref_abs_max": 773.1665
+-    },
+-    "B1_D1536_L8192_N16": {
+-      "cuda_normalized_err": 0.0026880283,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 2.03979492,
+-      "cuda_ulps": 0.34,
+-      "ref_abs_max": 983.5857
+-    },
+-    "B8_D1536_L8192_N16": {
+-      "cuda_normalized_err": 0.0026398139,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 3.70715332,
+-      "cuda_ulps": 0.34,
+-      "ref_abs_max": 1628.7841
+-    },
+-    "B1_D2048_L512_N16": {
+-      "cuda_normalized_err": 0.0026413437,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 0.78652954,
+-      "cuda_ulps": 0.34,
+-      "ref_abs_max": 322.5396
+-    },
+-    "B8_D2048_L512_N16": {
+-      "cuda_normalized_err": 0.0028472416,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 1.85028076,
+-      "cuda_ulps": 0.36,
+-      "ref_abs_max": 752.5991
+-    },
+-    "B1_D2048_L2048_N16": {
+-      "cuda_normalized_err": 0.0035837765,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 3.06091309,
+-      "cuda_ulps": 0.46,
+-      "ref_abs_max": 1427.0609
+-    },
+-    "B8_D2048_L2048_N16": {
+-      "cuda_normalized_err": 0.0030122234,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 1.9854126,
+-      "cuda_ulps": 0.39,
+-      "ref_abs_max": 1089.1008
+-    },
+-    "B1_D2048_L8192_N16": {
+-      "cuda_normalized_err": 0.0030152854,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 2.67944336,
+-      "cuda_ulps": 0.39,
+-      "ref_abs_max": 1317.3206
+-    },
+-    "B8_D2048_L8192_N16": {
+-      "cuda_normalized_err": 0.0028771983,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 3.96166992,
+-      "cuda_ulps": 0.37,
+-      "ref_abs_max": 2060.5728
+-    },
+-    "B1_D4096_L512_N16": {
+-      "cuda_normalized_err": 0.0030578511,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 0.97659302,
+-      "cuda_ulps": 0.39,
+-      "ref_abs_max": 438.0448
+-    },
+-    "B8_D4096_L512_N16": {
+-      "cuda_normalized_err": 0.0035099843,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 1.94433594,
+-      "cuda_ulps": 0.45,
+-      "ref_abs_max": 589.4668
+-    },
+-    "B1_D4096_L2048_N16": {
+-      "cuda_normalized_err": 0.0025388355,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 2.79577637,
+-      "cuda_ulps": 0.32,
+-      "ref_abs_max": 1101.2042
+-    },
+-    "B8_D4096_L2048_N16": {
+-      "cuda_normalized_err": 0.0036251502,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 3.81433105,
+-      "cuda_ulps": 0.46,
+-      "ref_abs_max": 1052.1857
+-    },
+-    "B1_D4096_L8192_N16": {
+-      "cuda_normalized_err": 0.0023943198,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 3.20361328,
+-      "cuda_ulps": 0.31,
+-      "ref_abs_max": 1953.277
+-    },
+-    "B8_D4096_L8192_N16": {
+-      "cuda_normalized_err": 0.0024521209,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 4.05224609,
+-      "cuda_ulps": 0.31,
+-      "ref_abs_max": 2032.8843
+-    },
+-    "B1_D5120_L512_N16": {
+-      "cuda_normalized_err": 0.0030579846,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 0.9715271,
+-      "cuda_ulps": 0.39,
+-      "ref_abs_max": 419.7579
+-    },
+-    "B8_D5120_L512_N16": {
+-      "cuda_normalized_err": 0.0024413646,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 1.69055176,
+-      "cuda_ulps": 0.31,
+-      "ref_abs_max": 709.2412
+-    },
+-    "B1_D5120_L2048_N16": {
+-      "cuda_normalized_err": 0.0033978368,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 1.91558838,
+-      "cuda_ulps": 0.43,
+-      "ref_abs_max": 871.8397
+-    },
+-    "B8_D5120_L2048_N16": {
+-      "cuda_normalized_err": 0.0026310343,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 1.99597168,
+-      "cuda_ulps": 0.34,
+-      "ref_abs_max": 967.2033
+-    },
+-    "B1_D5120_L8192_N16": {
+-      "cuda_normalized_err": 0.0031296149,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 3.95080566,
+-      "cuda_ulps": 0.4,
+-      "ref_abs_max": 1486.7075
+-    },
+-    "B8_D5120_L8192_N16": {
+-      "cuda_normalized_err": 0.0027688791,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 7.58374023,
+-      "cuda_ulps": 0.35,
+-      "ref_abs_max": 2771.4243
+-    },
+-    "B8_D2048_L2048_N32": {
+-      "cuda_normalized_err": 0.0026634213,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 2.00042725,
+-      "cuda_ulps": 0.34,
+-      "ref_abs_max": 1006.4966
+-    },
+-    "B8_D2048_L2048_N64": {
+-      "cuda_normalized_err": 0.003030795,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 3.40893555,
+-      "cuda_ulps": 0.39,
+-      "ref_abs_max": 1281.6708
+-    },
+-    "B8_D2048_L2048_N128": {
+-      "cuda_normalized_err": 0.0032124637,
+-      "tolerance_normalized": 0.03125,
+-      "cuda_abs_err": 3.91894531,
+-      "cuda_ulps": 0.41,
+-      "ref_abs_max": 1734.9629
+-    }
+-  }
+-}
+\ No newline at end of file
+diff --git a/scripts/run_baselines.py b/scripts/run_baselines.py
+index 23e3ea1..bda546d 100644
+--- a/scripts/run_baselines.py
++++ b/scripts/run_baselines.py
+@@ -153,43 +153,50 @@ def step_tolerances():
+         worst_normalized = 0.0
+         worst_abs = 0.0
+         worst_ulps = 0.0
++        worst_mean_ratio = 0.0
+         ref_max = 0.0
+         for seed in [42, 123, 7, 999, 314]:
+             inputs = make_inputs(B, D, L, N, seed=seed)
+             out_ref = run_ref_fp32(*inputs)
+             out_cuda = run_cuda(*inputs)
+ 
+-            ref_abs_max = out_ref.float().abs().max().item()
++            ref_f = out_ref.float()
++            cuda_f = out_cuda.float()
++            ref_abs_max = ref_f.abs().max().item()
+             ref_max = max(ref_max, ref_abs_max)
+-            diff = (out_cuda.float() - out_ref.float()).abs()
++            diff = (cuda_f - ref_f).abs()
++
+             abs_err = diff.max().item()
+             normalized = abs_err / max(ref_abs_max, 1e-30)
+             ulps = abs_err / bf16_ulp(ref_abs_max)
++            mean_ratio = diff.mean().item() / max(ref_f.abs().mean().item(), 1e-30)
+ 
+             worst_normalized = max(worst_normalized, normalized)
+             worst_abs = max(worst_abs, abs_err)
+             worst_ulps = max(worst_ulps, ulps)
+-            del inputs, out_ref, out_cuda, diff
++            worst_mean_ratio = max(worst_mean_ratio, mean_ratio)
++            del inputs, out_ref, out_cuda, diff, ref_f, cuda_f
+ 
+-        # Tolerance = 2× worst normalized, floor of 4 BF16 ULPs at output scale
+-        floor_ulps = 4
+-        floor_normalized = floor_ulps * bf16_ulp(ref_max) / max(ref_max, 1e-30)
+-        tol_normalized = max(worst_normalized * 2, floor_normalized)
++        # Tolerance = max(2× worst normalized, 2^-8 ≈ 3.9e-3)
++        FLOOR = 2**-8  # 1 BF16 ULP in relative terms
++        tol_normalized = max(worst_normalized * 2, FLOOR)
++        tol_mean_ratio = max(worst_mean_ratio * 2, FLOOR)
+ 
+         tolerances[sk] = {
+             "cuda_normalized_err": round(worst_normalized, 10),
+             "tolerance_normalized": round(tol_normalized, 10),
++            "cuda_mean_ratio": round(worst_mean_ratio, 10),
++            "tolerance_mean_ratio": round(tol_mean_ratio, 10),
+             "cuda_abs_err": round(worst_abs, 8),
+             "cuda_ulps": round(worst_ulps, 2),
+             "ref_abs_max": round(ref_max, 4),
+         }
+-        print(f"  {sk}: norm_err={worst_normalized:.6e} tol={tol_normalized:.6e} "
++        print(f"  {sk}: norm={worst_normalized:.4e} mean={worst_mean_ratio:.4e} "
++              f"tol_max={tol_normalized:.4e} tol_mean={tol_mean_ratio:.4e} "
+               f"ulps={worst_ulps:.1f} ref_max={ref_max:.1f}")
+ 
+-    tol_path = HARNESS_DIR / "tolerances.json"
+-    all_tols = json.loads(tol_path.read_text()) if tol_path.exists() else {}
+-    all_tols[gk] = tolerances
+-    tol_path.write_text(json.dumps(all_tols, indent=2))
++    tol_path = base_dir() / "tolerances.json"
++    tol_path.write_text(json.dumps(tolerances, indent=2))
+     print(f"Wrote {tol_path}")
+ 
+ 
+@@ -393,10 +400,10 @@ def step_finalize():
+         if p.exists():
+             all_records.extend(json.loads(p.read_text()))
+ 
+-    tol_path = HARNESS_DIR / "tolerances.json"
++    tol_path = base_dir() / "tolerances.json"
+     tolerances = {}
+     if tol_path.exists():
+-        tolerances = json.loads(tol_path.read_text()).get(gk, {})
++        tolerances = json.loads(tol_path.read_text())
+ 
+     seen = set()
+     shape_keys = []
+@@ -406,12 +413,8 @@ def step_finalize():
+             shape_keys.append(sk)
+             seen.add(sk)
+ 
+-    # Parse shape params from shape_key
++    import re
+     def parse_sk(sk):
+-        parts = {p.split("_")[0] if "_" not in p else p[0]: int(p.split("_")[-1] if "_" in p else p[1:])
+-                 for p in sk.split("_") if p[0] in "BDLN"}
+-        # Simpler approach
+-        import re
+         m = re.match(r'B(\d+)_D(\d+)_L(\d+)_N(\d+)', sk)
+         return int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))
+ 
+@@ -475,27 +478,57 @@ def step_finalize():
+         row += f" {cuda_gbps_val:9.1f} | {pct_bw:4.1f}% | {gflops:12.1f} | {pct_fp32:5.2f}% | {ai:4.1f} | {bound:8s} |"
+         lines.append(row)
+ 
+-    lines.extend(["", "## Noise bands", "",
+-        "Within-job CV from 5 trials × 50 reps. Cross-node pending (single node so far).", "",
+-        f"| {'Shape':30s} | Within-job CV | Noise band |",
+-        f"|{'-'*32}|{'-'*15}|{'-'*12}|"])
++    # Load node2 timing if available for cross-node noise
++    node2_path = base_dir() / "cuda_timing_node2.json"
++    node2_recs = json.loads(node2_path.read_text()) if node2_path.exists() else []
++    has_cross_node = len(node2_recs) > 0
++
++    if has_cross_node:
++        lines.extend(["", "## Noise bands", "",
++            "Within-job CV + cross-node CV from 2 nodes. noise_band = max(2%, 2 × cross_node_CV).", "",
++            f"| {'Shape':30s} | Within CV | Cross-node CV | Noise band |",
++            f"|{'-'*32}|{'-'*11}|{'-'*15}|{'-'*12}|"])
++    else:
++        lines.extend(["", "## Noise bands", "",
++            "Within-job CV from 5 trials × 50 reps. Cross-node pending.", "",
++            f"| {'Shape':30s} | Within-job CV | Noise band |",
++            f"|{'-'*32}|{'-'*15}|{'-'*12}|"])
+ 
+     for sk in shape_keys:
+         cuda_recs = [r for r in all_records if r["shape_key"] == sk and r["impl"] == "cuda" and r.get("cv") is not None]
+-        if cuda_recs:
+-            cv = cuda_recs[0]["cv"]
+-            band = max(0.02, 2 * cv)
+-            lines.append(f"| {sk:30s} | {cv:13.4f} | {band:10.2%} |")
+-
+-    lines.extend(["", "## Tolerances (normalized: max_abs_err / max|ref|)", "",
+-        f"| {'Shape':30s} | norm_err  | tolerance | BF16 ulps | ref_max |",
+-        f"|{'-'*32}|{'-'*11}|{'-'*11}|{'-'*11}|{'-'*9}|"])
++        if not cuda_recs:
++            continue
++        within_cv = cuda_recs[0]["cv"]
++
++        if has_cross_node:
++            # Cross-node CV: compare medians across nodes
++            node1_med = cuda_recs[0]["median_us"]
++            n2_match = [r for r in node2_recs if r["shape_key"] == sk and r["impl"] == "cuda"]
++            if n2_match and n2_match[0].get("median_us"):
++                node2_med = n2_match[0]["median_us"]
++                mean_med = (node1_med + node2_med) / 2
++                cross_cv = abs(node1_med - node2_med) / mean_med if mean_med > 0 else 0
++                band = max(0.02, 2 * cross_cv)
++                lines.append(f"| {sk:30s} | {within_cv:9.4f} | {cross_cv:13.4f} | {band:10.2%} |")
++            else:
++                band = max(0.02, 2 * within_cv)
++                lines.append(f"| {sk:30s} | {within_cv:9.4f} | {'pending':>13s} | {band:10.2%} |")
++        else:
++            band = max(0.02, 2 * within_cv)
++            lines.append(f"| {sk:30s} | {within_cv:13.4f} | {band:10.2%} |")
++
++    lines.extend(["", "## Tolerances (per-shape, floor = 2^-8 ≈ 3.9e-3)", "",
++        "Two criteria must both pass: max-normalized and mean-ratio.", "",
++        f"| {'Shape':30s} | max norm_err | tol (max) | mean_ratio | tol (mean) | ulps | ref_max |",
++        f"|{'-'*32}|{'-'*13}|{'-'*11}|{'-'*12}|{'-'*12}|{'-'*6}|{'-'*9}|"])
+     for sk, tol in sorted(tolerances.items()):
+-        ne = tol.get("cuda_normalized_err", tol.get("cuda_worst_abs", 0))
+-        tn = tol.get("tolerance_normalized", tol.get("max_abs_err", 0))
++        ne = tol.get("cuda_normalized_err", 0)
++        tn = tol.get("tolerance_normalized", 0)
++        mr = tol.get("cuda_mean_ratio", 0)
++        tm = tol.get("tolerance_mean_ratio", 0)
+         ulps = tol.get("cuda_ulps", 0)
+         rm = tol.get("ref_abs_max", 0)
+-        lines.append(f"| {sk:30s} | {ne:9.2e} | {tn:9.2e} | {ulps:9.1f} | {rm:7.1f} |")
++        lines.append(f"| {sk:30s} | {ne:11.4e} | {tn:9.4e} | {mr:10.4e} | {tm:10.4e} | {ulps:4.1f} | {rm:7.1f} |")
+ 
+     text = "\n".join(lines) + "\n"
+     (base_dir() / "BASELINE.md").write_text(text)
+@@ -505,7 +538,18 @@ def step_finalize():
+         "gpu_model": gm, "records": all_records
+     }, indent=2))
+ 
+-    print(f"Wrote BASELINE.md and baseline_runs.json")
++    # Per-model MANIFEST.sha256 for frozen baselines
++    import hashlib
++    manifest_lines = []
++    for fname in ["tolerances.json", "peak.json", "cuda_timing.json",
++                   "ref_timing.json", "compiled_timing.json", "baseline_runs.json"]:
++        p = base_dir() / fname
++        if p.exists():
++            sha = hashlib.sha256(p.read_bytes()).hexdigest()
++            manifest_lines.append(f"{sha}  {fname}")
++    (base_dir() / "MANIFEST.sha256").write_text("\n".join(manifest_lines) + "\n")
++
++    print(f"Wrote BASELINE.md, baseline_runs.json, MANIFEST.sha256")
+ 
+ 
+ if __name__ == "__main__":

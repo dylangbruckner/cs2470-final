@@ -36,6 +36,9 @@ echo "idle" > "$WORKER_STATE_FILE"
 
 SUCCESSOR_SUBMITTED=false
 SUCCESSOR_ID=""
+IDLE_SINCE=$JOB_START
+IDLE_TIMEOUT=$((3 * 3600))  # Exit after 3h idle
+STOP_FILE="$WORKER_DIR/STOP"
 
 log() { echo "$(date -Iseconds) $*" >> "$LOG"; }
 log "Worker starting: gpu=$GPU_MODEL node=$NODE job=$SLURM_JOB"
@@ -142,28 +145,29 @@ trap "kill $HB_PID 2>/dev/null; wait $HB_PID 2>/dev/null" EXIT
 while true; do
     remaining=$(time_remaining)
 
+    # Check STOP file
+    if [ -f "$STOP_FILE" ]; then
+        log "STOP file detected, exiting"
+        rm -f "$STOP_FILE"
+        break
+    fi
+
     # Submit successor early (3h before limit) so it queues while we work
     if [ "$remaining" -lt "$SUCCESSOR_LEAD_TIME" ] && [ "$SUCCESSOR_SUBMITTED" = false ]; then
         submit_successor
     fi
 
-    # If successor is running, finish current job then exit (avoid holding 2 GPUs long)
+    # If successor is running, exit immediately (we're between jobs here)
     if [ "$SUCCESSOR_SUBMITTED" = true ] && check_successor_running; then
-        log "Successor $SUCCESSOR_ID is running. Finishing current work and exiting."
-        # Don't claim any new jobs; break after current job (if any) finishes
-        # If idle, break immediately
-        local_state=$(cat "$WORKER_STATE_FILE" 2>/dev/null || echo "idle")
-        if [ "$local_state" = "idle" ]; then
-            log "Idle. Handing off to successor $SUCCESSOR_ID on $(squeue -h -j $SUCCESSOR_ID -o '%N' 2>/dev/null || echo unknown)"
-            break
-        fi
-        # If running a job, the loop will finish it and then break on next iteration
+        local succ_node
+        succ_node=$(squeue -h -j "$SUCCESSOR_ID" -o '%N' 2>/dev/null || echo unknown)
+        log "Successor $SUCCESSOR_ID running on $succ_node. Handing off."
+        break
     fi
 
     # Hard cutoff: stop claiming near time limit
     if [ "$remaining" -lt "$CLAIM_CUTOFF" ]; then
         log "Time limit approaching (${remaining}s left), stopping claims"
-        # Last-resort successor if not already submitted
         submit_successor
         break
     fi
@@ -172,6 +176,13 @@ while true; do
     job_file=$(ls -1tr "$QUEUE/pending/"*.job 2>/dev/null | head -1 || true)
 
     if [ -z "$job_file" ]; then
+        # Idle timeout: exit after 3h idle to release GPU
+        local now_epoch
+        now_epoch=$(date +%s)
+        if [ $((now_epoch - IDLE_SINCE)) -gt "$IDLE_TIMEOUT" ]; then
+            log "Idle for ${IDLE_TIMEOUT}s, exiting to release GPU"
+            break
+        fi
         write_heartbeat
         sleep 5
         continue
@@ -246,6 +257,7 @@ EOFJ
     log "Job $base finished: state=$state exit=$exit_code"
 
     echo "idle" > "$WORKER_STATE_FILE"
+    IDLE_SINCE=$(date +%s)
     write_heartbeat
 done
 

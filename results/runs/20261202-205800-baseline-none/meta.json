@@ -1,0 +1,9 @@
+{
+  "run_id": "20261202-205800-baseline-none",
+  "kind": "baseline",
+  "exp_id": "none",
+  "cmd": "python -u scripts/run_baselines.py tolerances",
+  "git_sha": "99a87109d628fb3369a64ee3522dcf84ab209387",
+  "dirty": true,
+  "submit_time": "2026-12-02T20:58:15-05:00"
+}
