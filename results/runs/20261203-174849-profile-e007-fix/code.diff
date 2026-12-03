@@ -1,0 +1,186 @@
+diff --git a/results/DECISIONS.md b/results/DECISIONS.md
+index 4b13593..056a31c 100644
+--- a/results/DECISIONS.md
++++ b/results/DECISIONS.md
+@@ -101,6 +101,20 @@ Tolerances stored per-shape in results/baselines/<gpu_model>/tolerances.json (fr
+ **Alternatives considered:** Unlocking harness to add the elif branch (rejected: requires human review cycle, risk to locked baseline). Skipping bench in referee (rejected: G6 must include performance gate).  
+ **Consequences:** Referee bench works via `--impl`. If harness is ever re-opened, add `elif args.best:` branch to bench.py. Any new script that calls `bench.py --best` will fail — use the leaderboard resolution pattern instead.
+ 
++## ADR-014: Profiling captured autotune trial launches, not selected config
++**Date:** 2026-12-03  
++**Context:** `profile.sh` ran ncu with `--launch-skip 5 --launch-count 1` on `bench.py --profile-only`, which runs 10 kernel calls. For autotuned Triton kernels, those 10 calls include autotuning trial launches — each candidate config is launched and timed. With `--launch-skip 5`, ncu captured the 6th kernel launch, which was an autotuning trial, not the final selected config. Evidence: e012's ncu profile showed the v007 fallback config (NB=BLOCK_N, BLOCK_L=128, num_warps=1) while bench.py's autotuner selected NB=4, BLOCK_L=256 — the profile and bench measured different code paths.  
++**Affected profiles:** Every autotuned Triton kernel profiled since e002 (e002, e003, e004, e006, e007, e012). The CUDA reference profiles are unaffected (no autotuning). **Bench timings are unaffected** — bench.py completes autotuning before timing.  
++**Decision:** New `scripts/profile_driver.py` replaces `bench.py --profile-only` as the ncu target:
++1. Builds inputs for a specified shape (not hardcoded B8_D2048_L2048_N16).
++2. Calls the kernel 10 times to complete autotuning.
++3. Prints `SELECTED_CONFIG: ...` (from Triton's `.best_config`) to stdout.
++4. Runs ONE call inside `torch.cuda.nvtx.range_push("profile")` / `range_pop()` with synchronize.
++
++`profile.sh` now runs ncu with `--nvtx --nvtx-include "profile/" --launch-count 1` on `profile_driver.py` instead of `bench.py --profile-only`. This guarantees ncu captures the post-autotune kernel with the selected config. The selected config is prepended to the summary .md.  
++**Alternatives considered:** Increasing `--launch-skip` to skip all trial launches (rejected: number of trials varies by config count and shape, fragile). Using `--kernel-name` regex (rejected: all configs produce the same kernel name).  
++**Consequences:** All future profiles capture the correct config. Past profiles must be re-run to get accurate data. `profile_cuda_ref.sh` also updated for consistency (uses profile_driver.py with "cuda" impl). No harness files modified.
++
+ ## ADR-008: Shape set
+ **Date:** 2026-12-02  
+ **Context:** Need to cover the range of real Mamba model dimensions while keeping the benchmark tractable.  
+diff --git a/results/agent_logs/loop_20261203-1506.log b/results/agent_logs/loop_20261203-1506.log
+index f5f7bc6..d7297de 100644
+--- a/results/agent_logs/loop_20261203-1506.log
++++ b/results/agent_logs/loop_20261203-1506.log
+@@ -42,3 +42,26 @@ Worker job 28109: state=R
+ [2026-12-03T17:42:33-05:00] REFEREE G6: PASSED
+ Results pulled to results/runs/
+ Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (617 rows, 43 columns)
++[main 1373d86] loop iter 3: e012: accepted
++ 17 files changed, 15984 insertions(+)
++ create mode 100644 results/runs/20261203-173104-check-referee/cmd.sh
++ create mode 100644 results/runs/20261203-173104-check-referee/code.diff
++ create mode 100644 results/runs/20261203-173104-check-referee/meta.json
++ create mode 100644 results/runs/20261203-173104-check-referee/status.json
++ create mode 100644 results/runs/20261203-173104-check-referee/stderr.log
++ create mode 100644 results/runs/20261203-173104-check-referee/stdout.log
++ create mode 100644 results/runs/20261203-173800-bench-referee/cmd.sh
++ create mode 100644 results/runs/20261203-173800-bench-referee/code.diff
++ create mode 100644 results/runs/20261203-173800-bench-referee/meta.json
++ create mode 100644 results/runs/20261203-173800-bench-referee/result.json
++ create mode 100644 results/runs/20261203-173800-bench-referee/status.json
++ create mode 100644 results/runs/20261203-173800-bench-referee/stderr.log
++ create mode 100644 results/runs/20261203-173800-bench-referee/stdout.log
++Checkpoint complete: loop iter 3: e012: accepted
++[2026-12-03T17:43:02-05:00] Iteration 3 complete: e012: accepted
++[2026-12-03T17:43:02-05:00] --- Iteration 4/15 ---
++Worker job 28109: state=R
++[2026-12-03T17:43:24-05:00] Waiting for worker to reach state R...
++[2026-12-03T17:43:41-05:00] Worker is RUNNING
++[2026-12-03T17:43:46-05:00] GPU model: NVIDIA A10G
++[2026-12-03T17:43:46-05:00] Starting agent iteration 4 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-174346.json)
+diff --git a/results/agent_logs/nohup.out b/results/agent_logs/nohup.out
+index b00fdb6..b8bfe80 100644
+--- a/results/agent_logs/nohup.out
++++ b/results/agent_logs/nohup.out
+@@ -55,3 +55,26 @@ Results pulled to results/runs/
+ [2026-12-03T17:42:33-05:00] REFEREE G6: PASSED
+ Results pulled to results/runs/
+ Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (617 rows, 43 columns)
++[main 1373d86] loop iter 3: e012: accepted
++ 17 files changed, 15984 insertions(+)
++ create mode 100644 results/runs/20261203-173104-check-referee/cmd.sh
++ create mode 100644 results/runs/20261203-173104-check-referee/code.diff
++ create mode 100644 results/runs/20261203-173104-check-referee/meta.json
++ create mode 100644 results/runs/20261203-173104-check-referee/status.json
++ create mode 100644 results/runs/20261203-173104-check-referee/stderr.log
++ create mode 100644 results/runs/20261203-173104-check-referee/stdout.log
++ create mode 100644 results/runs/20261203-173800-bench-referee/cmd.sh
++ create mode 100644 results/runs/20261203-173800-bench-referee/code.diff
++ create mode 100644 results/runs/20261203-173800-bench-referee/meta.json
++ create mode 100644 results/runs/20261203-173800-bench-referee/result.json
++ create mode 100644 results/runs/20261203-173800-bench-referee/status.json
++ create mode 100644 results/runs/20261203-173800-bench-referee/stderr.log
++ create mode 100644 results/runs/20261203-173800-bench-referee/stdout.log
++Checkpoint complete: loop iter 3: e012: accepted
++[2026-12-03T17:43:02-05:00] Iteration 3 complete: e012: accepted
++[2026-12-03T17:43:02-05:00] --- Iteration 4/15 ---
++Worker job 28109: state=R
++[2026-12-03T17:43:24-05:00] Waiting for worker to reach state R...
++[2026-12-03T17:43:41-05:00] Worker is RUNNING
++[2026-12-03T17:43:46-05:00] GPU model: NVIDIA A10G
++[2026-12-03T17:43:46-05:00] Starting agent iteration 4 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-174346.json)
+diff --git a/scripts/profile.sh b/scripts/profile.sh
+index d1a38ce..6e65ad2 100755
+--- a/scripts/profile.sh
++++ b/scripts/profile.sh
+@@ -3,8 +3,10 @@ set -euo pipefail
+ 
+ # Profiling script per PLAN.md §11
+ # Usage: profile.sh <impl> <shape> <tag>
+-
+-SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=15"
++#
++# Uses profile_driver.py to complete autotuning BEFORE ncu captures,
++# then profiles a single post-autotune call via NVTX range.
++# See ADR-014 for the bug this fixes.
+ 
+ if [[ $# -ne 3 ]]; then
+     echo "Usage: $0 <impl> <shape> <tag>" >&2
+@@ -23,12 +25,20 @@ mkdir -p "$OUT_DIR"
+ 
+ echo "==> Profiling impl=$impl shape=$shape tag=$tag -> $OUT_DIR"
+ 
+-# Run ncu profiling
++# Capture selected config (profile_driver.py prints it to stdout)
++# ncu inherits stdout, so we tee to get the config line later.
++LOG="$OUT_DIR/${tag}_driver.log"
++
+ $NCU --set full --import-source yes \
+     -k regex:selective_scan \
+-    --launch-skip 5 --launch-count 1 \
++    --nvtx --nvtx-include "profile/" \
++    --launch-count 1 \
+     -f -o "$OUT_DIR/$tag" \
+-    python harness/bench.py --profile-only --impl "$impl"
++    python scripts/profile_driver.py "$impl" "$shape" 2>&1 | tee "$LOG"
++
++# Extract selected config from driver log
++SELECTED_CONFIG=$(grep "^SELECTED_CONFIG:" "$LOG" || echo "SELECTED_CONFIG: unknown")
++echo "==> $SELECTED_CONFIG"
+ 
+ # Export details page to CSV
+ echo "==> Exporting details CSV"
+@@ -38,9 +48,17 @@ $NCU --import "$OUT_DIR/$tag.ncu-rep" --page details --csv > "$OUT_DIR/$tag.csv"
+ echo "==> Exporting raw CSV"
+ $NCU --import "$OUT_DIR/$tag.ncu-rep" --page raw --csv > "$OUT_DIR/${tag}_raw.csv"
+ 
+-# Summarize
++# Summarize — prepend selected config to summary
+ echo "==> Generating summary"
+ python scripts/summarize_ncu.py "$OUT_DIR/$tag.csv" "$OUT_DIR/$tag.summary.md" \
+-    --raw "$OUT_DIR/${tag}_raw.csv"
++    --raw "$OUT_DIR/${tag}_raw.csv" --shape "$shape"
++
++# Prepend selected config to summary
++{
++    echo "**$SELECTED_CONFIG**"
++    echo ""
++    cat "$OUT_DIR/$tag.summary.md"
++} > "$OUT_DIR/${tag}_summary_tmp.md"
++mv "$OUT_DIR/${tag}_summary_tmp.md" "$OUT_DIR/$tag.summary.md"
+ 
+ echo "==> Done: $OUT_DIR/$tag.summary.md"
+diff --git a/scripts/profile_cuda_ref.sh b/scripts/profile_cuda_ref.sh
+index d2c2cd0..ad09176 100755
+--- a/scripts/profile_cuda_ref.sh
++++ b/scripts/profile_cuda_ref.sh
+@@ -1,24 +1,28 @@
+ #!/bin/bash
+ set -euo pipefail
+ # Profile CUDA selective_scan kernel and export details + raw CSVs.
+-# Usage: profile_cuda_ref.sh <tag> [--shape B8_D2048_L2048_N16]
++# Usage: profile_cuda_ref.sh <tag> [<shape>]
+ # Runs inside $RUN_DIR (set by worker) or cwd.
++#
++# Uses profile_driver.py with NVTX range (consistent with profile.sh).
+ 
+ NCU=/usr/local/cuda-13.0/bin/ncu
+ OUT_DIR="${RUN_DIR:-.}/ncu"
+ mkdir -p "$OUT_DIR"
+ 
+-tag="${1:?Usage: profile_cuda_ref.sh <tag>}"
++tag="${1:?Usage: profile_cuda_ref.sh <tag> [<shape>]}"
+ shape="${2:-B8_D2048_L2048_N16}"
+ 
+ echo "==> CUDA profile: tag=$tag shape=$shape -> $OUT_DIR"
+ 
+-# Profile: bench.py --profile-only without --impl runs CUDA kernel
++LOG="$OUT_DIR/${tag}_driver.log"
++
+ $NCU --set full --import-source yes \
+     -k regex:selective_scan \
+-    --launch-skip 5 --launch-count 1 \
++    --nvtx --nvtx-include "profile/" \
++    --launch-count 1 \
+     -f -o "$OUT_DIR/$tag" \
+-    python harness/bench.py --profile-only
++    python scripts/profile_driver.py cuda "$shape" 2>&1 | tee "$LOG"
+ 
+ # Export details CSV
+ echo "==> Exporting details CSV"

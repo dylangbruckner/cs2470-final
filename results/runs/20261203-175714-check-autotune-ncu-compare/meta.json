@@ -1,0 +1,9 @@
+{
+  "run_id": "20261203-175714-check-autotune-ncu-compare",
+  "kind": "check",
+  "exp_id": "autotune-ncu-compare",
+  "cmd": "bash -c echo \"=== v004 B8_D2048_L2048_N16 ===\" && python scripts/profile_driver.py kernels/scan_v004.py B8_D2048_L2048_N16 && echo \"=== v007 B8_D2048_L2048_N16 ===\" && python scripts/profile_driver.py kernels/scan_v007.py B8_D2048_L2048_N16 && echo \"=== v012 B8_D2048_L2048_N16 ===\" && python scripts/profile_driver.py kernels/scan_v012.py B8_D2048_L2048_N16 && echo \"=== v012 B1_D2048_L512_N16 ===\" && python scripts/profile_driver.py kernels/scan_v012.py B1_D2048_L512_N16 && echo \"=== v012 B8_D2048_L2048_N128 ===\" && python scripts/profile_driver.py kernels/scan_v012.py B8_D2048_L2048_N128",
+  "git_sha": "222e6eba496708a6eb949f9718d94aff329e2414",
+  "dirty": true,
+  "submit_time": "2026-12-03T17:57:28-05:00"
+}

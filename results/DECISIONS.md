@@ -101,6 +101,21 @@ Tolerances stored per-shape in results/baselines/<gpu_model>/tolerances.json (fr
 **Alternatives considered:** Unlocking harness to add the elif branch (rejected: requires human review cycle, risk to locked baseline). Skipping bench in referee (rejected: G6 must include performance gate).  
 **Consequences:** Referee bench works via `--impl`. If harness is ever re-opened, add `elif args.best:` branch to bench.py. Any new script that calls `bench.py --best` will fail — use the leaderboard resolution pattern instead.
 
+## ADR-014: Profiling captured autotune trial launches, not selected config
+**Date:** 2026-12-03  
+**Context:** `profile.sh` ran ncu with `--launch-skip 5 --launch-count 1` on `bench.py --profile-only`, which runs 10 kernel calls. For autotuned Triton kernels, those 10 calls include autotuning trial launches — each candidate config is launched and timed. With `--launch-skip 5`, ncu captured the 6th kernel launch, which was an autotuning trial, not the final selected config. Evidence: e012's old ncu profile (run 20261203-172524-profile-e012) showed the v007 fallback config (NB=16=BLOCK_N, BLOCK_L=128, num_warps=1, 128 regs). After fixing with profile_driver.py, the same shape (B8_D2048_L2048_N16) profiles as NB=4, BLOCK_L=512, num_warps=1, 255 regs — a completely different code path (NB-blocked, not v007 fallback). The old profile captured an autotuning trial, not the winner.  
+**Affected profiles:** Every autotuned Triton kernel profiled since e002 (e002, e003, e004, e006, e007, e012). The CUDA reference profiles are unaffected (no autotuning). **Bench timings are unaffected** — bench.py completes autotuning before timing.  
+**Decision:** New `scripts/profile_driver.py` replaces `bench.py --profile-only` as the ncu target:
+1. Builds inputs for a specified shape (not hardcoded B8_D2048_L2048_N16).
+2. Calls the kernel 10 times to complete autotuning.
+3. Prints `SELECTED_CONFIG: ...` (from Triton's `.best_config`) to stdout.
+4. Runs ONE call inside `torch.cuda.nvtx.range_push("profile")` / `range_pop()` with synchronize.
+
+`profile.sh` now runs ncu with `--nvtx --nvtx-include "profile/" --launch-count 1` on `profile_driver.py` instead of `bench.py --profile-only`. This guarantees ncu captures the post-autotune kernel with the selected config. The selected config is prepended to the summary .md.  
+**Alternatives considered:** Increasing `--launch-skip` to skip all trial launches (rejected: number of trials varies by config count and shape, fragile). Using `--kernel-name` regex (rejected: all configs produce the same kernel name).  
+**ncu autotuner perturbation check (run 20261203-175714):** Ran profile_driver.py without ncu for all 5 (kernel, shape) pairs and compared SELECTED_CONFIG. 4 of 5 match exactly. One differs: v012 on B1_D2048_L512_N16 picks NB=16/BLOCK_L=64 (v007 fallback) under ncu but NB=4/BLOCK_L=512 (NB-blocked) without ncu. ncu's per-launch overhead (~43 passes × full metrics) changes the relative timings enough to flip the autotuner on this small shape (74 us kernel, 2048 programs). Larger shapes are unaffected. The ncu profile for that shape is still valid data for the NB=16 path, but does not represent the config bench uses.  
+**Consequences:** All future profiles capture the correct config. Past profiles must be re-run to get accurate data. `profile_cuda_ref.sh` also updated for consistency (uses profile_driver.py with "cuda" impl). No harness files modified. Caveat: ncu can perturb autotuner choices on small/fast shapes; note which config was profiled vs which bench selects when interpreting small-shape profiles.
+
 ## ADR-008: Shape set
 **Date:** 2026-12-02  
 **Context:** Need to cover the range of real Mamba model dimensions while keeping the benchmark tractable.  
