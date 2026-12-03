@@ -114,7 +114,7 @@ run_referee() {
 
     log "REFEREE G6: running check --best for $gpu_model"
     local check_id
-    check_id=$(./scripts/remote.sh submit --kind check --exp referee -- python -u harness/check.py --best 2>&1 | tail -1) || {
+    check_id=$(./scripts/remote.sh submit --kind check --exp referee -- "PYTHONPATH=. python -u harness/check.py --best" 2>&1 | tail -1) || {
         local rc=$?
         log "REFEREE: check submit failed (rc=$rc)"
         return $rc
@@ -128,7 +128,7 @@ run_referee() {
 
     log "REFEREE G6: running bench --best for $gpu_model"
     local bench_id
-    bench_id=$(./scripts/remote.sh submit --kind bench --exp referee -- python -u harness/bench.py --best --kind bench --exp referee 2>&1 | tail -1) || {
+    bench_id=$(./scripts/remote.sh submit --kind bench --exp referee -- "PYTHONPATH=. python -u harness/bench.py --best --kind bench --exp referee" 2>&1 | tail -1) || {
         local rc=$?
         log "REFEREE: bench submit failed (rc=$rc)"
         return $rc
