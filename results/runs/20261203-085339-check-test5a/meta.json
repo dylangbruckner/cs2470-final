@@ -1,0 +1,9 @@
+{
+  "run_id": "20261203-085339-check-test5a",
+  "kind": "check",
+  "exp_id": "test5a",
+  "cmd": "python -c \"import os, harness.ref; print(os.environ[\"RUN_DIR\"])\"",
+  "git_sha": "9fc8549f2c68eed44661d8f2baa5062921cf1232",
+  "dirty": true,
+  "submit_time": "2026-12-03T08:53:58-05:00"
+}

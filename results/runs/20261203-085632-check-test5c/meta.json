@@ -1,0 +1,9 @@
+{
+  "run_id": "20261203-085632-check-test5c",
+  "kind": "check",
+  "exp_id": "test5c",
+  "cmd": "sleep 600",
+  "git_sha": "9fc8549f2c68eed44661d8f2baa5062921cf1232",
+  "dirty": true,
+  "submit_time": "2026-12-03T08:56:46-05:00"
+}

@@ -130,8 +130,11 @@ EOFSTATUS
     local inner_timeout=$((timeout - 60))
     [ "$inner_timeout" -lt 60 ] && inner_timeout=60
 
-    # Wrap CMD: set RUN_DIR/PYTHONPATH, inner timeout kills process group on hang
-    local wrapped_cmd="export RUN_DIR=$RROOT/runs/$run_id PYTHONPATH=$RROOT/runs/$run_id/code; timeout -k 60 $inner_timeout bash -c '${cmd_str}'"
+    # Write the raw command to cmd.sh so quotes are safe
+    run_ssh "cat > $run_dir/cmd.sh" <<< "$cmd_str" || exit 75
+
+    # CMD: set RUN_DIR/PYTHONPATH, inner timeout kills process group on hang
+    local wrapped_cmd="export RUN_DIR=$run_dir PYTHONPATH=$run_dir/code; timeout -k 60 $inner_timeout bash $run_dir/cmd.sh"
 
     local job_content="RUN_ID=$run_id
 CONDA_ENV=mamba-opt

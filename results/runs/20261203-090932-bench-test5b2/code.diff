@@ -1,0 +1,259 @@
+diff --git a/scripts/agent_loop.sh b/scripts/agent_loop.sh
+index 3b1850a..84ed1af 100755
+--- a/scripts/agent_loop.sh
++++ b/scripts/agent_loop.sh
+@@ -30,6 +30,10 @@ AGENT_FAILURES=0
+ MAX_AGENT_FAILURES=6
+ AGENT_BACKOFF=1800  # 30 min
+ 
++# Globals set by helpers, used in main loop
++SAVED_LEADERBOARD_ROW=""
++REFEREE_RUN_ID=""
++
+ log() {
+     local msg="[$(date -Iseconds)] $*"
+     echo "$msg" | tee -a "$LOGFILE"
+@@ -114,18 +118,21 @@ get_current_gpu_model() {
+     echo "$hb" | grep '^gpu_model=' | cut -d= -f2
+ }
+ 
+-# Save leaderboard row for a gpu model (for rollback on referee failure)
++# Save leaderboard rows for a gpu model (for rollback on referee failure)
++# Uses model_key (underscores) to match leaderboard format
+ save_leaderboard_row() {
+     local gpu_model="$1"
++    local model_key="${gpu_model// /_}"
+     SAVED_LEADERBOARD_ROW=""
+     if [ -f "$REPO_DIR/results/leaderboard.csv" ]; then
+-        SAVED_LEADERBOARD_ROW=$(grep "$gpu_model" "$REPO_DIR/results/leaderboard.csv" || true)
++        SAVED_LEADERBOARD_ROW=$(grep "^${model_key}," "$REPO_DIR/results/leaderboard.csv" || true)
+     fi
+ }
+ 
+-# Restore leaderboard row on referee failure
++# Restore leaderboard rows on referee failure
+ restore_leaderboard_row() {
+     local gpu_model="$1"
++    local model_key="${gpu_model// /_}"
+     if [ -z "$SAVED_LEADERBOARD_ROW" ]; then
+         log "No saved leaderboard row to restore"
+         return
+@@ -134,13 +141,13 @@ restore_leaderboard_row() {
+         log "No leaderboard.csv to restore into"
+         return
+     fi
+-    # Remove current gpu_model rows and re-add saved row
++    # Keep header + rows not matching this model, then append saved rows
+     local tmp="$REPO_DIR/results/leaderboard.csv.tmp"
+-    head -1 "$REPO_DIR/results/leaderboard.csv" > "$tmp"  # header
+-    grep -v "$gpu_model" "$REPO_DIR/results/leaderboard.csv" | tail -n +2 >> "$tmp" || true
++    head -1 "$REPO_DIR/results/leaderboard.csv" > "$tmp"
++    tail -n +2 "$REPO_DIR/results/leaderboard.csv" | grep -v "^${model_key}," >> "$tmp" || true
+     echo "$SAVED_LEADERBOARD_ROW" >> "$tmp"
+     mv -f "$tmp" "$REPO_DIR/results/leaderboard.csv"
+-    log "Restored leaderboard row for $gpu_model"
++    log "Restored leaderboard row for $model_key"
+ }
+ 
+ # Check if last experiment was accepted (new best)
+@@ -156,8 +163,81 @@ else:
+ " 2>/dev/null
+ }
+ 
++# Classify agent exit: parse only the final type:result event from stream-json log.
++# Sets CLASSIFY_ACTION to: continue|sleep_N|backoff
++classify_agent_exit() {
++    local rc="$1"
++    local logfile="$2"
++
++    # rc 0: success
++    if (( rc == 0 )); then
++        CLASSIFY_ACTION="continue"
++        return
++    fi
++
++    # rc 124: 3h timeout from outer `timeout` command
++    if (( rc == 124 )); then
++        CLASSIFY_ACTION="continue"
++        return
++    fi
++
++    # rc 75: unreachable
++    if (( rc == 75 )); then
++        CLASSIFY_ACTION="unreachable"
++        return
++    fi
++
++    # Extract the final "type":"result" event from stream-json log
++    local final_event=""
++    final_event=$(grep '"type":"result"' "$logfile" 2>/dev/null | tail -1 || true)
++    if [ -z "$final_event" ]; then
++        # No result event — could be crash. Try last line.
++        final_event=$(tail -1 "$logfile" 2>/dev/null || true)
++    fi
++
++    # Check for max-turns in the final event
++    if echo "$final_event" | grep -qi '"subtype"[[:space:]]*:[[:space:]]*"error_max_turns"' 2>/dev/null; then
++        CLASSIFY_ACTION="continue"
++        return
++    fi
++
++    # Check for usage/rate limit in the final event text only
++    if echo "$final_event" | grep -qi 'usage.limit\|rate.limit\|token.limit\|billing\|quota\|rate_limit' 2>/dev/null; then
++        # Try to parse a reset timestamp (ISO or epoch) from the event
++        local reset_ts=""
++        reset_ts=$(echo "$final_event" | grep -oP '\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}' 2>/dev/null | tail -1 || true)
++        if [ -n "$reset_ts" ]; then
++            local reset_epoch now_epoch sleep_secs
++            reset_epoch=$(date -d "$reset_ts" +%s 2>/dev/null || echo 0)
++            now_epoch=$(date +%s)
++            sleep_secs=$((reset_epoch - now_epoch))
++            if (( sleep_secs > 0 )); then
++                # Cap at 4h to avoid holding the GPU idle too long
++                (( sleep_secs > 14400 )) && sleep_secs=14400
++                CLASSIFY_ACTION="sleep_${sleep_secs}"
++                return
++            fi
++        fi
++        CLASSIFY_ACTION="sleep_1800"
++        return
++    fi
++
++    # Anything else: counted backoff
++    CLASSIFY_ACTION="backoff"
++}
++
+ run_referee() {
+     local gpu_model="$1"
++    local model_key="${gpu_model// /_}"
++
++    # Resolve best kernel from leaderboard (bench.py --best is broken in harness)
++    local best_kernel
++    best_kernel=$(grep "^${model_key}," "$REPO_DIR/results/leaderboard.csv" | head -1 | cut -d, -f3)
++    if [ -z "$best_kernel" ]; then
++        log "REFEREE: no leaderboard entry for $model_key, skipping"
++        return 0
++    fi
++    log "REFEREE: best kernel for $model_key = $best_kernel"
+ 
+     log "REFEREE G6: running check --best for $gpu_model"
+     local check_id
+@@ -174,9 +254,9 @@ run_referee() {
+         return $rc
+     }
+ 
+-    log "REFEREE G6: running bench --best for $gpu_model"
++    log "REFEREE G6: running bench --impl $best_kernel for $gpu_model"
+     local bench_id
+-    bench_id=$(./scripts/remote.sh submit --kind bench --exp referee -- "python -u harness/bench.py --best --kind bench --exp referee" 2>&1 | tail -1) || {
++    bench_id=$(./scripts/remote.sh submit --kind bench --exp referee -- "python -u harness/bench.py --impl $best_kernel --kind bench --exp referee" 2>&1 | tail -1) || {
+         local rc=$?
+         log "REFEREE: bench submit failed (rc=$rc)"
+         return $rc
+@@ -195,9 +275,6 @@ run_referee() {
+ 
+ # --- Main loop ---
+ 
+-SAVED_LEADERBOARD_ROW=""
+-REFEREE_RUN_ID=""
+-
+ # Background: touch loop_alive every 10 min
+ (
+     while true; do
+@@ -242,7 +319,6 @@ for (( i=1; i<=MAX_ITERS; i++ )); do
+ 
+     if $DRY_RUN; then
+         log "DRY RUN: preflight passed, skipping agent call"
+-        # Still run referee in dry-run if leaderboard has accepted best
+         log "DRY RUN: running referee only"
+         if [ -f "$REPO_DIR/results/leaderboard.csv" ] && last_experiment_accepted; then
+             save_leaderboard_row "$gpu_model"
+@@ -276,27 +352,32 @@ for (( i=1; i<=MAX_ITERS; i++ )); do
+         --permission-mode acceptEdits \
+         > "$agent_log" 2>&1 || agent_rc=$?
+ 
+-    if (( agent_rc != 0 )); then
+-        if (( agent_rc == 75 )); then
+-            # Unreachable — nothing failed
++    # Classify exit and act
++    classify_agent_exit "$agent_rc" "$agent_log"
++    log "Agent exited rc=$agent_rc, classify=$CLASSIFY_ACTION"
++
++    case "$CLASSIFY_ACTION" in
++        continue)
++            # Success, timeout, or max-turns: no backoff
++            if (( agent_rc != 0 )); then
++                log "Agent rc=$agent_rc but no backoff (time/turn limit)"
++            fi
++            AGENT_FAILURES=0
++            ;;
++        unreachable)
+             log "Agent exited 75 (unreachable). Waiting for connectivity."
+             wait_reachable || break
+-        elif (( agent_rc == 124 )); then
+-            # 3h timeout or max-turns — no backoff, next iteration resumes from STATE.md
+-            log "Agent hit time/turn limit (rc=124). No backoff, continuing."
+-        elif grep -qi "usage.limit\|rate.limit\|token.limit\|billing\|quota" "$agent_log" 2>/dev/null; then
+-            # Usage limit — extract reset time or default 30 min
+-            local reset_seconds=1800
+-            local reset_match
+-            reset_match=$(grep -oP '\d+\s*(minutes?|seconds?|hours?)' "$agent_log" 2>/dev/null | tail -1 || true)
+-            if [ -n "$reset_match" ]; then
+-                log "Usage limit hit. Reset hint: $reset_match. Sleeping ${reset_seconds}s."
+-            else
+-                log "Usage limit hit. Sleeping ${reset_seconds}s."
+-            fi
+-            sleep "$reset_seconds"
+-        else
+-            # Other error — existing backoff
++            ./scripts/checkpoint.sh "loop iter $i: agent unreachable" 2>&1 | tee -a "$LOGFILE" || true
++            continue
++            ;;
++        sleep_*)
++            sleep_secs="${CLASSIFY_ACTION#sleep_}"
++            log "Usage/rate limit. Sleeping ${sleep_secs}s."
++            sleep "$sleep_secs"
++            ./scripts/checkpoint.sh "loop iter $i: agent usage-limited" 2>&1 | tee -a "$LOGFILE" || true
++            continue
++            ;;
++        backoff)
+             AGENT_FAILURES=$((AGENT_FAILURES + 1))
+             log "Agent failed (rc=$agent_rc), failure $AGENT_FAILURES/$MAX_AGENT_FAILURES"
+             if (( AGENT_FAILURES >= MAX_AGENT_FAILURES )); then
+@@ -305,14 +386,10 @@ for (( i=1; i<=MAX_ITERS; i++ )); do
+             fi
+             log "Backing off ${AGENT_BACKOFF}s"
+             sleep "$AGENT_BACKOFF"
+-        fi
+-        # Checkpoint even on failure
+-        ./scripts/checkpoint.sh "loop iter $i: agent failed (rc=$agent_rc)" 2>&1 | tee -a "$LOGFILE" || true
+-        continue
+-    fi
+-
+-    # Agent succeeded, reset failure counter
+-    AGENT_FAILURES=0
++            ./scripts/checkpoint.sh "loop iter $i: agent failed (rc=$agent_rc)" 2>&1 | tee -a "$LOGFILE" || true
++            continue
++            ;;
++    esac
+ 
+     # 4. Referee (G6) — only if iteration produced a new accepted best
+     if ! last_experiment_accepted; then
+diff --git a/scripts/remote.sh b/scripts/remote.sh
+index db7c136..fe24073 100755
+--- a/scripts/remote.sh
++++ b/scripts/remote.sh
+@@ -130,8 +130,11 @@ EOFSTATUS
+     local inner_timeout=$((timeout - 60))
+     [ "$inner_timeout" -lt 60 ] && inner_timeout=60
+ 
+-    # Wrap CMD: set RUN_DIR/PYTHONPATH, inner timeout kills process group on hang
+-    local wrapped_cmd="export RUN_DIR=$RROOT/runs/$run_id PYTHONPATH=$RROOT/runs/$run_id/code; timeout -k 60 $inner_timeout bash -c '${cmd_str}'"
++    # Write the raw command to cmd.sh so quotes are safe
++    run_ssh "cat > $run_dir/cmd.sh" <<< "$cmd_str" || exit 75
++
++    # CMD: set RUN_DIR/PYTHONPATH, inner timeout kills process group on hang
++    local wrapped_cmd="export RUN_DIR=$run_dir PYTHONPATH=$run_dir/code; timeout -k 60 $inner_timeout bash $run_dir/cmd.sh"
+ 
+     local job_content="RUN_ID=$run_id
+ CONDA_ENV=mamba-opt

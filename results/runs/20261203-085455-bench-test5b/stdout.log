@@ -1,0 +1,4 @@
+GPU: NVIDIA A10G
+Measured bandwidth: 474.5 GB/s
+Shapes: 28
+Specify --impl, --best, --cuda-only, or --all-baselines
