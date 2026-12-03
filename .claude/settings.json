@@ -12,7 +12,13 @@
       "Edit(kernels/**)",
       "Edit(results/**)",
       "Edit(report/**)",
-      "Edit(CLAUDE.md)"
+      "Edit(CLAUDE.md)",
+      "Bash(bash scripts/:*)", "Bash(chmod +x scripts/:*)", "Bash(mkdir:*)", "Bash(ls:*)",
+"Bash(cat:*)", "Bash(grep:*)", "Bash(tail:*)", "Bash(head:*)", "Bash(python3:*)",
+"Bash(sleep:*)", "Bash(sha256sum:*)", "Bash(pgrep:*)", "Bash(nohup:*)", "Bash(setsid:*)",
+"Bash(systemd-inhibit:*)", "Bash(rsync:*)", "Bash(ssh -o BatchMode=yes:*)",
+"Edit(.claude/agents/**)", "Edit(prompts/**)", "Edit(scripts/**)", "Edit(kernels/**)",
+"Write(.claude/agents/**)", "Write(prompts/**)", "Write(scripts/**)", "Write(kernels/**)"
     ],
     "deny": [
       "Edit(harness/**)",
