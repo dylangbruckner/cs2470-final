@@ -20,6 +20,7 @@ None
 None
 
 ## Last Completed Experiment
+- e011: rejected. 0.881x geomean (noise vs v007 0.881x). BLOCK_D tiling for B/C load sharing: carries management overhead offsets memory savings. Some shapes improved (B1_D1536_L8192 +14%), others regressed (B1_D2048_L8192 -6.2%).
 - e010: rejected. 0.814x geomean (7.6% regression vs v007). Wider autotune set with num_stages {1,2,3} and BLOCK_L {32,64,128,256} hurt large-N shapes (N=128: 0.1015x catastrophic, missing BLOCK_L=16). num_stages pipelining did not help N=16 shapes.
 - e009: rejected. 0.789x geomean (10.4% regression vs v007). Batched N-inner [NB, BLOCK_N] gather/scatter carry worse than both v007 2D and e008 1D. N-inner restructuring conclusively underperforms original 2D scan.
 - e008: rejected. 0.827x geomean (6.2% regression vs v007). N-inner loop with 1D scans has higher per-chunk overhead than batched 2D scan. L=512 shapes improved but L=2048/8192 regressed 8-23%.
@@ -47,11 +48,12 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-N-inner restructuring failed (e008, e009). Config sweep failed (e010: num_stages unhelpful, must keep BLOCK_L=16).
+N-inner restructuring failed (e008, e009). Config sweep failed (e010). BLOCK_D tiling failed (e011: B/C sharing overhead).
 Remaining priorities on v007 base:
-1. Small-shape fix: profile worst shapes, try L-split or multi-channel (Ideas #1)
+1. Small-shape fix via L-split (multi-program L tiling with carry fixup) — BLOCK_D sharing didn't help, try different approach (Ideas #1 L-split path)
 2. N=128 regression: smaller BLOCK_L / different configs for large dstate (Ideas #2)
-3. FMA-friendly combine: may be dead end per e006 CSE finding, but untested on FMA specifically (Ideas #3)
+3. FMA-friendly combine (Ideas #3)
+4. Retry NB-blocking with constexpr safeguards (Ideas #0) — if new evidence emerges
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.

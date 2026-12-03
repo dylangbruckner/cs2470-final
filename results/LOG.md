@@ -472,3 +472,40 @@ Geomean regression well outside noise band. Large-N shapes catastrophically hurt
 
 ### Lesson
 Config set must always include BLOCK_L=16 for large-N support. Triton's num_stages pipelining does not help kernels with complex loop bodies (associative_scan, conditional carry management). The long_scoreboard stalls (20.7%) in v007 are not addressable via software pipelining — they may require structural changes to load/compute overlap.
+
+## e011 — BLOCK_D tiling for B/C load sharing on v007 base
+
+**Target GPU:** NVIDIA A10G  
+**Parent:** e007 (scan_v007.py)  
+**Tags:** tiling, block_d, autotune, launch_config
+
+### Evidence
+Small shapes (~0.66x) are worst performers. B[N,L] and C[N,L] loaded redundantly per D-channel. With BLOCK_D>1, B/C shared across D channels via inner D-loop within chunk loop.
+
+### Prediction
+L=512 shapes: 10-20% from B/C sharing. Large-L: BLOCK_D=1, within noise. Geomean +2-5%.
+
+### Change
+scan_v011.py: Added BLOCK_D ∈ {1,2,4} to autotune. Inner D-loop within chunk loop loads B/C once per chunk, processes BLOCK_D D-channels sequentially. Carry state managed via 2D tensor [BLOCK_D, BLOCK_N] with tl.where updates. Grid: batch × ceil(dim/BLOCK_D). Prior related: e002 (BLOCK_D pre-chunking, 76% uncoalesced). Diff: e011 on coalesced v007 base; explicit inner-D loop for B/C sharing.
+
+### Results
+- **run_id:** 20261203-164059-bench-e011
+- **env_drift:** false
+- **Geomean vs CUDA:** 0.8812x (v007: 0.8813x, ratio: 1.00)
+- **Worst:** B1_D2048_L512_N16 at 0.6415x (v007: 0.6710x, -4.4%)
+- **Best:** B1_D5120_L8192_N16 at 1.0629x (v007: 1.0626x)
+
+Selected shape deltas (beyond noise):
+| Shape | v011 | v007 | Delta |
+|---|---|---|---|
+| B1_D1536_L8192_N16 | 0.957x | 0.815x | +14.2% |
+| B8_D2048_L2048_N32 | 0.919x | 0.822x | +9.7% |
+| B1_D1536_L2048_N16 | 0.803x | 0.720x | +8.4% |
+| B1_D2048_L8192_N16 | 0.941x | 1.003x | -6.2% |
+| B1_D2048_L2048_N16 | 0.819x | 0.865x | -4.6% |
+
+### Verdict: rejected
+Geomean within noise of v007. Multiple shapes regress beyond noise band. Inconsistent direction of BLOCK_D effect.
+
+### Lesson
+BLOCK_D tiling for B/C load sharing does not improve v007's chunked-scan performance. The carries management overhead (tl.where on 2D tensor per D-channel per chunk, repeated loads of D_val/dbias/A_n each chunk iteration) offsets memory traffic savings. Some shapes benefited from autotuner finding better BLOCK_D/BLOCK_L combos, but equally many regressed. Small-shape bottleneck is likely per-chunk scan overhead or launch-side costs, not B/C memory redundancy.
