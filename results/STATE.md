@@ -16,7 +16,8 @@ Phase C: Triton kernel development. Harness locked.
 None
 
 ## Last Completed Experiment
-- e000: accepted. All gates passed. 0.147x geomean vs CUDA.
+- e001: rejected. G3 fail: 0.045x geomean (3.3x worse than v000). num_warps=4 wastes threads when BLOCK_N=16.
+- e000: accepted. 0.147x geomean vs CUDA.
 
 ## Baseline Summary (NVIDIA A10G)
 - Measured bandwidth: 474.5 GB/s (spec 600)
@@ -32,7 +33,7 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-Loop running. Human: check results in morning.
+Next experiment: Ideas #2 (stage B/C in shared memory) or #3 (split L across blocks). Register pressure approach invalid without more parallelism per block.
 
 ## Open Questions
 - None
