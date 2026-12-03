@@ -21,6 +21,10 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
 Facts: N-inner restructuring was tried twice (e008 NB=1, e009 NB∈{1,2,4}), but neither included the NB = BLOCK_N fallback to v007 or compile-time (static_range) carry handling — item 0 is the one sanctioned retry, with those fixes. After item 0, don't try N-inner again.
 Autotune rule: a new kernel's config set must be a superset of its parent's configs (add, never drop), so the autotuner can always fall back to the parent's behavior on every shape. num_stages > 1 doesn't help this kernel (e010).
 0a. ~~Autotune stability check~~ — done by human: v007 and v012 each reproduce within ~1% across two runs (compare_runs: e007 vs 124356-referee, e012 vs 173800-referee). The e012 profile mismatch was a profiler bug (captured an autotune trial launch); fixed via scripts/profile_driver.py + NVTX. Trust profiles only from after that fix.
+- profile.sh pins the config chosen without ncu (ncu can flip autotuning on small shapes). Always state profiled config vs bench config.
+- v012 on B8 N=16 runs out of issue slots: 255 regs, 16% occupancy, top stall = selected. Instructions removed = time saved. CUDA 19 inst/elem, v012 29.4.
+- At N=128 v012 picks the v007 fallback (NB=128, BLOCK_L=16, 255 regs), not the NB-blocked path.
+- num_warps=1 occupancy: 255 regs -> 8 blocks/SM -> 640 resident programs; 128 regs -> 1280. B1_D2048 = 2048 programs = 3.2 waves at 255 regs.
 0. **(Next) Retry NB-blocking, built so it cannot regress below v007.** e009 tested only NB ∈ {1,2,4} (no NB = BLOCK_N fallback), used runtime one-hot gather/scatter for carries (sel matrices + several tl.sum per N-block per chunk), and only num_warps=1. Rules for this retry:
    - Start from a copy of scan_v007.py. Add NB as a constexpr; when NB == BLOCK_N, use a constexpr branch whose code is v007's exactly (same carry handling, no folding).
    - For NB < BLOCK_N: loop over N-blocks with `tl.static_range(0, BLOCK_N, NB)` so the block offset is a compile-time constant and the carry gather/update masks fold to constants. Only allow configs where BLOCK_N / NB ≤ 16 (limits unrolling/compile time).
@@ -29,10 +33,11 @@ Autotune rule: a new kernel's config set must be a superset of its parent's conf
    - Report the NB/BLOCK_L/num_warps the autotuner picked per shape, plus thread instructions/element for B1_D2048_L512_N16 and B8_D2048_L8192_N16.
    - Success: geomean beyond noise over e007, no shape regressing beyond its band. If it fails, write a full LOG.md entry with the profile and drop the N-inner direction for good.
    Tags: dstate, autotune, registers
-1. **Small-shape fix (worst shapes ~0.66×, all small B·D/L):** profile B1_D1536_L512_N16 on v007; check grid vs 80 SMs and per-program setup. Try an L-split across programs with a carry-fixup pass, or 2–4 channels per program, only for small B·D (choose via a launch-time heuristic, applicable to any shape — G5 checks). Tags: launch_config, chunk_L
-2. **N=128 regression (e007 lost 9% there):** for d_state ≥ 64, use a smaller BLOCK_L / different num_warps configs in the autotune set, or N-tiling with the 2D scan kept per tile. Success: N=64/128 shapes ≥ e004 levels, others unchanged. Tags: dstate, autotune
-3. **FMA-friendly scan combine:** make a2·b1 + b2 compile to one fma (ncu: non-fused FP32 32% vs CUDA 23%, est. ~13%). Small, low-risk change on v007. Tags: recompute
-4. **Config sweep on v007:** widen the autotune set (BLOCK_L ∈ {32,64,128,256}, num_warps ∈ {1,2}, num_stages ∈ {1,2,3}) and accept only if geomean improves beyond noise. Tags: autotune, num_stages
+1. Targeted config superset (cheap). All v012 configs, plus: for N>=64, NB-blocked NB in {8,16,32} x BLOCK_L in {64,128,256}, and fallback BLOCK_L in {32,64}. For small grids (B*D < ~1280), num_warps in {2,4} variants and lower-register configs. Use prune_configs_by on N and B*D so each shape benches <= ~12 configs. The autotune key must include N, L and B (or B*D). G4: profile N=128 and B1_D2048_L512 with pinned configs and check n_spills.
+2. exp2 trim. Precompute A*log2(e) once per program and use tl.exp2(delta*A2) instead of tl.exp(delta*A). Confirm in SASS that one FMUL per element disappears. In the same pass, hoist any other per-element op that is really per-row or per-chunk.
+3. D-blocking. B and C depend on (b,n,l), not d. If v012 maps one (b,d) row per program, each program reloads 2*N*L*dtype bytes of B/C (N=128, L=2048, fp32: 2.1 MB x 16384 programs = 34 GB of L1 requests). Check the profiles' L1 hit rate, L2->L1 bytes and LSU share first. Then add a constexpr BLOCK_D of rows per program that share each B/C tile load; BLOCK_D=1 must reproduce v012 exactly. Autotune BLOCK_D in {1,2,4}, shrinking NB/BLOCK_L to stay at <=255 regs with zero spills.
+4. Small shapes, only if item 1 leaves B1_*_L512 below 0.95x: split N across programs when B*D < ~1280. Write fp32 partial y to scratch and sum it in a small second kernel that applies D*x and silu(z) once (the gating is linear). Bench must time both launches.
+5. FMA-friendly scan combine (existing).
 ## Environment
 - torch 2.6.0+cu124, triton 3.2.0, mamba-ssm 2.2.4
 - ncu: /usr/local/cuda-13.0/bin/ncu (always full path)
