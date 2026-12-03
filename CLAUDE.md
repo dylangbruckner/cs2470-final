@@ -17,7 +17,13 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
 12. Prefer the top untried item in the Ideas queue below.
 13. NEVER kill processes inside the worker allocation by PID or pattern. This has terminated 3 Slurm jobs. The only ways to stop a worker are: the STOP file (scripts/stop_worker.sh) or scancel by explicit human request.
 
-## Ideas queue
+## Ideas queue (updated after e004: compute-bound — SM 81%, ALU 52%, 82 regs/thread, 33% occupancy)
+### new suggestions from claude chat
+1. **Trim per-element arithmetic in the chunk:** precompute A·log2(e) once per channel and use exp2 directly; compute Δ·u as one [BLOCK_L] vector and broadcast it against B[N, BLOCK_L] instead of multiplying per (n,l); fold the D·u skip and z gate into one pass; make sure the chunk carry uses a single masked reduction. Predict: ALU % down, duration down 10–25%. Tags: recompute, fusion
+2. **Spread the [N, BLOCK_L] tile over more threads:** autotune num_warps ∈ {2,4,8} jointly with BLOCK_L ∈ {32,64,128,256} (key incl. batch, dim, seqlen, dstate). Goal: regs/thread < 64, occupancy > 50%, no spills. Tags: autotune, num_warps, registers
+3. **N-tiling for d_state ≥ 64:** loop over N in tiles of 16–32 inside each chunk so the live tile stays small. Report the N=64/128 shapes specifically. Tags: dstate, tiling
+4. **Small-shape fix:** worst shapes are small (B1_D1536_L512 at 0.64×). Profile that shape (not just B8_D2048_L2048) and check grid size vs 80 SMs and per-program setup cost; try 2–4 channels per program for small L, or an L-split with carry for small B·D. Tags: launch_config, block_d
+5. **BLOCK_D > 1 with the chunked scan** (shares B/C loads across channels) — only if item 2 leaves register headroom. Tags: block_d
 ### Suggested newly by Claude chat
 0. ~~Autotune key fix~~: done in e003.
 1. **(Next) Chunked parallel scan to fix coalescing:** e002/e003 profiles show ~76% uncoalesced sectors (DRAM 84% busy but only ~32 GB/s useful), because per-timestep loads are strided by L. Per chunk of BLOCK_L, load contiguous [BLOCK_D, BLOCK_L] tiles of u/Δ/z and [N, BLOCK_L] of B/C; compute deltaA and deltaB·u for the chunk; run tl.associative_scan along L with combine (a1,b1),(a2,b2) → (a1·a2, a2·b1 + b2); carry h[BLOCK_D, N] across chunks; store out as a contiguous [BLOCK_D, BLOCK_L] tile. Watch register pressure (BLOCK_D·N·BLOCK_L live values): start with BLOCK_D·BLOCK_L ≈ 256–1024, autotune BLOCK_D, BLOCK_L and num_warps with key incl. batch. Predicted ncu: uncoalesced % way down, useful GB/s up. Tags: chunk_L, vectorize, pipelining
