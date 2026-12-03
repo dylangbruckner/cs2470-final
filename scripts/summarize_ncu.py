@@ -64,24 +64,38 @@ def parse_ncu_csv(path: str) -> tuple[dict[tuple[str, str], str], list[dict[str,
 
 
 def parse_raw_csv(path: str) -> dict[str, str]:
-    """Parse an NCU raw-page CSV for stall metrics.
+    """Parse an NCU raw-page CSV (wide format: metrics as columns).
 
-    Raw CSV has the same column layout but includes internal metric names
-    like smsp__warps_issue_stalled_* in the Metric Name column.
+    ncu --page raw --csv produces a wide CSV:
+      Row 0: header (metric names as column headers)
+      Row 1: units
+      Row 2+: data rows (one per kernel invocation)
+
+    Returns dict mapping metric_name -> value string (first data row only).
     """
-    stalls: dict[str, str] = {}
+    raw: dict[str, str] = {}
     with open(path, newline="") as f:
-        reader = csv.DictReader(f)
-        if reader.fieldnames is None:
-            return stalls
-        for row in reader:
-            name = row.get("Metric Name", "").strip()
-            value = row.get("Metric Value", "").strip()
-            if "stall" in name.lower() and "pct" in name.lower():
-                stalls[name] = value
-            elif "warp_issue_stalled" in name.lower() or "warps_issue_stalled" in name.lower():
-                stalls[name] = value
-    return stalls
+        reader = csv.reader(f)
+        try:
+            headers = next(reader)
+        except StopIteration:
+            return raw
+        # Skip units row
+        try:
+            next(reader)
+        except StopIteration:
+            return raw
+        # Read first data row
+        try:
+            data = next(reader)
+        except StopIteration:
+            return raw
+        for col_name, value in zip(headers, data):
+            col_name = col_name.strip().strip('"')
+            value = value.strip().strip('"')
+            if value:
+                raw[col_name] = value
+    return raw
 
 
 # ---------------------------------------------------------------------------
@@ -122,7 +136,7 @@ def build_summary(
     metrics: dict[tuple[str, str], str],
     rules: list[dict[str, str]],
     baseline_metrics: dict[tuple[str, str], str] | None,
-    stalls: dict[str, str] | None,
+    raw_metrics: dict[str, str] | None,
 ) -> list[str]:
     """Build summary lines."""
 
@@ -258,26 +272,91 @@ def build_summary(
     if waves:
         lines.append(fmt("Waves Per SM", waves, bm(LAUNCH, "Waves Per SM")))
 
+    # ----- Pipe Utilization (from raw CSV) -----
+    lines.append("")
+    lines.append("## Pipe Utilization (% of peak, elapsed)")
+    if raw_metrics:
+        pipe_prefix = "sm__inst_executed_pipe_"
+        pipe_suffix = ".avg.pct_of_peak_sustained_elapsed"
+        pipes: list[tuple[str, float]] = []
+        for name, val in raw_metrics.items():
+            if pipe_prefix in name and name.endswith(pipe_suffix) \
+                    and not name.startswith("SM_") and not name.startswith("pmsampling"):
+                pipe_name = name.replace(pipe_prefix, "").replace(pipe_suffix, "")
+                try:
+                    pipes.append((pipe_name, float(val)))
+                except ValueError:
+                    pass
+        # Also check smsp fma sub-pipes
+        smsp_prefix = "smsp__inst_executed_pipe_"
+        for name, val in raw_metrics.items():
+            if smsp_prefix in name and name.endswith(pipe_suffix) and not name.startswith("SM_"):
+                pipe_name = name.replace(smsp_prefix, "").replace(pipe_suffix, "")
+                # Skip if already covered by sm__ version
+                if not any(p[0] == pipe_name for p in pipes):
+                    try:
+                        pipes.append((pipe_name + " (smsp)", float(val)))
+                    except ValueError:
+                        pass
+        pipes.sort(key=lambda x: x[1], reverse=True)
+        for pipe_name, pct in pipes[:5]:
+            lines.append(f"- {pipe_name}: {pct:.2f}%")
+
+        # Issue Slots Busy / Executed IPC
+        issue_active = raw_metrics.get("sm__issue_active.avg.pct_of_peak_sustained_elapsed")
+        ipc_active = raw_metrics.get("sm__inst_executed.avg.per_cycle_active")
+        ipc_elapsed = raw_metrics.get("sm__inst_executed.avg.per_cycle_elapsed")
+        inst_pct = raw_metrics.get("sm__inst_executed.avg.pct_of_peak_sustained_elapsed")
+        if issue_active or ipc_active:
+            lines.append("")
+            lines.append("## Issue Slots / IPC")
+            if issue_active:
+                lines.append(f"- Issue Slots Busy: {float(issue_active):.2f}%")
+            if inst_pct:
+                lines.append(f"- Executed Inst (% of peak): {float(inst_pct):.2f}%")
+            if ipc_active:
+                lines.append(f"- IPC (active cycles): {float(ipc_active):.3f}")
+            if ipc_elapsed:
+                lines.append(f"- IPC (elapsed cycles): {float(ipc_elapsed):.3f}")
+    else:
+        lines.append("- (not available; re-export with --page raw --csv)")
+
     # ----- Top Warp Stall Reasons (from raw CSV) -----
     lines.append("")
     lines.append("## Top Warp Stall Reasons")
-    if stalls:
-        ranked: list[tuple[str, float]] = []
-        for name, val in stalls.items():
-            try:
-                ranked.append((name, float(val.rstrip("%").replace(",", ""))))
-            except ValueError:
-                pass
-        ranked.sort(key=lambda x: x[1], reverse=True)
-        for name, pct in ranked[:5]:
-            # Extract short stall reason from metric name
-            # e.g. smsp__warps_issue_stalled_long_scoreboard_per_warp_active.pct -> long_scoreboard
-            short = name
-            for prefix in ("smsp__warps_issue_stalled_", "smsp__warp_issue_stalled_"):
-                if prefix in name:
-                    short = name.split(prefix)[-1].split("_per_")[0].split(".")[0]
-                    break
-            lines.append(f"- {short}: {pct:.1f}%")
+    if raw_metrics:
+        # Use pcsamp stall counts (absolute), normalize to percentages
+        pcsamp_prefix = "smsp__pcsamp_warps_issue_stalled_"
+        stall_counts: list[tuple[str, float]] = []
+        total_samples = 0.0
+        for name, val in raw_metrics.items():
+            if name.startswith(pcsamp_prefix) and "_not_issued" not in name:
+                try:
+                    count = float(val)
+                    reason = name[len(pcsamp_prefix):]
+                    stall_counts.append((reason, count))
+                    total_samples += count
+                except ValueError:
+                    pass
+        if stall_counts and total_samples > 0:
+            stall_counts.sort(key=lambda x: x[1], reverse=True)
+            for reason, count in stall_counts[:5]:
+                lines.append(f"- {reason}: {count / total_samples * 100:.1f}%")
+        else:
+            # Fallback: ratio-based stall metrics
+            ratio_prefix = "smsp__average_warps_issue_stalled_"
+            ratio_suffix = "_per_issue_active.ratio"
+            stall_ratios: list[tuple[str, float]] = []
+            for name, val in raw_metrics.items():
+                if name.startswith(ratio_prefix) and name.endswith(ratio_suffix):
+                    reason = name[len(ratio_prefix):-len(ratio_suffix)]
+                    try:
+                        stall_ratios.append((reason, float(val)))
+                    except ValueError:
+                        pass
+            stall_ratios.sort(key=lambda x: x[1], reverse=True)
+            for reason, ratio in stall_ratios[:5]:
+                lines.append(f"- {reason}: {ratio:.3f} (warps/issue)")
     else:
         lines.append("- (not available; re-export with --page raw --csv to get stall breakdown)")
 
@@ -329,14 +408,14 @@ def main() -> None:
             sys.exit(1)
         baseline_metrics, _ = parse_ncu_csv(args.baseline)
 
-    stalls = None
+    raw_metrics = None
     if args.raw:
         if not Path(args.raw).exists():
             print(f"Error: raw CSV {args.raw} not found", file=sys.stderr)
             sys.exit(1)
-        stalls = parse_raw_csv(args.raw)
+        raw_metrics = parse_raw_csv(args.raw)
 
-    lines = build_summary(metrics, rules, baseline_metrics, stalls)
+    lines = build_summary(metrics, rules, baseline_metrics, raw_metrics)
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     Path(args.output).write_text("\n".join(lines) + "\n")
     print(f"Wrote {args.output} ({len(lines)} lines)")
