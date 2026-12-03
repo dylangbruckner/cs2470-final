@@ -51,3 +51,9 @@ Results pulled to results/runs/
 [2026-12-03T10:03:22-05:00] REFEREE bench run: 20261203-100237-bench-referee
 Run 20261203-100237-bench-referee: RUNNING (0s elapsed)
 Run 20261203-100237-bench-referee: RUNNING (63s elapsed)
+Run 20261203-100237-bench-referee: DONE
+Results pulled to results/runs/
+[2026-12-03T10:06:01-05:00] REFEREE G6: PASSED
+Results pulled to results/runs/
+Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (203 rows, 43 columns)
+Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (203 rows, 43 columns)
