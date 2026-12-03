@@ -1,0 +1,9 @@
+{
+  "run_id": "20261203-130248-bench-e008",
+  "kind": "bench",
+  "exp_id": "e008",
+  "cmd": "python -u harness/bench.py --impl kernels/scan_v008.py --kind bench --exp e008",
+  "git_sha": "64041ae1bcda739737e785193fbc76a6c9973445",
+  "dirty": true,
+  "submit_time": "2026-12-03T13:03:03-05:00"
+}

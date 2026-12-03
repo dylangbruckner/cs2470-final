@@ -389,3 +389,39 @@ New A10G leaderboard entry. 10 shapes now beat CUDA. N=128 regression justified:
 
 ### Lesson
 Loop splitting (unmasked full chunks + masked remainder) and pointer hoisting improve performance 5.9% via memory concurrency, not ALU reduction. The Triton compiler responds to simpler loop bodies with better unrolling and instruction scheduling. Register count rose but didn't hurt occupancy (already at 16 blocks/SM hardware max). N=128 regression suggests register pressure matters more for large dstate. Next: BLOCK_D>1 tiling on v007 base, or N-tiling for large dstate.
+
+---
+
+## e008 — N-inner loop with 1D associative_scan per state
+
+**Target GPU:** NVIDIA A10G
+**Parent:** e007 (scan_v007.py)
+**Hypothesis:** Restructure to loop over N inside each L-chunk, doing a [BLOCK_L] 1D scan per state instead of one [BLOCK_N, BLOCK_L] 2D scan. Load u/delta/z once per chunk. Enable larger BLOCK_L (128-512) from reduced register pressure.
+
+### Prior work
+- e004: introduced chunked L with 2D associative_scan [BLOCK_N, BLOCK_L]. This experiment replaces that with N×1D scans.
+
+### Prediction
+Registers 88→60-75, total instructions down, 5-15% speedup over v007. Target 0.93-1.01x vs CUDA.
+
+### Results
+- **run_id:** 20261203-130248-bench-e008
+- **Geomean:** 0.8269x vs CUDA (6.2% regression vs e007's 0.881x)
+- **Worst:** B1_D2048_L512_N16 at 0.644x
+- **Best:** B8_D4096_L512_N16 at 1.094x
+- **1/28 shapes > 1.0x** (down from 10)
+
+| Category | Change vs e007 |
+|----------|---------------|
+| L=512 shapes | +5% to +25% (improved) |
+| L=2048 shapes | -3% to -18% (regressed) |
+| L=8192 shapes | -8% to -23% (regressed badly) |
+
+### Mechanism
+16 separate 1D scans with per-state carry management (tl.where + tl.sum extraction per state per chunk) has higher per-chunk overhead than one batched 2D scan. Large-L shapes have more chunks, amplifying overhead. L=512 shapes benefited from register reduction enabling larger BLOCK_L configs.
+
+### Verdict: rejected
+Geomean regression well outside noise band. The batched 2D associative_scan in v007 amortizes scan startup and carry management across all N states simultaneously, which is fundamentally more efficient than N sequential 1D scans.
+
+### Lesson
+N-inner 1D scan structure is worse than batched 2D scan for Triton's associative_scan. Per-state carry management (tl.where indexing) adds O(N×BLOCK_N) overhead per chunk. The CUDA approach works because CUDA has per-thread register indexing; Triton's tensor model penalizes dynamic element access. L=512 improvement suggests register pressure reduction helps small-L shapes — pursue via BLOCK_D>1 tiling instead.

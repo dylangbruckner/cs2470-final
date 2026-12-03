@@ -13,10 +13,14 @@ Phase C: Triton kernel development. Harness locked.
 - Worst shape B1_D1536_L512_N16 at 0.656x; best B1_D5120_L8192_N16 at 1.063x
 - 10 of 28 shapes exceed 1.0x vs CUDA
 
+## Current Experiment
+None
+
 ## In-Flight Runs
 None
 
 ## Last Completed Experiment
+- e008: rejected. 0.827x geomean (6.2% regression vs v007). N-inner loop with 1D scans has higher per-chunk overhead than batched 2D scan. L=512 shapes improved but L=2048/8192 regressed 8-23%.
 - e007: accepted. 0.881x geomean (5.9% over e004). Unmasked full-chunk loop + pointer hoisting. Memory concurrency improvement, not ALU reduction.
 - e006: rejected. 0.840x geomean (noise vs e004). Manual FP32 precomputation only removed 3.7% non-fused FP32 (455M→438M); Triton compiler already does CSE. Regs 82→83.
 - e005: rejected. 0.833x geomean (noise vs e004). Autotune num_warps {1,2,4} — no help; associative_scan sync kills warp parallelism.
