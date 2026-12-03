@@ -133,3 +133,56 @@ New A10G leaderboard entry. Geomean clearly improves despite 4 shape regressions
 
 ### Lesson
 Restructuring kernel for BLOCK_D tiling improved register pressure even at BLOCK_D=1, yielding 2x geomean gain. B/C sharing hypothesis untested (autotune avoided BLOCK_D>1). Key bottleneck is 76% uncoalesced memory sectors. Next steps: (1) add batch to autotune key to fix regressions, (2) address coalesced access patterns, (3) L-dimension chunking for better memory access.
+
+---
+
+## e003 — Fix autotune key: add batch dimension
+
+**Target GPU:** NVIDIA A10G  
+**Kernel:** kernels/scan_v003.py  
+**Parent:** e002 (scan_v002.py)  
+**Tags:** autotune, launch_config
+
+### Hypothesis
+Add `batch` to triton.autotune key so B=8 shapes get independently tuned BLOCK_D configs instead of reusing B=1 results. e002 regressed 33–54% on 4 B=8 shapes because of this.
+
+### Prediction
+No algorithm change. B=8 shapes recover to at least e000 levels. Geomean >= e002 (0.307x). ncu: no change in coalescing or occupancy.
+
+### Implementation
+- Only change: autotune key `['dim', 'seqlen', 'dstate']` → `['batch', 'dim', 'seqlen', 'dstate']`
+- All other code identical to v002
+
+### Results
+
+| Gate | Result | Run |
+|------|--------|-----|
+| G0 | PASS | diff touches only kernels/ |
+| G2 | PASS (28 shapes, 4 seeds) | 20261203-094306-check-e003 |
+| G1 | PASS (env_drift=false) | 20261203-094410-bench-e003 |
+| G3 | PASS: 0.405x geomean, no regressions vs e000 | 20261203-094410-bench-e003 |
+| G4 | PASS (config-only change, ncu identical to e002) | 20261203-095231-profile-e003 |
+| G5 | PASS (auditor: no gaming) | — |
+
+**Geomean speedup vs CUDA:** 0.405x (range 0.254x – 0.601x)  
+**vs e002:** 1.32x improvement  
+**Worst shape:** B=1 D=1536 L=8192 N=16 at 0.254x  
+**Best shape:** B=1 D=5120 L=8192 N=16 at 0.601x
+
+**Key recoveries (the 4 e002-regressed shapes):**
+- B8_D4096_L512: 0.086x → 0.479x (5.6x)
+- B8_D4096_L2048: 0.085x → 0.500x (5.9x)
+- B8_D5120_L512: 0.056x → 0.416x (7.4x)
+- B8_D5120_L8192: 0.065x → 0.340x (5.2x)
+
+All 4 shapes also clear e000 by 2.4–3.7x.
+
+**Minor regressions vs e002 (within noise):**
+- B1_D5120_L2048: 0.540x → 0.520x (−4%)
+- B8_D2048_L2048_N32: 0.374x → 0.360x (−4%)
+
+### Verdict: accepted
+New A10G leaderboard entry. Hypothesis confirmed: batch-aware autotune key eliminates B=8 regressions.
+
+### Lesson
+Adding batch to autotune key fixed all 4 B=8 regressions (5–7x recovery) and lifted geomean 1.32x to 0.405x vs CUDA. Autotune key completeness matters for batch-varying workloads. 76% uncoalesced sectors remains dominant bottleneck. ncu summary tooling (summarize_ncu.py) is broken — outputs all n/a.

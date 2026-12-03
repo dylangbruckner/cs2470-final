@@ -8,20 +8,18 @@ Phase C: Triton kernel development. Harness locked.
 - sbatch runs `exec bash worker.sh`; successor auto-chains via sbatch
 
 ## Current Best (NVIDIA A10G)
-- e002, scan_v002.py, 0.307x geomean vs CUDA (2.08x over v000)
-- run_id: 20261203-072255-bench-e002
-- 4 shapes regress (B8 large-D): autotune key missing batch
+- e003, scan_v003.py, 0.405x geomean vs CUDA (1.32x over e002, 2.75x over v000)
+- run_id: 20261203-094410-bench-e003
+- No regressions vs e000; worst shape B1_D1536_L8192_N16 at 0.254x
 
 ## In-Flight Runs
-- 20261203-094306-check-e003 (G1+G2 correctness)
-- 20261203-094410-bench-e003 (G1+G3 bench)
+None
 
 ## Current Experiment
-- e003: add `batch` to autotune key (fix B=8 regressions from e002)
-- Gate: G1+G2, G1+G3 (submitted)
-- Kernel: kernels/scan_v003.py
+None (e003 complete)
 
 ## Last Completed Experiment
+- e003: accepted. 0.405x geomean (1.32x over e002). Autotune key fix recovered 4 B=8 regressions.
 - e002: accepted. 0.307x geomean (2.08x over v000). BLOCK_D tiling. 4 B=8 regressions from autotune key.
 - e001: rejected. 0.045x geomean. num_warps=4 wastes threads.
 - e000: accepted. 0.147x geomean vs CUDA.
@@ -41,12 +39,10 @@ Phase C: Triton kernel development. Harness locked.
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-Priority fixes for next experiment:
-1. Add `batch` to autotune key to fix 4 regressions
-2. Address 76% uncoalesced sectors (dominant bottleneck)
-3. Ideas #2 (split L across programs with carry pass) or #3 (tile N for d_state >= 64)
+Priority for next experiment:
+1. Address 76% uncoalesced sectors (dominant bottleneck) — Ideas #0 (BLOCK_D per shape for SM utilization) or #1a (per-timestep vector form)
+2. Ideas #2 (split L across programs) or #3 (tile N for d_state >= 64)
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.
-- **e002 G3(b) regressions**: 4 shapes regress 33-54% vs e000 (B8_D4096_L512, B8_D4096_L2048, B8_D5120_L512, B8_D5120_L8192). LOG.md justifies as autotune key bug. Human to decide if acceptance stands.
-- Human decision: e002 stays accepted despite the 4 regressions; the autotune-key fix is the next experiment and must clear G3(b) against e000.
+- **summarize_ncu.py broken**: outputs all n/a for both e002 and e003 profiles. CSV parsing issue. Fix when harness next unlocked.
