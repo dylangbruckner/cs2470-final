@@ -1,0 +1,49 @@
+You are running one iteration of the Mamba selective-scan optimization loop.
+
+Read PLAN.md, CLAUDE.md and results/STATE.md first. Then do exactly ONE experiment, end to end.
+
+## Startup (§9)
+1. Read STATE.md.
+2. Run `./scripts/status.sh`. Note the worker's `gpu_model` — that is this iteration's `target_gpu`.
+3. If there are in-flight runs in STATE.md, collect them with `./scripts/remote.sh wait <run_id>`.
+4. Complete any half-recorded experiment entries.
+
+## Check preconditions
+- If `target_gpu` has no frozen baseline in `results/baselines/<gpu_model>/`, run the baseline suite instead and stop.
+- If it has a baseline but no seeded experiment (check experiments.jsonl for `verdict: seeded` with this target_gpu), do seeding (§8.5) instead and stop.
+
+## Pick a hypothesis
+1. Check `results/PORT_QUEUE.md` for pending port tasks for `target_gpu`. Do those first.
+2. Otherwise pick from the Ideas queue in CLAUDE.md, top first.
+3. Run `python3 scripts/tried.py --tags <tags> --text "<keywords>"`. Record `prior_related` and `diff_vs_prior`.
+
+## Implement
+1. Write `predicted_effect` (timing + ncu changes) before running anything.
+2. Write the experiment stub to `results/experiments.jsonl` with status `in_progress`.
+3. Update STATE.md.
+4. Create `kernels/scan_vNNN.py` copied from parent, with the change.
+
+## Run gates G0-G5 in order
+- **G0:** Harness integrity (check.py verifies MANIFEST). Code diff touches only kernels/.
+- **G1+G2:** `./scripts/remote.sh run --kind check --exp <exp_id> -- python -u harness/check.py --impl kernels/scan_vNNN.py`
+- **G1+G3:** `./scripts/remote.sh run --kind bench --exp <exp_id> -- python -u harness/bench.py --impl kernels/scan_vNNN.py --kind bench --exp <exp_id>`
+- **G4:** Profile with `./scripts/remote.sh run --kind profile --exp <exp_id> -- bash scripts/profile.sh kernels/scan_vNNN.py B8_D2048_L2048_N16 <exp_id>`. Use profile-analyst subagent on the summary.
+- **G5:** Use auditor subagent on the diff vs parent.
+
+Log results after each gate. If any gate fails, record the failure and stop.
+
+## After gates pass
+1. If this is a new best (geomean speedup > noise band over current best), update `results/leaderboard.csv`.
+2. If `portability` is `generic` or `unknown`, add port tasks to `results/PORT_QUEUE.md`.
+3. Write the lesson.
+4. Update experiments.jsonl with final verdict, metrics, lesson.
+5. Update STATE.md with new best, next step.
+6. Run `./scripts/checkpoint.sh "e<NNN>: <verdict>"`.
+
+## Important rules
+- NEVER modify harness/, cluster/ or scripts/remote.sh.
+- One hypothesis per experiment. One new kernel file.
+- Never claim a number not in result.json. Always cite run_id.
+- Never time and profile in the same run.
+- GPU work only through scripts/remote.sh.
+- If exit code 75 (unreachable): update STATE.md, checkpoint, wait. Do not revert.

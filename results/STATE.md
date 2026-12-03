@@ -1,18 +1,22 @@
 # STATE.md
 
 ## Current Phase
-Phase B complete. Baselines frozen for NVIDIA A10G (2 nodes). Waiting for harness lock.
+Phase C: Triton kernel development. Harness locked.
 
 ## Worker
 - Job 27943, node gpu-dy-gpu-cr-1, GPU: NVIDIA A10G
 - Single instance: PID 72983, flock verified
 - sbatch runs `exec bash worker.sh`; successor auto-chains via sbatch
 
-## Current Best
-None yet (no Triton kernels)
+## Current Best (NVIDIA A10G)
+- e000, scan_v000.py, 0.147x geomean vs CUDA
+- run_id: 20261202-235852-bench-e000
 
 ## In-Flight Runs
 None
+
+## Last Completed Experiment
+- e000: accepted. All gates passed. 0.147x geomean vs CUDA.
 
 ## Baseline Summary (NVIDIA A10G)
 - Measured bandwidth: 474.5 GB/s (spec 600)
@@ -22,8 +26,7 @@ None
 - ncu: 128 regs/thread, 33% occupancy, 42% DRAM, no shared memory
 
 ## Next Step
-1. Human locks harness
-2. Begin Triton kernel development
+Launch agent_loop.sh for autonomous optimization
 
 ## Open Questions
 - None

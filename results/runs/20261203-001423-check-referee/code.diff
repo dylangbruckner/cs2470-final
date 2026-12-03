@@ -1,0 +1,82 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 9c7164c..31e43de 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -18,19 +18,17 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
+ 13. NEVER kill processes inside the worker allocation by PID or pattern. This has terminated 3 Slurm jobs. The only ways to stop a worker are: the STOP file (scripts/stop_worker.sh) or scancel by explicit human request.
+ 
+ ## Ideas queue
+-1. **Tiling along d_inner**: block the D dimension into tiles that fit in registers, reducing DRAM reads. Tags: tiling, block_d
+-2. **Chunk-L with pipelining**: split L into chunks, overlap loads of chunk k+1 with compute of chunk k. Tags: chunk_L, pipelining
+-3. **BF16 inputs with FP32 state accumulation**: match the CUDA kernel's precision strategy in Triton. Tags: precision
+-4. **Autotune num_warps and num_stages**: sweep {4,8} warps and {1,2,3} stages per GPU model. Tags: autotune, num_warps, num_stages
+-5. **Vectorized loads**: use tl.load with BLOCK_SIZE aligned to 128-bit boundaries. Tags: vectorize
+-6. **d_state unrolling for N=16**: fully unroll the state loop when N fits in registers. Tags: dstate, registers
+-7. **Fuse softplus + discretization + D skip + z gate**: match the CUDA kernel's fusion scope. Tags: fusion
+-8. **Shared memory for A and D**: load A[d,:] and D[d] into smem once per d-block. Tags: smem
+-### Below this are added by my claude chat based on the results so far
+-9. Reduce register pressure to raise occupancy above 33%.
+-10. Stage B and C in shared memory, since they're reused across the D channels.
+-11. Split L across blocks with a carry pass for small B·D shapes.
+-12. Tile N for d_state=128.
++1. **Cut register pressure to raise occupancy above 33%**: reduce registers/thread to allow more concurrent warps. Tags: registers, launch_config
++2. **Stage B/C in shared memory**: B and C are reused across D channels; load once into smem. Tags: smem
++3. **Split L across blocks with carry pass**: parallelize over L for small B·D shapes. Tags: chunk_L, tiling
++4. **Tile N for d_state >= 64**: block the state dimension for large d_state. Tags: dstate, tiling
++5. **Vectorized/coalesced loads**: align loads to 128-bit boundaries for better memory throughput. Tags: vectorize
++6. **Tiling along d_inner**: block the D dimension into tiles that fit in registers, reducing DRAM reads. Tags: tiling, block_d
++7. **Chunk-L with pipelining**: split L into chunks, overlap loads of chunk k+1 with compute of chunk k. Tags: chunk_L, pipelining
++8. **BF16 inputs with FP32 state accumulation**: match the CUDA kernel's precision strategy in Triton. Tags: precision
++9. **Autotune num_warps and num_stages**: sweep {4,8} warps and {1,2,3} stages per GPU model. Tags: autotune, num_warps, num_stages
++10. **d_state unrolling for N=16**: fully unroll the state loop when N fits in registers. Tags: dstate, registers
++11. **Shared memory for A and D**: load A[d,:] and D[d] into smem once per d-block. Tags: smem
+ 
+ ## Environment
+ - torch 2.6.0+cu124, triton 3.2.0, mamba-ssm 2.2.4
+diff --git a/results/STATE.md b/results/STATE.md
+index 8a115a6..6b163c8 100644
+--- a/results/STATE.md
++++ b/results/STATE.md
+@@ -1,19 +1,23 @@
+ # STATE.md
+ 
+ ## Current Phase
+-Phase B complete. Baselines frozen for NVIDIA A10G (2 nodes). Waiting for harness lock.
++Phase C: Triton kernel development. Harness locked.
+ 
+ ## Worker
+ - Job 27943, node gpu-dy-gpu-cr-1, GPU: NVIDIA A10G
+ - Single instance: PID 72983, flock verified
+ - sbatch runs `exec bash worker.sh`; successor auto-chains via sbatch
+ 
+-## Current Best
+-None yet (no Triton kernels)
++## Current Best (NVIDIA A10G)
++- e000, scan_v000.py, 0.147x geomean vs CUDA
++- run_id: 20261202-235852-bench-e000
+ 
+ ## In-Flight Runs
+ None
+ 
++## Last Completed Experiment
++- e000: accepted. All gates passed. 0.147x geomean vs CUDA.
++
+ ## Baseline Summary (NVIDIA A10G)
+ - Measured bandwidth: 474.5 GB/s (spec 600)
+ - CUDA kernel: 14-44% of measured BW; all N≤64 BW-bound, N=128 compute-bound
+@@ -22,8 +26,7 @@ None
+ - ncu: 128 regs/thread, 33% occupancy, 42% DRAM, no shared memory
+ 
+ ## Next Step
+-1. Human locks harness
+-2. Begin Triton kernel development
++Launch agent_loop.sh for autonomous optimization
+ 
+ ## Open Questions
+ - None
+diff --git a/results/experiments.jsonl b/results/experiments.jsonl
+index e69de29..39152bb 100644
+--- a/results/experiments.jsonl
++++ b/results/experiments.jsonl
+@@ -0,0 +1 @@
++{"exp_id": "e000", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": null, "kernel_file": "kernels/scan_v000.py", "portability": "generic", "hypothesis": "Simple correct Triton selective-scan forward matching CUDA fusion scope: softplus(delta+bias), discretization, sequential scan, C*h, D skip, z gate. One program per (b,d), sequential over L, FP32 accumulation.", "tags": ["fusion", "precision"], "params": {"BLOCK_N": "next_power_of_2(dstate)", "num_warps": 1, "num_stages": 1}, "predicted_effect": "Correct on all shapes. Slower than CUDA due to no parallelism over L (single warp, sequential scan). Expected 0.1-0.5x CUDA speed.", "prior_related": [], "diff_vs_prior": "First kernel, no prior.", "run_ids": ["20261202-234743-check-e000", "20261202-235852-bench-e000"], "gates_passed": ["G0", "G1", "G2", "G3", "G4", "G5"], "verdict": "accepted", "metrics": {"geomean_speedup_vs_cuda": 0.1473, "worst_speedup": 0.1123, "best_speedup": 0.229, "worst_shape": "B8_D2048_L2048_N128"}, "lesson": "Sequential single-warp scan is 7x slower than CUDA parallel chunked scan. Largest gap on batched+large shapes.", "status": "complete"}
