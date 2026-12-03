@@ -12,3 +12,39 @@ Worker job 27943: state=R
 [2026-12-03T00:15:51-05:00] DRY RUN: referee would fail (or no leaderboard entry)
 Results pulled to results/runs/
 Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (76 rows, 43 columns)
+[main 68b3a1d] dry-run iter 1
+ 35 files changed, 16895 insertions(+), 18 deletions(-)
+ create mode 100644 .claude/agents/auditor.md
+ create mode 100644 .claude/agents/profile-analyst.md
+ create mode 100644 kernels/dispatch.py
+ create mode 100644 kernels/scan_v000.py
+ create mode 100644 prompts/iterate.md
+ create mode 100644 results/LOG.md
+ create mode 100644 results/agent_logs/loop_20261203-001253.log
+ create mode 100644 results/leaderboard.csv
+ create mode 100644 results/runs/20261202-232246-check-e000/code.diff
+ create mode 100644 results/runs/20261202-232246-check-e000/meta.json
+ create mode 100644 results/runs/20261202-232246-check-e000/status.json
+ create mode 100644 results/runs/20261202-232246-check-e000/stderr.log
+ create mode 100644 results/runs/20261202-232246-check-e000/stdout.log
+ create mode 100644 results/runs/20261202-234743-check-e000/code.diff
+ create mode 100644 results/runs/20261202-234743-check-e000/meta.json
+ create mode 100644 results/runs/20261202-234743-check-e000/status.json
+ create mode 100644 results/runs/20261202-234743-check-e000/stderr.log
+ create mode 100644 results/runs/20261202-234743-check-e000/stdout.log
+ create mode 100644 results/runs/20261202-235852-bench-e000/code.diff
+ create mode 100644 results/runs/20261202-235852-bench-e000/meta.json
+ create mode 100644 results/runs/20261202-235852-bench-e000/result.json
+ create mode 100644 results/runs/20261202-235852-bench-e000/status.json
+ create mode 100644 results/runs/20261202-235852-bench-e000/stderr.log
+ create mode 100644 results/runs/20261202-235852-bench-e000/stdout.log
+ create mode 100644 results/runs/20261203-001423-check-referee/code.diff
+ create mode 100644 results/runs/20261203-001423-check-referee/meta.json
+ create mode 100644 results/runs/20261203-001423-check-referee/status.json
+ create mode 100644 results/runs/20261203-001423-check-referee/stderr.log
+ create mode 100644 results/runs/20261203-001423-check-referee/stdout.log
+ create mode 100755 scripts/agent_loop.sh
+ create mode 100644 scripts/sweep.py
+Checkpoint complete: dry-run iter 1
+[2026-12-03T00:16:05-05:00] DRY RUN: iteration 1 complete
+[2026-12-03T00:16:05-05:00] === agent_loop.sh finished (1 iterations) ===
