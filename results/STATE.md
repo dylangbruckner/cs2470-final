@@ -41,4 +41,5 @@ Priority fixes for next experiment:
 3. Ideas #2 (split L across programs with carry pass) or #3 (tile N for d_state >= 64)
 
 ## Open Questions
-- None
+- **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.
+- **e002 G3(b) regressions**: 4 shapes regress 33-54% vs e000 (B8_D4096_L512, B8_D4096_L2048, B8_D5120_L512, B8_D5120_L8192). LOG.md justifies as autotune key bug. Human to decide if acceptance stands.

@@ -94,6 +94,13 @@ Tolerances stored per-shape in results/baselines/<gpu_model>/tolerances.json (fr
 **Verification:** CUDA benched against itself: speedup 0.9946–1.0003, well within noise bands.  
 **Consequences:** G3 uses paired per-trial speedup. Noise bands use CV of trial medians.
 
+## ADR-013: bench.py --best is broken; referee uses --impl workaround
+**Date:** 2026-12-03  
+**Context:** `harness/bench.py` defines `--best` in its argparse mutually-exclusive group (line 223) but the if/elif dispatch chain (lines 265–299) has no `elif args.best:` branch. Passing `--best` falls through to the `else` clause which prints "Specify --impl, --best, --cuda-only, or --all-baselines" and exits 1. `check.py --best` works correctly (line 239 handles it). Discovered during infra v2 testing: test 5b failed with this message.  
+**Decision:** Cannot fix harness (locked). Referee in `agent_loop.sh` resolves the best kernel itself: reads `leaderboard.csv` for the current gpu_model, extracts the kernel_file column, and passes `--impl <kernel_file>` to bench.py. check.py still uses `--best` (works). PLAN.md §12 step 3 references `bench.py --best` — the agent_loop.sh implementation overrides that.  
+**Alternatives considered:** Unlocking harness to add the elif branch (rejected: requires human review cycle, risk to locked baseline). Skipping bench in referee (rejected: G6 must include performance gate).  
+**Consequences:** Referee bench works via `--impl`. If harness is ever re-opened, add `elif args.best:` branch to bench.py. Any new script that calls `bench.py --best` will fail — use the leaderboard resolution pattern instead.
+
 ## ADR-008: Shape set
 **Date:** 2026-12-02  
 **Context:** Need to cover the range of real Mamba model dimensions while keeping the benchmark tractable.  

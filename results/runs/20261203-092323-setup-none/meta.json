@@ -1,0 +1,9 @@
+{
+  "run_id": "20261203-092323-setup-none",
+  "kind": "setup",
+  "exp_id": "none",
+  "cmd": "true",
+  "git_sha": "67bc07ed0c13509247e282f580afc928315e0768",
+  "dirty": true,
+  "submit_time": "2026-12-03T09:23:39-05:00"
+}

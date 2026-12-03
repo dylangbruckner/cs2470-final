@@ -1,0 +1,186 @@
+diff --git a/scripts/remote.sh b/scripts/remote.sh
+index fe24073..12d4c53 100755
+--- a/scripts/remote.sh
++++ b/scripts/remote.sh
+@@ -50,10 +50,10 @@ wait_reachable() {
+         if check_reachable; then
+             return 0
+         fi
+-        echo "SSH unreachable, retry $i/$MAX_RETRIES in ${RETRY_INTERVAL}s..."
++        echo "SSH unreachable, retry $i/$MAX_RETRIES in ${RETRY_INTERVAL}s..." >&2
+         sleep "$RETRY_INTERVAL"
+     done
+-    echo "Cluster unreachable after $MAX_RETRIES retries"
++    echo "Cluster unreachable after $MAX_RETRIES retries" >&2
+     return 1
+ }
+ 
+@@ -65,18 +65,18 @@ cmd_submit() {
+             --exp) exp="$2"; shift 2;;
+             --timeout) timeout="$2"; shift 2;;
+             --) shift; cmd_args=("$@"); break;;
+-            *) echo "Unknown option: $1"; exit 1;;
++            *) echo "Unknown option: $1" >&2; exit 1;;
+         esac
+     done
+ 
+     if [ -z "$kind" ] || [ -z "$exp" ]; then
+-        echo "Usage: remote.sh submit --kind <kind> --exp <exp_id|none> [--timeout S] -- <cmd...>"
++        echo "Usage: remote.sh submit --kind <kind> --exp <exp_id|none> [--timeout S] -- <cmd...>" >&2
+         exit 1
+     fi
+ 
+     if ! wait_reachable; then exit 75; fi
+ 
+-    bash "$REPO_DIR/scripts/gpu_alloc.sh" || {
++    bash "$REPO_DIR/scripts/gpu_alloc.sh" >&2 || {
+         rc=$?
+         [ $rc -eq 75 ] && exit 75
+         exit $rc
+@@ -105,12 +105,16 @@ cmd_submit() {
+     submit_time=$(date -Iseconds)
+     cmd_str="${cmd_args[*]}"
+ 
++    # Build cmd JSON value safely via stdin to handle quotes
++    local cmd_json
++    cmd_json=$(printf '%s' "$cmd_str" | python3 -c "import json,sys; print(json.dumps(sys.stdin.read()))" 2>/dev/null) || cmd_json="\"$cmd_str\""
++
+     run_ssh "cat > $run_dir/meta.json" <<EOFMETA || exit 75
+ {
+   "run_id": "$run_id",
+   "kind": "$kind",
+   "exp_id": "$exp",
+-  "cmd": $(python3 -c "import json; print(json.dumps('$cmd_str'))" 2>/dev/null || echo "\"$cmd_str\""),
++  "cmd": $cmd_json,
+   "git_sha": "$git_sha",
+   "dirty": $dirty_flag,
+   "submit_time": "$submit_time"
+@@ -143,6 +147,7 @@ CMD=$wrapped_cmd"
+ 
+     run_ssh "cat > $RROOT/queue/pending/${run_id}.job.tmp && mv $RROOT/queue/pending/${run_id}.job.tmp $RROOT/queue/pending/${run_id}.job" <<< "$job_content" || exit 75
+ 
++    # Only the run_id goes to stdout; everything else is stderr
+     echo "$run_id"
+ }
+ 
+@@ -165,12 +170,12 @@ cmd_wait() {
+         local now=$(date +%s)
+         local elapsed=$((now - start_time))
+         if [ "$elapsed" -gt "$timeout" ]; then
+-            echo "Timed out waiting for $run_id after ${elapsed}s"
++            echo "Timed out waiting for $run_id after ${elapsed}s" >&2
+             exit 124
+         fi
+ 
+         if ! check_reachable; then
+-            echo "SSH unreachable, retrying in ${RETRY_INTERVAL}s..."
++            echo "SSH unreachable, retrying in ${RETRY_INTERVAL}s..." >&2
+             sleep "$RETRY_INTERVAL"
+             backoff=5
+             continue
+@@ -188,34 +193,34 @@ cmd_wait() {
+ 
+         case "$state" in
+             DONE)
+-                echo "Run $run_id: DONE"
+-                bash "$REPO_DIR/scripts/pull_results.sh" || true
++                echo "Run $run_id: DONE" >&2
++                bash "$REPO_DIR/scripts/pull_results.sh" >&2 || true
+                 exit 0
+                 ;;
+             FAILED)
+-                echo "Run $run_id: FAILED"
+-                bash "$REPO_DIR/scripts/pull_results.sh" || true
++                echo "Run $run_id: FAILED" >&2
++                bash "$REPO_DIR/scripts/pull_results.sh" >&2 || true
+                 exit 1
+                 ;;
+             INTERRUPTED)
+-                echo "Run $run_id: INTERRUPTED"
+-                bash "$REPO_DIR/scripts/pull_results.sh" || true
++                echo "Run $run_id: INTERRUPTED" >&2
++                bash "$REPO_DIR/scripts/pull_results.sh" >&2 || true
+                 exit 1
+                 ;;
+             RUNNING)
+                 if [ $((now - last_status_print)) -gt 60 ]; then
+-                    echo "Run $run_id: RUNNING (${elapsed}s elapsed)"
++                    echo "Run $run_id: RUNNING (${elapsed}s elapsed)" >&2
+                     last_status_print=$now
+                 fi
+                 ;;
+             QUEUED)
+                 if [ $((now - last_status_print)) -gt 120 ]; then
+-                    echo "Run $run_id: QUEUED (${elapsed}s elapsed)"
++                    echo "Run $run_id: QUEUED (${elapsed}s elapsed)" >&2
+                     load_jobid
+                     if [ -n "$JOBID" ]; then
+                         local wstate
+                         wstate=$(run_ssh "squeue -h -j $JOBID -o '%t %r'" 2>/dev/null || true)
+-                        [ -n "$wstate" ] && echo "  Worker: $wstate"
++                        [ -n "$wstate" ] && echo "  Worker: $wstate" >&2
+                     fi
+                     last_status_print=$now
+                 fi
+@@ -260,15 +265,19 @@ cmd_run() {
+         local new_dir="$RROOT/runs/$new_run_id"
+ 
+         if ! wait_reachable; then exit 75; fi
+-        bash "$REPO_DIR/scripts/gpu_alloc.sh" || { [ $? -eq 75 ] && exit 75; exit $?; }
++        bash "$REPO_DIR/scripts/gpu_alloc.sh" >&2 || { [ $? -eq 75 ] && exit 75; exit $?; }
+ 
+         run_ssh "mkdir -p $new_dir && cp -r $RROOT/runs/$orig_run_id/code $new_dir/code" || exit 75
+ 
+         local orig_cmd
+         orig_cmd=$(run_ssh "python3 -c \"import json; print(json.load(open('$RROOT/runs/$orig_run_id/meta.json'))['cmd'])\"" 2>/dev/null)
+ 
++        # Build cmd JSON safely
++        local orig_cmd_json
++        orig_cmd_json=$(printf '%s' "$orig_cmd" | python3 -c "import json,sys; print(json.dumps(sys.stdin.read()))" 2>/dev/null) || orig_cmd_json="\"$orig_cmd\""
++
+         run_ssh "cat > $new_dir/meta.json" <<EOFMETA || exit 75
+-{"run_id": "$new_run_id", "kind": "$kind", "exp_id": "$exp", "cmd": "$(echo $orig_cmd)", "from_snapshot": "$orig_run_id", "submit_time": "$(date -Iseconds)"}
++{"run_id": "$new_run_id", "kind": "$kind", "exp_id": "$exp", "cmd": $orig_cmd_json, "from_snapshot": "$orig_run_id", "submit_time": "$(date -Iseconds)"}
+ EOFMETA
+         run_ssh "cat > $new_dir/status.json" <<EOFSTATUS || exit 75
+ {"state": "QUEUED", "exit_code": null, "start": null, "end": null, "node": null, "slurm_job_id": null, "attempt": 0}
+@@ -286,26 +295,26 @@ CMD=$orig_cmd"
+ 
+     local run_id
+     run_id=$(cmd_submit "$@")
+-    echo "Submitted: $run_id"
++    echo "Submitted: $run_id" >&2
+     cmd_wait "$run_id"
+ }
+ 
+ cmd_exec() {
+     if ! check_reachable; then
+-        echo "Cluster unreachable"
++        echo "Cluster unreachable" >&2
+         exit 75
+     fi
+ 
+     load_jobid
+     if [ -z "$JOBID" ]; then
+-        echo "No JOBID in .env"
++        echo "No JOBID in .env" >&2
+         exit 1
+     fi
+ 
+     local state
+     state=$(run_ssh "squeue -h -j $JOBID -o '%t'" 2>/dev/null || true)
+     if [ "$state" != "R" ]; then
+-        echo "Worker job $JOBID not running (state=$state). Cannot exec."
++        echo "Worker job $JOBID not running (state=$state). Cannot exec." >&2
+         exit 2
+     fi
+ 
+@@ -321,7 +330,7 @@ case "${1:-}" in
+     run)    shift; cmd_run "$@";;
+     exec)   shift; cmd_exec "$@";;
+     *)
+-        echo "Usage: remote.sh {submit|wait|run|exec} ..."
++        echo "Usage: remote.sh {submit|wait|run|exec} ..." >&2
+         exit 1
+         ;;
+ esac
