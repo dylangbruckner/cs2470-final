@@ -132,6 +132,17 @@ def require(value: str | None, label: str) -> str:
 # Summary builder
 # ---------------------------------------------------------------------------
 
+def _extract_fp32_from_rules(rules: list[dict[str, str]]) -> tuple[int | None, int | None]:
+    """Extract fused/non-fused FP32 instruction counts from FPInstructions rule."""
+    import re
+    for r in rules:
+        if r["rule_name"] == "FPInstructions":
+            m = re.search(r"(\d+)\s+fused\s+and\s+(\d+)\s+non-fused", r["rule_desc"])
+            if m:
+                return int(m.group(1)), int(m.group(2))
+    return None, None
+
+
 def build_summary(
     metrics: dict[tuple[str, str], str],
     rules: list[dict[str, str]],
@@ -318,6 +329,73 @@ def build_summary(
                 lines.append(f"- IPC (active cycles): {float(ipc_active):.3f}")
             if ipc_elapsed:
                 lines.append(f"- IPC (elapsed cycles): {float(ipc_elapsed):.3f}")
+    else:
+        lines.append("- (not available; re-export with --page raw --csv)")
+
+    # ----- Instruction Mix (from raw CSV + details rules) -----
+    lines.append("")
+    lines.append("## Instruction Mix")
+    if raw_metrics:
+        elapsed_avg = 0.0
+        try:
+            elapsed_avg = float(raw_metrics.get("sm__cycles_elapsed.avg", "0"))
+        except ValueError:
+            pass
+        total_warp_inst = 0.0
+        try:
+            total_warp_inst = float(raw_metrics.get("smsp__inst_executed.sum", "0"))
+        except ValueError:
+            pass
+
+        mix: list[tuple[str, float]] = []  # (label, warp_inst_count)
+
+        # Warp-level op counts (memory ops)
+        warp_op_prefix = "smsp__sass_inst_executed_op_"
+        for name, val in raw_metrics.items():
+            if name.startswith(warp_op_prefix) and name.endswith(".sum"):
+                op = name[len(warp_op_prefix):-len(".sum")]
+                try:
+                    mix.append((op, float(val)))
+                except ValueError:
+                    pass
+        # Branch
+        try:
+            branch = float(raw_metrics.get("smsp__inst_executed_op_branch.sum", "0"))
+            if branch > 0:
+                mix.append(("branch", branch))
+        except ValueError:
+            pass
+
+        # FP32 instructions: prefer authoritative counts from FPInstructions rule
+        fp32_fused, fp32_nonfused = _extract_fp32_from_rules(rules)
+        if fp32_fused is not None and fp32_nonfused is not None:
+            mix.append(("fp32_fused (fma)", fp32_fused))
+            mix.append(("fp32_nonfused (add/mul/other)", fp32_nonfused))
+        elif elapsed_avg > 0:
+            # Fallback: estimate from thread-level per_cycle_elapsed rates
+            thread_op_suffix = ".sum.per_cycle_elapsed"
+            thread_op_prefix = "smsp__sass_thread_inst_executed_op_"
+            for name, val in raw_metrics.items():
+                if name.startswith(thread_op_prefix) and name.endswith(thread_op_suffix):
+                    op = name[len(thread_op_prefix):-len(thread_op_suffix)]
+                    try:
+                        rate = float(val)
+                        if rate > 0:
+                            total_thread = rate * elapsed_avg
+                            mix.append((op + " (est)", total_thread / 32.0))
+                    except ValueError:
+                        pass
+
+        accounted = sum(c for _, c in mix)
+        if total_warp_inst > 0 and accounted < total_warp_inst:
+            mix.append(("other (int/cvt/pred/ctrl)", total_warp_inst - accounted))
+
+        mix.sort(key=lambda x: x[1], reverse=True)
+        for op, count in mix[:8]:
+            pct = count / total_warp_inst * 100 if total_warp_inst > 0 else 0
+            lines.append(f"- {op}: {count:,.0f} ({pct:.1f}%)")
+        if total_warp_inst > 0:
+            lines.append(f"- **total warp instructions: {total_warp_inst:,.0f}**")
     else:
         lines.append("- (not available; re-export with --page raw --csv)")
 
