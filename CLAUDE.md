@@ -17,6 +17,14 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
 12. Prefer the top untried item in the Ideas queue below.
 13. NEVER kill processes inside the worker allocation by PID or pattern. This has terminated 3 Slurm jobs. The only ways to stop a worker are: the STOP file (scripts/stop_worker.sh) or scancel by explicit human request.
 
+## Ideas queue (updated after e005)
+Facts: e004/e005 occupancy is capped at 33% by the 16-blocks/SM limit at 1 warp/block — NOT by registers (82×32×16 ≈ 42K < 64K). Reducing registers alone cannot raise occupancy. SM throughput is ~81%, so the main lever is fewer instructions per element, not more warps.
+1. **(Next) Trim per-element arithmetic in the chunk:** precompute A·log2(e) once per channel and use exp2 directly; compute Δ·u once as a [BLOCK_L] vector and broadcast against B[N, BLOCK_L]; fold D·u and the z gate into one pass; one masked reduction for the chunk carry. Check the ncu "Pipe utilization" section: if the XU (exp) pipe is the hottest, say so in the lesson. Predict: executed instructions and duration down 10–25%. Tags: recompute, fusion
+2. **If XU (exp) is the bottleneck after 1:** offload part of the exp2 work to the FMA pipe with a polynomial exp2 approximation (as FlashAttention-4 does), keeping G2 tolerances. Report accuracy impact. Tags: precision, recompute
+3. **N-tiling for d_state ≥ 64:** loop over N in tiles of 16–32 inside each chunk. Report the N=64/128 shapes. Tags: dstate, tiling
+4. **Small-shape fix:** worst shape B1_D1536_L512 at 0.64×. Profile that shape; check grid vs 80 SMs and per-program setup cost; try 2–4 channels per program for small L, or an L-split with carry. Tags: launch_config, block_d
+5. **More warps only with a scan-friendly layout:** e005 showed num_warps>1 on a [N, BLOCK_L] tile doesn't help (the compiler likely splits the scan axis across warps). If retried, give warps independent rows instead, e.g. BLOCK_D ≥ 2 with a [BLOCK_D·N, BLOCK_L] tile scanning along L. Tags: block_d, num_warps
+- Dropped: "reduce registers to raise occupancy" (see facts above).
 ## Ideas queue (updated after e004: compute-bound — SM 81%, ALU 52%, 82 regs/thread, 33% occupancy)
 ### new suggestions from claude chat
 1. **Trim per-element arithmetic in the chunk:** precompute A·log2(e) once per channel and use exp2 directly; compute Δ·u as one [BLOCK_L] vector and broadcast it against B[N, BLOCK_L] instead of multiplying per (n,l); fold the D·u skip and z gate into one pass; make sure the chunk carry uses a single masked reduction. Predict: ALU % down, duration down 10–25%. Tags: recompute, fusion
