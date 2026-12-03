@@ -1,0 +1,6 @@
+[2026-12-03T06:50:29-05:00] === agent_loop.sh starting: 10 iterations, dry_run=false ===
+[2026-12-03T06:50:29-05:00] --- Iteration 1/10 ---
+Worker job 27980: state=CF
+[2026-12-03T06:50:46-05:00] Waiting for worker to reach state R...
+[2026-12-03T06:50:57-05:00] Worker state: CF — waiting 5 min
+[2026-12-03T06:56:36-05:00] SSH unreachable, retrying in 120s... (20s elapsed)

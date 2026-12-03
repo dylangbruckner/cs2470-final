@@ -19,7 +19,8 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
 
 ## Ideas queue
 ### Suggested newly by Claude chat
-1. **Restructure to match CUDA's structure (do this first):** each program handles a tile of BLOCK_D channels × N states, with state h[BLOCK_D, N] kept in FP32 registers. Loop over L in chunks of BLOCK_L, loading u/Δ/z and B/C chunks with coalesced, vectorized loads; B/C are then shared across the BLOCK_D channels automatically. Autotune BLOCK_D (16–128), BLOCK_L (32–256) and num_warps. Expect the largest single jump. Tags: tiling, block_d, chunk_L, vectorize
+1a. **Per-timestep vector form (do first):** each program owns h[BLOCK_D, N] in FP32. Loop over l: load u/Δ/z as [BLOCK_D] vectors (strided, but consecutive steps reuse the same cache lines from L1), load B/C[:, l] as [N] (shared by all BLOCK_D channels), update h, store out[BLOCK_D]. Size num_warps so BLOCK_D×N spans the threads (e.g. 32×16 → 4 warps). Autotune BLOCK_D ∈ {16,32,64}, num_warps ∈ {2,4,8}. Tags: tiling, block_d
+1b. **Chunked parallel scan (after 1a):** per chunk of BLOCK_L, load coalesced [BLOCK_D, BLOCK_L] tiles and run tl.associative_scan along L with combine (a1,b1),(a2,b2) → (a1·a2, a2·b1 + b2), carrying h between chunks. This is closer to how the CUDA kernel works (block-level scan over L). Watch register pressure: BLOCK_D·N·BLOCK_L values live. Tags: chunk_L, pipelining
 2. After 1: split L across programs with a carry pass for small B·D shapes. Tags: chunk_L
 3. After 1: tile N for d_state ≥ 64. Tags: dstate, tiling
 4. Register-pressure and warp-count tuning only make sense after 1. e001 showed that more warps on the one-channel-per-program design is 3.3× slower.

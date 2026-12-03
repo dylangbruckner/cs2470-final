@@ -1,0 +1,11 @@
+[2026-12-03T07:05:03-05:00] === agent_loop.sh starting: 1 iterations, dry_run=true ===
+[2026-12-03T07:05:03-05:00] --- Iteration 1/1 ---
+Worker job 27980: state=R
+[2026-12-03T07:05:30-05:00] Waiting for worker to reach state R...
+[2026-12-03T07:05:48-05:00] Worker is RUNNING
+[2026-12-03T07:05:52-05:00] GPU model: NVIDIA A10G
+[2026-12-03T07:05:52-05:00] DRY RUN: preflight passed, skipping agent call
+[2026-12-03T07:05:52-05:00] DRY RUN: running referee only
+[2026-12-03T07:05:52-05:00] DRY RUN: no accepted best, skipping referee
+Results pulled to results/runs/
+Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (79 rows, 43 columns)

@@ -24,10 +24,27 @@ Read PLAN.md, CLAUDE.md and results/STATE.md first. Then do exactly ONE experime
 4. Create `kernels/scan_vNNN.py` copied from parent, with the change.
 
 ## Run gates G0-G5 in order
+
+The Bash tool caps at 10 min. For any gate that may run longer, use `remote.sh submit` then poll with `remote.sh wait <id> --timeout 540`. Repeat the wait if it times out (the job is still running on the cluster).
+
 - **G0:** Harness integrity (check.py verifies MANIFEST). Code diff touches only kernels/.
-- **G1+G2:** `./scripts/remote.sh run --kind check --exp <exp_id> -- python -u harness/check.py --impl kernels/scan_vNNN.py`
-- **G1+G3:** `./scripts/remote.sh run --kind bench --exp <exp_id> -- python -u harness/bench.py --impl kernels/scan_vNNN.py --kind bench --exp <exp_id>`
-- **G4:** Profile with `./scripts/remote.sh run --kind profile --exp <exp_id> -- bash scripts/profile.sh kernels/scan_vNNN.py B8_D2048_L2048_N16 <exp_id>`. Use profile-analyst subagent on the summary.
+- **G1+G2:** Submit, then wait:
+  ```
+  id=$(./scripts/remote.sh submit --kind check --exp <exp_id> -- "python -u harness/check.py --impl kernels/scan_vNNN.py")
+  ./scripts/remote.sh wait "$id" --timeout 540
+  ```
+  If wait exits 124 (timeout), repeat the wait — the job is still running.
+- **G1+G3:** Submit, then wait:
+  ```
+  id=$(./scripts/remote.sh submit --kind bench --exp <exp_id> -- "python -u harness/bench.py --impl kernels/scan_vNNN.py --kind bench --exp <exp_id>")
+  ./scripts/remote.sh wait "$id" --timeout 540
+  ```
+- **G4:** Submit, then wait:
+  ```
+  id=$(./scripts/remote.sh submit --kind profile --exp <exp_id> -- "bash scripts/profile.sh kernels/scan_vNNN.py B8_D2048_L2048_N16 <exp_id>")
+  ./scripts/remote.sh wait "$id" --timeout 540
+  ```
+  Use profile-analyst subagent on the summary.
 - **G5:** Use auditor subagent on the diff vs parent.
 
 Log results after each gate. If any gate fails, record the failure and stop.

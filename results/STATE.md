@@ -15,6 +15,11 @@ Phase C: Triton kernel development. Harness locked.
 ## In-Flight Runs
 None
 
+## Current Experiment
+- e002: in_progress, gate G0 next
+- Hypothesis: BLOCK_D tiling — share B/C loads across BLOCK_D channels
+- Kernel: kernels/scan_v002.py, parent: scan_v000.py
+
 ## Last Completed Experiment
 - e001: rejected. G3 fail: 0.045x geomean (3.3x worse than v000). num_warps=4 wastes threads when BLOCK_N=16.
 - e000: accepted. 0.147x geomean vs CUDA.
@@ -33,7 +38,7 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-Next experiment: Ideas #2 (stage B/C in shared memory) or #3 (split L across blocks). Register pressure approach invalid without more parallelism per block.
+Running e002 gates G0-G5.
 
 ## Open Questions
 - None

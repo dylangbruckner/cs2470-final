@@ -125,12 +125,18 @@ EOFMETA
 {"state": "QUEUED", "exit_code": null, "start": null, "end": null, "node": null, "slurm_job_id": null, "attempt": 0}
 EOFSTATUS
 
+    # Default timeout if not specified
+    timeout="${timeout:-7200}"
+    local inner_timeout=$((timeout - 60))
+    [ "$inner_timeout" -lt 60 ] && inner_timeout=60
+
+    # Wrap CMD: set RUN_DIR/PYTHONPATH, inner timeout kills process group on hang
+    local wrapped_cmd="export RUN_DIR=$RROOT/runs/$run_id PYTHONPATH=$RROOT/runs/$run_id/code; timeout -k 60 $inner_timeout bash -c '${cmd_str}'"
+
     local job_content="RUN_ID=$run_id
-CONDA_ENV=mamba-opt"
-    [ -n "$timeout" ] && job_content="$job_content
-TIMEOUT=$timeout"
-    job_content="$job_content
-CMD=$cmd_str"
+CONDA_ENV=mamba-opt
+TIMEOUT=$timeout
+CMD=$wrapped_cmd"
 
     run_ssh "cat > $RROOT/queue/pending/${run_id}.job.tmp && mv $RROOT/queue/pending/${run_id}.job.tmp $RROOT/queue/pending/${run_id}.job" <<< "$job_content" || exit 75
 

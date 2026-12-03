@@ -23,8 +23,6 @@
     "deny": [
       "Edit(harness/**)",
       "Write(harness/**)",
-      "Edit(cluster/**)",
-      "Edit(scripts/remote.sh)",
       "Bash(git push:*)",
       "Bash(rm -rf:*)",
       "Bash(scancel:*)"

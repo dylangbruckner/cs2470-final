@@ -193,8 +193,16 @@ while true; do
 
     if [ -z "$job_file" ]; then
         now_epoch=$(date +%s)
-        if [ $((now_epoch - IDLE_SINCE)) -gt "$IDLE_TIMEOUT" ]; then
-            log "Idle for ${IDLE_TIMEOUT}s, exiting to release GPU"
+        # Idle timeout counts from the later of IDLE_SINCE and loop_alive mtime
+        local_idle_since=$IDLE_SINCE
+        if [ -f "$WORKER_DIR/loop_alive" ]; then
+            loop_alive_mtime=$(stat -c %Y "$WORKER_DIR/loop_alive" 2>/dev/null || echo 0)
+            if [ "$loop_alive_mtime" -gt "$local_idle_since" ]; then
+                local_idle_since=$loop_alive_mtime
+            fi
+        fi
+        if [ $((now_epoch - local_idle_since)) -gt "$IDLE_TIMEOUT" ]; then
+            log "Idle for ${IDLE_TIMEOUT}s (loop_alive stale), exiting to release GPU"
             break
         fi
         write_heartbeat
