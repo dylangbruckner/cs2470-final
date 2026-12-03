@@ -25,8 +25,14 @@ None
 - Tolerances: max-normalized tol 4.8e-3 to 7.3e-3; mean-ratio tol ~2.8e-3 (no floor)
 - ncu: 128 regs/thread, 33% occupancy, 42% DRAM, no shared memory
 
+## Agent Loop
+- PID: 826591 (agent_loop.sh), launched 2026-12-03T00:16:28-05:00
+- Max iterations: 10
+- Log: results/agent_logs/loop_20261203-0016.log
+- systemd-inhibit active (sleep/idle/lid-switch blocked)
+
 ## Next Step
-Launch agent_loop.sh for autonomous optimization
+Loop running. Human: check results in morning.
 
 ## Open Questions
 - None
