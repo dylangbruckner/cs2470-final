@@ -143,11 +143,21 @@ def _extract_fp32_from_rules(rules: list[dict[str, str]]) -> tuple[int | None, i
     return None, None
 
 
+def parse_shape(shape_str: str) -> dict[str, int] | None:
+    """Parse a shape tag like B8_D2048_L2048_N16 into {B:8, D:2048, L:2048, N:16}."""
+    import re
+    m = re.findall(r"([BDLN])(\d+)", shape_str)
+    if not m:
+        return None
+    return {k: int(v) for k, v in m}
+
+
 def build_summary(
     metrics: dict[tuple[str, str], str],
     rules: list[dict[str, str]],
     baseline_metrics: dict[tuple[str, str], str] | None,
     raw_metrics: dict[str, str] | None,
+    shape: dict[str, int] | None = None,
 ) -> list[str]:
     """Build summary lines."""
 
@@ -195,6 +205,19 @@ def build_summary(
     # Duration
     duration = require(m(SOL, "Duration"), "Duration")
     lines.append(fmt("Duration", duration, bm(SOL, "Duration")))
+
+    # Thread instructions per element (requires raw CSV + shape)
+    if raw_metrics and shape:
+        try:
+            warp_inst = float(raw_metrics.get("smsp__inst_executed.sum", "0"))
+            n_elements = shape["B"] * shape["D"] * shape["L"] * shape["N"]
+            if warp_inst > 0 and n_elements > 0:
+                thread_inst = warp_inst * 32
+                per_elem = thread_inst / n_elements
+                lines.append(fmt("Thread Inst / Element", f"{per_elem:.1f}",
+                                  None))
+        except (ValueError, KeyError):
+            pass
 
     # DRAM Throughput %
     dram_pct = require(m(SOL, "DRAM Throughput"), "DRAM Throughput")
@@ -468,6 +491,8 @@ def main() -> None:
     parser.add_argument("output", help="Path to write the summary markdown")
     parser.add_argument("--baseline", default=None, help="Baseline details CSV for delta column")
     parser.add_argument("--raw", default=None, help="Raw-page CSV (--page raw --csv) for stall reasons")
+    parser.add_argument("--shape", default=None,
+                        help="Shape tag e.g. B8_D2048_L2048_N16 for per-element metrics")
     args = parser.parse_args()
 
     if not Path(args.csv_path).exists():
@@ -493,7 +518,8 @@ def main() -> None:
             sys.exit(1)
         raw_metrics = parse_raw_csv(args.raw)
 
-    lines = build_summary(metrics, rules, baseline_metrics, raw_metrics)
+    shape = parse_shape(args.shape) if args.shape else None
+    lines = build_summary(metrics, rules, baseline_metrics, raw_metrics, shape=shape)
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     Path(args.output).write_text("\n".join(lines) + "\n")
     print(f"Wrote {args.output} ({len(lines)} lines)")
