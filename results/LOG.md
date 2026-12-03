@@ -252,3 +252,29 @@ New A10G leaderboard entry. Largest single-experiment gain (2.05x).
 
 ### Lesson
 Chunked L with `tl.associative_scan` fixed coalescing bottleneck, lifting geomean 2.05x to 0.832x vs CUDA. Key design: load contiguous [BLOCK_N, BLOCK_L] tiles along L (fastest-varying dim), parallel prefix scan within chunk, carry across chunks. New bottleneck is compute: ALU 52%, register pressure (82 regs), occupancy (33%). Next: reduce registers to raise occupancy, or increase compute efficiency via shared memory for B/C or N-tiling for large d_state.
+
+---
+
+## e005 — Autotune num_warps on chunked scan to raise occupancy
+
+**Target GPU:** NVIDIA A10G
+**Parent:** e004 (scan_v004.py)
+**Hypothesis:** e004 occupancy limited to 33% by 16 blocks/SM cap (1 warp/block on sm_86). Autotune num_warps in {1,2,4} alongside BLOCK_L. With 2 warps/block: 16 blocks → 32 warps → 66% occupancy. v004 has [BLOCK_N, BLOCK_L] 2D work per block, enough to keep multiple warps busy.
+**Prior related:** e001 (rejected num_warps=4 on v000, only 16 elements work → 112/128 threads idle). v004 has up to 2048 elements per block.
+
+### Prediction
+Timing: 1.1-1.5x over e004 (target 0.9-1.2x vs CUDA). ncu: achieved occupancy rises from 33% toward 50-66%.
+
+### Change
+Only change to v004: expand autotune configs from `BLOCK_L × {num_warps=1}` to `BLOCK_L × num_warps ∈ {1,2,4}` (12 configs total).
+
+### Results (run_id: 20261203-105622-bench-e005)
+env_drift: false. Geomean 0.8333x vs CUDA (e004 was 0.8324x = +0.11%, within 2% noise band).
+
+No shape improved or regressed beyond noise. Autotune picked num_warps=1 for all shapes.
+
+### Verdict: rejected
+No improvement over e004. Geomean delta +0.11% is within noise band.
+
+### Lesson
+On sm_86, adding warps {2,4} to v004's chunked scan autotune does not help. Despite [BLOCK_N, BLOCK_L] 2D work per block, `tl.associative_scan` has inter-warp synchronization that outweighs occupancy gains. The 33% occupancy limit from 16 blocks/SM (1 warp/block) cannot be fixed by simply adding warps — the scan's data dependencies limit warp-level parallelism. Next: try reducing register pressure (82→<64 regs) to allow multiple blocks per SM, or stage B/C in shared memory to reduce register count.

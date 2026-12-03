@@ -85,4 +85,42 @@ Results pulled to results/runs/
 [2026-12-03T10:44:44-05:00] REFEREE G6: PASSED
 Results pulled to results/runs/
 Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (262 rows, 43 columns)
-Wrote /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/runs_index.csv (262 rows, 43 columns)
+[main 0e55d22] loop iter 4: e004: accepted
+ 16 files changed, 15951 insertions(+), 2 deletions(-)
+ create mode 100644 results/runs/20261203-103704-check-referee/cmd.sh
+ create mode 100644 results/runs/20261203-103704-check-referee/code.diff
+ create mode 100644 results/runs/20261203-103704-check-referee/meta.json
+ create mode 100644 results/runs/20261203-103704-check-referee/status.json
+ create mode 100644 results/runs/20261203-103704-check-referee/stderr.log
+ create mode 100644 results/runs/20261203-103704-check-referee/stdout.log
+ create mode 100644 results/runs/20261203-104206-bench-referee/cmd.sh
+ create mode 100644 results/runs/20261203-104206-bench-referee/code.diff
+ create mode 100644 results/runs/20261203-104206-bench-referee/meta.json
+ create mode 100644 results/runs/20261203-104206-bench-referee/result.json
+ create mode 100644 results/runs/20261203-104206-bench-referee/status.json
+ create mode 100644 results/runs/20261203-104206-bench-referee/stderr.log
+ create mode 100644 results/runs/20261203-104206-bench-referee/stdout.log
+Checkpoint complete: loop iter 4: e004: accepted
+[2026-12-03T10:44:58-05:00] Iteration 4 complete: e004: accepted
+[2026-12-03T10:44:58-05:00] --- Iteration 5/10 ---
+Worker job 27980: state=R
+[2026-12-03T10:45:19-05:00] Waiting for worker to reach state R...
+[2026-12-03T10:45:34-05:00] Worker is RUNNING
+[2026-12-03T10:45:40-05:00] GPU model: NVIDIA A10G
+[2026-12-03T10:45:40-05:00] Starting agent iteration 5 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-104540.json)
+/stdout.log
+ create mode 100644 results/runs/20261203-104206-bench-referee/cmd.sh
+ create mode 100644 results/runs/20261203-104206-bench-referee/code.diff
+ create mode 100644 results/runs/20261203-104206-bench-referee/meta.json
+ create mode 100644 results/runs/20261203-104206-bench-referee/result.json
+ create mode 100644 results/runs/20261203-104206-bench-referee/status.json
+ create mode 100644 results/runs/20261203-104206-bench-referee/stderr.log
+ create mode 100644 results/runs/20261203-104206-bench-referee/stdout.log
+Checkpoint complete: loop iter 4: e004: accepted
+[2026-12-03T10:44:58-05:00] Iteration 4 complete: e004: accepted
+[2026-12-03T10:44:58-05:00] --- Iteration 5/10 ---
+Worker job 27980: state=R
+[2026-12-03T10:45:19-05:00] Waiting for worker to reach state R...
+[2026-12-03T10:45:34-05:00] Worker is RUNNING
+[2026-12-03T10:45:40-05:00] GPU model: NVIDIA A10G
+[2026-12-03T10:45:40-05:00] Starting agent iteration 5 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-104540.json)

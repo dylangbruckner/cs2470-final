@@ -16,9 +16,10 @@ Phase C: Triton kernel development. Harness locked.
 None
 
 ## Current Experiment
-None (e004 complete)
+None (e005 complete)
 
 ## Last Completed Experiment
+- e005: rejected. 0.833x geomean (noise vs e004). Autotune num_warps {1,2,4} — no help; associative_scan sync kills warp parallelism.
 - e004: accepted. 0.832x geomean (2.05x over e003). Chunked L + tl.associative_scan fixed 76% uncoalesced sectors.
 - e003: accepted. 0.405x geomean (1.32x over e002). Autotune key fix recovered 4 B=8 regressions.
 - e002: accepted. 0.307x geomean (2.08x over v000). BLOCK_D tiling. 4 B=8 regressions from autotune key.
@@ -40,10 +41,10 @@ None (e004 complete)
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-Priority for next experiment (now compute-bound, SM 81%):
-1. Reduce register pressure (82 regs/thread) to raise occupancy above 33% — Ideas queue original #1
-2. Stage B/C in shared memory — Ideas queue original #2
-3. BLOCK_D > 1 tiling with chunked scan (re-add D tiling on top of v004)
+e005 showed num_warps tuning does not help — scan sync dominates. Priority:
+1. Stage B/C in shared memory to cut registers (82→~50) and allow more blocks/SM — Ideas queue original #2
+2. BLOCK_D > 1 tiling with chunked scan (re-add D tiling on top of v004) — shares B/C loads
+3. FP32 instruction reduction (ncu: 455M non-fused FP32, est 13.55% speedup) — precision/fusion
 4. Tile N for d_state >= 64 — Ideas queue original #4
 
 ## Open Questions
