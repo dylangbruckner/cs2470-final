@@ -1,0 +1,1 @@
+bash scripts/profile_cuda_ref.sh cuda_B8D2048L2048N128 B8_D2048_L2048_N128

@@ -110,28 +110,46 @@ def get_kernel_regs_spills(impl_mod):
     with .n_regs and .n_spills attributes.
     """
     from triton.runtime.autotuner import Autotuner
+    from triton.runtime.jit import JITFunction
     results = {}
     for name in dir(impl_mod):
         obj = getattr(impl_mod, name)
         if not isinstance(obj, Autotuner):
             continue
-        # autotuner.fn is the JITFunction
+        # Walk the fn chain to find JITFunction
         jit_fn = obj.fn
-        # Walk through JITFunction wrappers (Heuristics, etc.)
-        while hasattr(jit_fn, 'fn'):
+        while not isinstance(jit_fn, JITFunction) and hasattr(jit_fn, 'fn'):
             jit_fn = jit_fn.fn
-        if not hasattr(jit_fn, 'cache'):
+        if not isinstance(jit_fn, JITFunction):
+            print(f"KERNEL_REGS_DEBUG: {name}: bottom of chain is {type(jit_fn).__name__}, not JITFunction",
+                  file=sys.stderr)
             continue
-        for device_id, device_cache in jit_fn.cache.items():
+        if not hasattr(jit_fn, 'cache'):
+            print(f"KERNEL_REGS_DEBUG: {name}: JITFunction has no cache attr", file=sys.stderr)
+            continue
+        # jit_fn.cache is a defaultdict(dict) keyed by device_id
+        found = False
+        for device_id in jit_fn.cache:
+            device_cache = jit_fn.cache[device_id]
+            if not isinstance(device_cache, dict):
+                print(f"KERNEL_REGS_DEBUG: {name}: cache[{device_id}] is {type(device_cache).__name__}",
+                      file=sys.stderr)
+                continue
             for key, compiled_kernel in device_cache.items():
                 if hasattr(compiled_kernel, 'n_regs'):
                     results[name] = {
                         "n_regs": compiled_kernel.n_regs,
                         "n_spills": compiled_kernel.n_spills,
                     }
+                    found = True
                     break
-            if name in results:
+            if found:
                 break
+        if not found:
+            n_devices = len(jit_fn.cache)
+            n_entries = sum(len(v) if isinstance(v, dict) else 0 for v in jit_fn.cache.values())
+            print(f"KERNEL_REGS_DEBUG: {name}: {n_devices} devices, {n_entries} cache entries, "
+                  f"no CompiledKernel with n_regs found", file=sys.stderr)
     return results
 
 

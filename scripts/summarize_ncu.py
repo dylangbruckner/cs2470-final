@@ -291,24 +291,24 @@ def build_summary(
         lines.append(fmt("Local Loads (inst)", local_ld, None))
         lines.append(fmt("Local Stores (inst)", local_st, None))
 
-    # L2 -> L1 read bytes
+    # L2 -> L1 read bytes (raw CSV reports in Mbyte)
     if raw_metrics:
         l2_to_l1 = raw_metrics.get("l1tex__m_xbar2l1tex_read_bytes.sum")
         if l2_to_l1:
             try:
-                l2_to_l1_gb = float(l2_to_l1) / 1e9
+                l2_to_l1_gb = float(l2_to_l1) / 1e3  # Mbyte -> GB
                 lines.append(fmt("L2 -> L1 Read", f"{l2_to_l1_gb:.3f} GB", None))
             except ValueError:
                 lines.append(fmt("L2 -> L1 Read", l2_to_l1, None))
 
-    # DRAM read + write bytes and ratio to bytes model
+    # DRAM read + write bytes and ratio to bytes model (raw CSV reports in Mbyte)
     if raw_metrics:
         dram_rd = raw_metrics.get("dram__bytes_read.sum")
         dram_wr = raw_metrics.get("dram__bytes_write.sum")
         if dram_rd and dram_wr:
             try:
-                rd_gb = float(dram_rd) / 1e9
-                wr_gb = float(dram_wr) / 1e9
+                rd_gb = float(dram_rd) / 1e3  # Mbyte -> GB
+                wr_gb = float(dram_wr) / 1e3  # Mbyte -> GB
                 total_gb = rd_gb + wr_gb
                 lines.append(fmt("DRAM Read", f"{rd_gb:.3f} GB", None))
                 lines.append(fmt("DRAM Write", f"{wr_gb:.3f} GB", None))
