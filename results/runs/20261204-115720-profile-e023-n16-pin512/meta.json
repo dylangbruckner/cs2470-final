@@ -1,0 +1,9 @@
+{
+  "run_id": "20261204-115720-profile-e023-n16-pin512",
+  "kind": "profile",
+  "exp_id": "e023-n16-pin512",
+  "cmd": "bash scripts/profile.sh kernels/scan_v021.py B8_D2048_L2048_N16 e023_n16_pin512 scripts/oneoff/v021_pin512.json",
+  "git_sha": "02c1b7def72fbeffaab94f3d4785142e16da02bf",
+  "dirty": true,
+  "submit_time": "2026-12-04T11:57:36-05:00"
+}

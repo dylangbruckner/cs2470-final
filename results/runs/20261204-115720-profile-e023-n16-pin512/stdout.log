@@ -1,0 +1,37 @@
+==> Profiling impl=kernels/scan_v021.py shape=B8_D2048_L2048_N16 tag=e023_n16_pin512 -> /shared/home/dyb587/mamba-opt/runs/20261204-115720-profile-e023-n16-pin512/ncu
+==> Step 1: SKIPPED (using provided config: scripts/oneoff/v021_pin512.json)
+KERNEL_REGS_DEBUG: _selective_scan_fwd_large_n: 0 devices, 0 cache entries, no CompiledKernel with n_regs found
+GPU: NVIDIA L4
+Shape: B=8 D=2048 L=2048 N=16
+SKIPPED pin: _selective_scan_fwd_large_n (not called for this shape)
+PINNED: _selective_scan_fwd_small -> BLOCK_L: 512, NB: 4, num_warps: 1, num_ctas: 1, num_stages: 1, num_buffers_warp_spec: 0, num_consumer_groups: 0, reg_dec_producer: 0, reg_inc_consumer: 0, maxnreg: None
+Phase 1: warmup with pinned config (1 call)...
+SELECTED_CONFIG: kernel=_selective_scan_fwd_small BLOCK_L: 512, NB: 4, num_warps: 1, num_ctas: 1, num_stages: 1, num_buffers_warp_spec: 0, num_consumer_groups: 0, reg_dec_producer: 0, reg_inc_consumer: 0, maxnreg: None
+KERNEL_REGS: kernel=_selective_scan_fwd_small n_regs=255 n_spills=0
+Phase 2: profiled call inside NVTX 'profile' range...
+profile-driver: done
+==> SELECTED_CONFIG: kernel=_selective_scan_fwd_small BLOCK_L: 512, NB: 4, num_warps: 1, num_ctas: 1, num_stages: 1, num_buffers_warp_spec: 0, num_consumer_groups: 0, reg_dec_producer: 0, reg_inc_consumer: 0, maxnreg: None
+==> KERNEL_REGS: kernel=_selective_scan_fwd_small n_regs=255 n_spills=0
+==> Step 2: ncu profiling with pinned config
+==PROF== Connected to process 112679 (/shared/home/dyb587/.conda/envs/mamba-opt/bin/python3.11)
+KERNEL_REGS_DEBUG: _selective_scan_fwd_large_n: 0 devices, 0 cache entries, no CompiledKernel with n_regs found
+==PROF== Profiling "_selective_scan_fwd_small": 0%....50%....100% - 43 passes
+GPU: NVIDIA L4
+Shape: B=8 D=2048 L=2048 N=16
+SKIPPED pin: _selective_scan_fwd_large_n (not called for this shape)
+PINNED: _selective_scan_fwd_small -> BLOCK_L: 512, NB: 4, num_warps: 1, num_ctas: 1, num_stages: 1, num_buffers_warp_spec: 0, num_consumer_groups: 0, reg_dec_producer: 0, reg_inc_consumer: 0, maxnreg: None
+Phase 1: warmup with pinned config (1 call)...
+SELECTED_CONFIG: kernel=_selective_scan_fwd_small BLOCK_L: 512, NB: 4, num_warps: 1, num_ctas: 1, num_stages: 1, num_buffers_warp_spec: 0, num_consumer_groups: 0, reg_dec_producer: 0, reg_inc_consumer: 0, maxnreg: None
+KERNEL_REGS: kernel=_selective_scan_fwd_small n_regs=255 n_spills=0
+Phase 2: profiled call inside NVTX 'profile' range...
+profile-driver: done
+==PROF== Disconnected from process 112679
+==PROF== Report: /shared/home/dyb587/mamba-opt/runs/20261204-115720-profile-e023-n16-pin512/ncu/e023_n16_pin512.ncu-rep
+==> Exporting details CSV
+==> Exporting raw CSV
+==> Exporting source CSV
+==> Generating summary
+Wrote /shared/home/dyb587/mamba-opt/runs/20261204-115720-profile-e023-n16-pin512/ncu/e023_n16_pin512.summary.md (72 lines)
+==> Generating SASS opcode table
+Wrote /shared/home/dyb587/mamba-opt/runs/20261204-115720-profile-e023-n16-pin512/ncu/e023_n16_pin512_sass.md
+==> Done: /shared/home/dyb587/mamba-opt/runs/20261204-115720-profile-e023-n16-pin512/ncu/e023_n16_pin512.summary.md
