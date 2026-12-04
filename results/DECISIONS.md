@@ -215,3 +215,10 @@ e019 and e021 are **not** retroactively accepted. The next experiment combines t
 **Context:** run_baselines.py had two bugs exposed by L4 baseline run: (1) step_cuda print referenced `rec['cv']` instead of `rec['cv_of_medians']`, (2) step_ref and step_compiled called make_record with default n_trials=5 but only ran 1 trial of 3 reps, causing empty-median error.
 **Decision:** Fixed both: `rec['cv']` → `rec['cv_of_medians']`, added `n_trials=1` for ref and compiled steps.
 **Consequences:** Baselines script now works for both A10G and L4. A10G baseline was run before these bugs existed (the cv field may have worked differently in an earlier version).
+
+## ADR-020: L4 lineage seeded from v016 (e017)
+**Date:** 2026-12-04
+**Context:** L4 baseline frozen (ADR-018). Per §8.5, ran all A10G accepted kernels (v016, v012, v007, v004) plus v000 on L4 to pick fastest correct starting point.
+**Decision:** Seed L4 lineage from v016 (e017, A10G best). v016 geomean 0.891x vs CUDA, next best v012 at 0.845x. All candidates correct on L4.
+**Alternatives considered:** v012 has 4 shapes above 1x vs v016's 3, but worse geomean. v007/v004/v000 significantly slower.
+**Consequences:** L4 optimization lineage begins from v016. Same kernel file serves both models for now. Future L4-specific work may diverge. The 14% gap between L4 (0.891x) and A10G (1.034x) performance suggests room for L4-specific tuning.

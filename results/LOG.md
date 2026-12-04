@@ -1028,3 +1028,44 @@ Identical methodology to A10G. Max normalized error 2.1e-3 to 3.6e-3, all within
 
 ### Next
 Need seeding experiment (§8.5) before optimization can begin on L4.
+
+## e022 — L4 seeding (§8.5)
+
+**Target GPU:** NVIDIA L4
+**Kernel:** kernels/scan_v016.py (seed winner)
+**Parent:** e017 (A10G best)
+**Tags:** autotune
+
+### Procedure
+Per §8.5, ran all A10G accepted kernels plus v000 on L4 to pick the fastest correct starting point.
+
+**Candidates:** v016 (e017, A10G best), v012 (e012), v007 (e007), v004 (e004), v000 (e000).
+
+### Correctness (G2)
+All 5 candidates pass check.py on L4. No tolerance issues.
+- check run_ids: 20261204-073723, 20261204-073818, 20261204-073915, 20261204-074010, 20261204-074106
+
+### Performance (G1+G3)
+No env_drift in any run. All runs on node gpu-dy-gpu-cr-1.
+
+| Candidate | Source exp | Geomean vs CUDA | Worst | Best | Above 1x |
+|-----------|-----------|-----------------|-------|------|----------|
+| v016 | e017 | **0.8915x** | 0.674x (B8_D2048_L2048_N128) | 1.045x (B8_D2048_L2048_N16) | 3/28 |
+| v012 | e012 | 0.8454x | 0.623x (B1_D1536_L512_N16) | 1.048x (B8_D2048_L2048_N16) | 4/28 |
+| v007 | e007 | 0.7766x | 0.616x (B1_D1536_L512_N16) | 0.926x (B8_D2048_L2048_N16) | 0/28 |
+| v004 | e004 | 0.7689x | 0.593x (B8_D1536_L512_N16) | 0.937x (B8_D2048_L2048_N16) | 0/28 |
+| v000 | e000 | 0.1411x | 0.077x (B8_D2048_L2048_N128) | 0.198x (B1_D1536_L512_N16) | 0/28 |
+
+bench run_ids: 20261204-081038, 20261204-081134, 20261204-081232, 20261204-081328, 20261204-081425
+
+### Verdict: SEEDED
+v016 is the fastest correct candidate on L4 at 0.891x geomean vs CUDA. L4 lineage starts from v016 (same kernel as A10G best).
+
+### Transfer analysis
+- A10G optimizations transfer directionally: v016 > v012 > v007 > v004 > v000 on both GPUs.
+- Absolute speedups are lower on L4 (0.891x vs 1.034x on A10G). L4's lower BW (230 vs 475 GB/s) means the kernel spends relatively more time on memory, where Triton's advantages are smaller.
+- Only 3 shapes exceed 1.0x on L4 vs 21 on A10G.
+- v012 has 4 shapes above 1x (vs v016's 3) due to slight autotuning differences, but worse geomean.
+
+### Lesson
+v016 is the right seed. The 14% gap to A10G performance suggests L4-specific autotuning or architecture-specific optimizations may help.

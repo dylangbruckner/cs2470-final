@@ -15,17 +15,20 @@ Phase C: Triton kernel development. Harness locked.
 - First time geomean exceeds 1.0x vs CUDA
 
 ## Current Best (NVIDIA L4)
-- None yet. Baseline frozen (ADR-018). Seeding required next.
+- e022 (seeded), scan_v016.py, 0.8915x geomean vs CUDA
+- run_id: 20261204-081038-bench-seed-l4
+- Worst shape B8_D2048_L2048_N128 at 0.674x; best B8_D2048_L2048_N16 at 1.045x
+- 3 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-None (L4 baseline complete)
+None (L4 seeding complete)
 
 ## In-Flight Runs
 None
 
 ## Last Completed
-- L4 baseline suite: 20261204-070540-baseline-none. Measured BW 229.85 GB/s (spec 300). All shapes BW-bound. Noise bands single-node only (up to 28% on small shapes). Tolerances match A10G range. ADR-018.
-- e021: REJECTED. Conditional scratch (BLOCK_N>=32 only). Geomean 1.038x (+0.4% over e017, within noise). N>=32 improved (N128: +31.8%, N64: +15.3%, N32: +9.7%) but only 3/28 shapes benefit. Scratch buffer direction fully exhausted.
+- e022: SEEDED. L4 lineage seeded from v016 (e017). Geomean 0.891x vs CUDA. All 5 candidates correct. ADR-020.
+- e021: REJECTED. Conditional scratch (BLOCK_N>=32 only). Geomean 1.038x (+0.4% over e017, within noise). N>=32 improved but only 3/28 shapes benefit.
 
 ## Baseline Summary (NVIDIA A10G)
 - Measured bandwidth: 474.5 GB/s (spec 600)
@@ -48,7 +51,7 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-L4 baseline frozen. Next: seed L4 lineage (§8.5) — run A10G best (v016) + v007 + v000 on L4, pick fastest correct as starting point.
+L4 seeded from v016 (0.891x). Next: pick hypothesis from Ideas queue or PORT_QUEUE for L4 optimization.
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.
