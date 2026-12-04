@@ -1174,35 +1174,41 @@ N=16 geomean: 0.993x (was 0.899x, +10.5%). N>=32: within noise (large-N kernel u
 
 ### Profile (G4): B8_D2048_L2048_N16 on L4
 
-| Metric | e023 (v021) | e024 (v022) | Delta |
-|--------|-------------|-------------|-------|
-| Config | NB=4, BL=256 | NB=4, BL=512 | autotuner chose differently |
-| Duration | 3.70 ms | 3.32 ms | −10.3% |
-| Thread inst/elem | 31.5 | 23.8 | −24.4% |
-| FSEL | 4.09/elem | 1.52/elem | −62.8% |
-| SEL | 1.13/elem | 0.00/elem | eliminated |
-| FMUL | 5.75/elem | 6.19/elem | +7.7% |
-| FFMA | 5.75/elem | 5.88/elem | +2.3% |
-| FADD | 1.88/elem | 1.25/elem | −33.5% |
-| SHFL | 2.50/elem | 2.12/elem | −15.2% |
-| ISETP | 0.75/elem | 0.20/elem | −73.3% |
-| Regs/Thread (ncu) | 168 | 255 | +51.8% |
-| Achieved Occupancy | 24.66% | 16.54% | −33% |
-| SM% | 74.9% | 67.6% | |
-| Mem% | 61.8% | 56.6% | |
-| Top stall | selected 25.8% | selected 34.4% | |
+Three profiles, all L4, B8_D2048_L2048_N16, `_selective_scan_fwd_small`:
 
-run_id (e023 L4 N16 profile): 20261204-104556-profile-e023-n16
+| Metric | v021 autotuned (BL=256) | v021 pinned (BL=512) | v022 EVEN_N (BL=512) | v021→v022 at BL=512 |
+|--------|------------------------|---------------------|---------------------|---------------------|
+| Config | NB=4, BL=256 | NB=4, BL=512 | NB=4, BL=512 | same config |
+| Duration | 3.70 ms | 3.94 ms | 3.32 ms | −15.7% |
+| Thread inst/elem | 31.5 | 29.3 | 23.8 | −18.8% |
+| FSEL | 4.09 | 3.52 | 1.52 | −56.8% |
+| SEL | 1.13 | 1.08 | 0.00 | eliminated |
+| ISETP | 0.75 | 0.43 | 0.20 | −53.5% |
+| FMUL | 5.75 | 6.19 | 6.19 | 0% |
+| FFMA | 5.75 | 5.88 | 5.88 | 0% |
+| FADD | 1.88 | 1.25 | 1.25 | 0% |
+| SHFL | 2.50 | 2.12 | 2.12 | 0% |
+| Regs/Thread (ncu) | 168 | 255 | 255 | same |
+| Achieved Occupancy | 24.66% | 16.51% | 16.54% | same |
+| SM% | 74.9% | 66.4% | 67.6% | |
+| Mem% | 61.8% | 47.9% | 56.6% | |
+| Top stall | selected 25.8% | selected 34.0% | selected 34.4% | |
 
-Configs differ: EVEN_N changed the optimal BLOCK_L from 256 to 512 on L4. Despite occupancy regression (24.7% → 16.5%), e024 is 10.3% faster because inst/elem dropped 24.4%. FSEL −62.8% and SEL elimination confirm n_mask removal. EVEN_N also enabled the autotuner to pick BL=512 (larger tile → fewer loop iterations → fewer branch/barrier overhead, but more registers → lower occupancy). The net trade is strongly positive because the kernel is issue-bound (top stall: "selected").
+run_ids: 20261204-104556-profile-e023-n16 (autotuned), 20261204-115720-profile-e023-n16-pin512 (pinned), 20261204-095957-profile-e024 (v022)
 
-ncu reports 255 regs/thread for e024 and 168 for e023. profile_driver step1 had reported n_regs=76 for e024 — this was a bug: `get_kernel_regs_spills()` read from an arbitrary autotuned cache entry, not the selected config (fixed in profile_driver.py, commit e30278f).
+**Isolating the two effects:**
+1. **EVEN_N mask removal (v021→v022 at BL=512):** Same config, same regs (255), same occupancy (16.5%). Pure instruction elimination: inst/elem 29.3→23.8 (−18.8%), FSEL −56.8%, SEL eliminated. Duration −15.7%. The compute opcodes (FMUL, FFMA, FADD, SHFL) are identical — only mask-related ops changed.
+2. **BL=256→512 tile change (v021 autotuned vs pinned):** Larger tile reduces inst/elem (31.5→29.3) from fewer loop iterations, but raises regs (168→255), drops occupancy (24.7%→16.5%), and is actually 6.5% SLOWER (3.70→3.94 ms). v021 at BL=256 is faster than v021 at BL=512 — the autotuner was right.
+
+**Combined:** EVEN_N's instruction savings (−18.8%) overcome the occupancy cost of BL=512 that those savings unlocked, netting −10.3% (3.70→3.32 ms).
+
+profile_driver step1 had reported n_regs=76 for e024 — this was a bug: `get_kernel_regs_spills()` read from an arbitrary autotuned cache entry, not the selected config (fixed in profile_driver.py, commit e30278f).
 
 ### Verdict: ACCEPTED via G3(a)
 Geomean improvement +9.2% (0.914x → 0.998x) far exceeds 2% noise band. New L4 best. Near parity with CUDA.
 
 ### Lesson
-EVEN_N constexpr on the split-kernel architecture succeeds where single-kernel EVEN_N (e015/e018/e019) failed. The split isolates codegen changes to the small-N function only, preventing cross-N interference. The +10.5% N=16 improvement confirms the kernel is issue-bound: eliminating runtime n_mask checks directly reduces execution time. L4 ncu (20261204-104556) shows EVEN_N also shifted the autotuner from BL=256 (168 regs, 24.7% occupancy) to BL=512 (255 regs, 16.5% occupancy) — the occupancy regression is more than offset by the 24.4% inst/elem reduction. B8 shapes benefit most (+9-17%) because they have more programs competing for SM time, making per-program instruction count matter more. Port to A10G queued.
+EVEN_N constexpr on the split-kernel architecture succeeds where single-kernel EVEN_N (e015/e018/e019) failed. The split isolates codegen changes to the small-N function only, preventing cross-N interference. Three-way L4 profile isolates the two effects: (1) EVEN_N mask removal at fixed BL=512 gives −18.8% inst/elem and −15.7% wall time with zero change to regs/occupancy — pure instruction win; (2) the autotuner shift from BL=256 to BL=512 is itself a regression (v021 at BL=512 is 6.5% slower than BL=256 due to occupancy drop 24.7%→16.5%), but EVEN_N's instruction savings overcome it. Combined: −10.3%. B8 shapes benefit most (+9-17%) because more programs compete for SM time, making per-program instruction count matter more. Port to A10G queued.
 
 ---
 
