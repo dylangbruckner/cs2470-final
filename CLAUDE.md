@@ -37,10 +37,10 @@ Facts:
 - L4 (from e022): v016 seeds the L4 lineage at 0.8915x. L4 noise bands are single-node only. Small shapes have very wide bands, so on L4, G3(b) acceptance must come from shapes with tight bands (B8, large L).
 - e025: explicit tl.math.fma changes nothing (Triton already emits FFMA). Don't retry.
 - L4 per-shape run-to-run spread reaches ±3-4% on some N=16 shapes (e024 vs e025). G3(b) must use the per-shape bands in results/baselines/NVIDIA_L4/, not a flat 2% (ADR-017).
-- e024 profile (L4, B8_D2048_L2048_N16): 23.8 inst/elem, 255 regs, 16.5% occupancy, top stall = selected. Remaining excess vs CUDA: FMUL, FFMA, SHFL 2.12, FSEL 1.52, FADD 1.25.
+- e028 profile (L4, B8_D2048_L2048_N16): 23.0 inst/elem (was 23.8), 78 compiled regs, 16.5% occupancy, top stall = selected. FMUL 5.29/elem (was 6.19, -0.90). FFMA/SHFL/FSEL unchanged. Remaining excess vs CUDA: FMUL +1.59, FFMA +2.05, SHFL +1.37, FSEL +1.38, FADD +1.0.
+- Log2-domain softplus fusion (e028) is the first successful arithmetic restructuring. Key: not CSE but cross-domain constant cancellation (LN2*LOG2E=1) the compiler cannot see. e006/e016/e025 tried CSE-style changes — don't retry those.
 - L4 runs power-capped under sustained load (e027): median SM clock 1200 MHz (59% of boost), power ~71 W of 72. Issue-bound kernels lose more at low clock. Fewer instructions help twice on L4: less work and less power.
 - ncu profiles run at the locked base clock: compare ncu ratios and counts, never ncu durations vs bench.
-- L4 at B8_D2048_L2048_N16 (e027): v022 23.8 inst/elem vs CUDA 17.1. Excess: FMUL +2.5, FFMA +2.1, SHFL +1.4, FSEL +1.3, FADD +1.0 (SHF +2.1 is bf16 unpack, matching CUDA's PRMT: not a target).
 Done: 0a (stability, human), 0 (NB-blocking retry = e012).
 
 Ideas, in order:

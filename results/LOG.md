@@ -1446,3 +1446,50 @@ Triton is **faster** at N128 on L4 (20.20 vs 20.78 ms) despite 39% more SASS ins
 3. Triton beats CUDA at N=128 on L4 despite more instructions, thanks to higher IPC and avoiding CUDA's shared-memory bank conflicts.
 4. within_CV definition is correct (CV of trial medians).
 5. ncu profiles on L4 run at the locked base clock (~811 MHz, `--clock-control base` default), not boost. Bench measures at 700-2040 MHz (sustained load, median 1200 MHz). Compare instruction counts and pipe utilization ratios across profiles, never ncu durations vs bench times.
+
+## e028 — Log2-domain softplus fusion (Idea #2 fix)
+
+**Target GPU:** NVIDIA L4
+**Parent:** e024 (scan_v022.py)
+**Kernel:** scan_v025.py
+
+### Evidence
+Source-level SASS attribution from e024 profile (B8_D2048_L2048_N16, L4):
+- Triton FMUL: 6.19/elem vs CUDA 3.70/elem = +2.49 excess
+- SASS shows `FMUL Rn, Rn, 1.4427` (LOG2E) in the N-inner loop deltaA computation
+- Chain: softplus computes `log2(1+exp2(x*LOG2E)) * LN2`, then deltaA does `exp2(A * delta * LOG2E)`
+- Since LN2*LOG2E=1.0, the round-trip wastes 1 FMUL per [NB, BLOCK_L] element
+- Compiler cannot cancel: delta is live for deltaBu in natural-log domain
+
+### Prediction
+FMUL drops by ~1.0/elem, total inst/elem ~22.8, timing +3-5% on L4.
+
+### Change
+Keep softplus in log2 domain: `log2_sp = tl.where(x<=20, log2(1+exp2(x*LOG2E)), x*LOG2E)`.
+deltaA = exp2(A * log2_sp) directly — no * LOG2E.
+deltaBu uses delta_sp = log2_sp * LN2 (needs natural log domain).
+Applied to all 6 code paths (small-N + large-N, NB==BLOCK_N + NB-blocked, main + remainder).
+
+### Results (run 20261204-130154-bench-e028)
+- Geomean: 1.010x vs CUDA (+1.3% over e024 best 0.998x)
+- 16/28 shapes above 1.0x (was 16)
+- Best: B8_D2048_L2048_N16 at 1.192x, Worst: B1_D1536_L8192_N16 at 0.794x
+
+### G3 acceptance: (b) Pareto
+- 7 shapes improve beyond per-shape noise band
+- 0 shapes regress beyond per-shape noise band
+- Geomean does not decrease (1.010x > 0.998x)
+
+### Profile (run 20261204-130944-profile-e028, B8_D2048_L2048_N16)
+| Metric | v022 | v025 | Delta |
+|--------|------|------|-------|
+| FMUL/elem | 6.19 | 5.29 | -0.90 |
+| FFMA/elem | 5.88 | 5.88 | 0.00 |
+| Total inst/elem | 23.8 | 23.0 | -0.8 |
+| SM% | 67.6% | 63.7% | -3.9% |
+| Regs (compiled) | 76 | 78 | +2 |
+
+### Verdict: ACCEPTED via G3(b)
+
+### Lesson
+Log2-domain fusion is the first successful arithmetic restructuring (e006/e016/e025 all rejected). Key difference: not CSE (compiler already does that) but cross-domain constant cancellation (LN2*LOG2E=1.0) the compiler cannot see. Removes 0.90 FMUL/elem of the 2.49 excess. Remaining FMUL excess ~1.59: from associative_scan combine function and other broadcast multiplies. New L4 best.

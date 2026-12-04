@@ -2,7 +2,7 @@
 
 ## Pending port tasks
 
-(none)
+- **e028 -> A10G**: Port log2-domain softplus fusion (scan_v025.py) to A10G. Source: e028 (L4, accepted via G3(b)). Apply same change on top of A10G best (e024-a10g, scan_v022.py).
 
 ## Completed ports
 
