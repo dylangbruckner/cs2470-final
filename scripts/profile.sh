@@ -9,6 +9,7 @@ set -euo pipefail
 #           emit the selected config to a JSON file.
 #   Step 2: Run ncu with --pin-config so the kernel runs the EXACT config
 #           bench uses, without any autotuning under ncu.
+# Then: export CSVs, generate summary, extract SASS opcodes.
 
 if [[ $# -ne 3 ]]; then
     echo "Usage: $0 <impl> <shape> <tag>" >&2
@@ -20,6 +21,7 @@ shape="$2"
 tag="$3"
 
 NCU=/usr/local/cuda-13.0/bin/ncu
+REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
 # Output goes to $RUN_DIR/ncu/ (set by caller), falling back to ./ncu/
 OUT_DIR="${RUN_DIR:-.}/ncu"
@@ -42,7 +44,6 @@ echo "==> $KERNEL_REGS"
 
 # --- Step 2: Profile with pinned config under ncu ---
 if [[ "$impl" == "cuda" ]]; then
-    # CUDA: no autotuning, single step
     echo "==> Step 2: ncu profiling (cuda, no pinning needed)"
     $NCU --set full --import-source yes \
         -k regex:selective_scan \
@@ -68,11 +69,46 @@ $NCU --import "$OUT_DIR/$tag.ncu-rep" --page details --csv > "$OUT_DIR/$tag.csv"
 echo "==> Exporting raw CSV"
 $NCU --import "$OUT_DIR/$tag.ncu-rep" --page raw --csv > "$OUT_DIR/${tag}_raw.csv"
 
-# Summarize — prepend selected config + regs to summary
+# Export source page to CSV (for per-opcode SASS counts)
+echo "==> Exporting source CSV"
+$NCU --import "$OUT_DIR/$tag.ncu-rep" --page source --csv > "$OUT_DIR/${tag}_source.csv" 2>/dev/null || true
+
+# Summarize
 echo "==> Generating summary"
 python scripts/summarize_ncu.py "$OUT_DIR/$tag.csv" "$OUT_DIR/$tag.summary.md" \
     --raw "$OUT_DIR/${tag}_raw.csv" --shape "$shape"
 
+# Build SASS opcode table and append to summary
+if [[ -s "$OUT_DIR/${tag}_source.csv" ]]; then
+    echo "==> Generating SASS opcode table"
+    SASS_ARGS="--source $OUT_DIR/${tag}_source.csv --shape $shape"
+
+    # Add CUDA reference columns if available (from known profile runs)
+    CUDA_N16_SRC="$REPO_DIR/results/runs/20261203-191208-check-sass-source/sass/cuda_B8N16_source.csv"
+    CUDA_N128_SRC="$REPO_DIR/results/runs/20261203-191208-check-sass-source/sass/cuda_B8N128_source.csv"
+    case "$shape" in
+        *_N16)
+            if [[ -f "$CUDA_N16_SRC" ]]; then
+                # Derive CUDA ref shape: same B/D/L, N=16
+                SASS_ARGS="$SASS_ARGS --ref $CUDA_N16_SRC --ref-shape B8_D2048_L2048_N16 --ref-label cuda_N16"
+            fi
+            ;;
+        *_N128)
+            if [[ -f "$CUDA_N128_SRC" ]]; then
+                SASS_ARGS="$SASS_ARGS --ref $CUDA_N128_SRC --ref-shape B8_D2048_L2048_N128 --ref-label cuda_N128"
+            fi
+            ;;
+    esac
+
+    python scripts/sass_opcodes.py $SASS_ARGS --output "$OUT_DIR/${tag}_sass.md" 2>/dev/null || true
+
+    if [[ -s "$OUT_DIR/${tag}_sass.md" ]]; then
+        echo "" >> "$OUT_DIR/$tag.summary.md"
+        cat "$OUT_DIR/${tag}_sass.md" >> "$OUT_DIR/$tag.summary.md"
+    fi
+fi
+
+# Prepend selected config + regs to summary
 {
     echo "**$SELECTED_CONFIG**"
     echo "**$KERNEL_REGS**"
