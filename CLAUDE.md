@@ -57,6 +57,8 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
    - Success = SHFL+FSEL down >= 3/elem with no time regression. Keep the constexpr fallback to v012.
 5. FMA cleanup: write the combine as tl.fma(a2, b1, b2) and accumulate y with tl.fma. Check that FADD and FMUL drop.
 6. D-blocking (low priority). Each extra row skips its own B/C loads and bf16 unpack (~1-1.5 inst/elem at BLOCK_D=2) but costs registers.
+
+If pre-launch is still above CUDA's ~55 us after the basics, skip Triton's per-call argument processing: cache the CompiledKernel per shape after the first call and launch it directly (compiled[grid](*runtime_args)), with the original kernel.fn path kept as a fallback. Re-run check.py on every shape after this change.
 ## Environment
 - torch 2.6.0+cu124, triton 3.2.0, mamba-ssm 2.2.4
 - ncu: /usr/local/cuda-13.0/bin/ncu (always full path)
