@@ -34,6 +34,7 @@ Facts:
 - e014: extra NB configs don't help N=128.
 - EVEN_N (e015/e018/e019) and the scratch carry (e020/e021) give real N>=32 gains (N=32 ~+10%, N=64 ~+15%, N=128 ~+32%). Any new constexpr, argument or allocation on the N=16 path shifts autotuning or launch overhead on the B1 shapes. Keep the N=16 kernel untouched; N>=32 work goes in a separate kernel.
 - e020: at N=16 the sel-matrix is not the costly part. Scratch made N=16 slower.
+- L4 (from e022): v016 seeds the L4 lineage at 0.8915x. L4 noise bands are single-node only. Small shapes have very wide bands, so on L4, G3(b) acceptance must come from shapes with tight bands (B8, large L).
 
 Done: 0a (stability, human), 0 (NB-blocking retry = e012).
 
@@ -43,6 +44,11 @@ Ideas, in order:
    - A second @triton.jit kernel handles dstate >= 32 when dstate is a power of 2 (the wrapper asserts this; anything else goes to v016). It uses the scratch-buffer carry from v019 for NB < BLOCK_N and no N masks anywhere, since dstate == BLOCK_N. It gets its own config list, built from v016's configs valid for that N.
    - The wrapper dispatches on dstate only, never on other shape values.
    - Expected: N=16 unchanged; N=32 ~+10%, N=64 ~+15%, N=128 ~+32%; geomean ~+1.8%. So it should pass via G3(b).
+1b. L4 diagnosis (verdict "info"; allowed despite the no-measurement rule; one experiment, L4 only).
+   - ncu-profile v016 and cuda on L4 at B8_D2048_L2048_N16 and B8_D2048_L2048_N128: inst/elem, top stalls, opcode table.
+   - During one bench of each impl, sample nvidia-smi every 100 ms (clocks.sm, power.draw, clocks_throttle_reasons.active). Report median SM clock and how often the power cap is active.
+   - Hypothesis to test: the L4 (72 W) throttles under sustained load, and the kernel with more instructions per element loses more.
+   - Also confirm whether BASELINE.md's within_CV is the CV of the 5 trial medians (the correct definition, ADR-010) or the CV over reps. If it's over reps, recompute the L4 noise bands.
 2. Instruction attribution at N=16. On the leaderboard kernel at B8_D2048_L2048_N16, report executed FSEL, SEL, SHFL, FMUL, FFMA and FADD per element for each source line. Then fix the biggest source. One experiment.
 3. tl.fma in the combine and the y accumulation.
 4. Wrapper launch path, only if host_overhead.py shows the leaderboard kernel's pre-launch overhead
