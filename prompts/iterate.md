@@ -13,7 +13,20 @@ Read PLAN.md, CLAUDE.md and results/STATE.md first. Then do exactly ONE experime
 - If it has a baseline but no seeded experiment (check experiments.jsonl for `verdict: seeded` with this target_gpu), do seeding (§8.5) instead and stop.
 
 ## Pick a hypothesis
-1. Check `results/PORT_QUEUE.md` for pending port tasks for `target_gpu`. Do those first.
+
+### Port-first rule
+1. Read `results/PORT_QUEUE.md`. If there is a pending port for `target_gpu`, this session's experiment IS that port.
+2. Run the other GPU's current leaderboard kernel through G0-G3 + G4 on `target_gpu` against this GPU's best, with G3 (a) or (b) per ADR-017. If accepted, update this GPU's leaderboard row and mark the port completed in PORT_QUEUE.md.
+3. After any accepted experiment (port or not), add a pending port task for the other GPU to `results/PORT_QUEUE.md`.
+
+### Exhaustion rule
+If the Ideas queue in CLAUDE.md has no untried items AND the last 5 experiments on `target_gpu` were all rejected:
+1. Write `NEEDS HUMAN: Ideas queue exhausted on <target_gpu>` at the top of STATE.md.
+2. Touch `results/PAUSE`.
+3. End the session immediately.
+
+### Normal hypothesis selection
+1. Check `results/PORT_QUEUE.md` for pending port tasks for `target_gpu`. Do those first (port-first rule above).
 2. Otherwise pick from the Ideas queue in CLAUDE.md, top first.
 3. Run `python3 scripts/tried.py --tags <tags> --text "<keywords>"`. Record `prior_related` and `diff_vs_prior`.
 

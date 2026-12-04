@@ -166,3 +166,11 @@ Worker job 28514: state=R
 [2026-12-04T12:12:49-05:00] Worker is RUNNING
 [2026-12-04T12:12:54-05:00] GPU model: NVIDIA L4
 [2026-12-04T12:12:54-05:00] Starting agent iteration 8 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261204-121254.json)
+[2026-12-04T13:15:45-05:00] Agent exited rc=0, classify=continue
+[2026-12-04T13:15:57-05:00] REFEREE: best kernel for NVIDIA_L4 = kernels/scan_v025.py
+[2026-12-04T13:15:57-05:00] REFEREE G6: running check --best for NVIDIA L4
+[2026-12-04T13:17:00-05:00] REFEREE check run: 20261204-131618-check-referee
+[2026-12-04T13:23:03-05:00] REFEREE G6: running bench --impl kernels/scan_v025.py for NVIDIA L4
+[2026-12-04T13:24:01-05:00] REFEREE bench run: 20261204-132320-bench-referee
+[2026-12-04T13:28:51-05:00] REFEREE G6: PASSED
+Results pulled to results/runs/

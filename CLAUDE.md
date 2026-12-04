@@ -16,6 +16,8 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
 11. Never claim a number not in a result.json. Always cite run_id.
 12. Prefer the top untried item in the Ideas queue below.
 13. NEVER kill processes inside the worker allocation by PID or pattern. This has terminated 3 Slurm jobs. The only ways to stop a worker are: the STOP file (scripts/stop_worker.sh) or scancel by explicit human request.
+14. Port-first rule: at session start, if results/PORT_QUEUE.md has a pending port for this GPU, do that port before anything from the Ideas queue. After any accepted experiment, add a pending port for the other GPU.
+15. Exhaustion rule: if Ideas queue has no untried items AND last 5 experiments on this GPU were all rejected, write "NEEDS HUMAN: Ideas queue exhausted on <GPU>" at top of STATE.md, touch results/PAUSE, and end session.
 
 ## Ideas queue (updated 2026-12-04, after e021)
 
