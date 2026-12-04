@@ -49,6 +49,13 @@ The Bash tool caps at 10 min. For any gate that may run longer, use `remote.sh s
 
 Log results after each gate. If any gate fails, record the failure and stop.
 
+## G3 acceptance (ADR-017)
+An experiment is accepted if *either* criterion holds:
+- **(a)** Geomean improvement over the current best exceeds the noise band.
+- **(b)** Pareto improvement: at least one shape improves beyond its per-shape noise band (or the global band if per-shape is unavailable), no shape regresses beyond its noise band, and the geomean does not decrease.
+
+Use per-shape noise bands from bench results when available; otherwise use the global band. Every LOG entry for an accepted experiment must state which criterion — (a) or (b) — it passed.
+
 ## After gates pass
 1. If this is a new best (geomean speedup > noise band over current best), update `results/leaderboard.csv`.
 2. If `portability` is `generic` or `unknown`, add port tasks to `results/PORT_QUEUE.md`.

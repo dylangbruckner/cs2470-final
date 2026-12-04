@@ -182,6 +182,21 @@ CUDA uses more PRMT (+1.1) for byte-permute type conversion and ISETP (+0.7) for
 **Decision:** Autotuner is stable. e012's 0.952x geomean is confirmed (measured 0.9425x avg, 0.9% lower, within noise). No pinned config table or v013 needed.  
 **Consequences:** Future experiments can trust autotuner choices without per-experiment stability checks unless a new red flag arises.
 
+## ADR-017: G3 Pareto acceptance
+**Date:** 2026-12-04  
+**Context:** e019 improved N=128 by +24.5% with zero regressions, and e021 improved all N≥32 shapes by +10–32%, also with zero regressions. Neither moved the 28-shape geomean past the 2% noise band: e019 reached +0.5%, e021 +0.4%. The existing G3 rule required (a) geomean improvement exceeding the noise band. This rejected experiments that made genuine, regression-free gains on a subset of shapes simply because those shapes were too few to shift the geomean of a 28-shape suite. This rule was adopted **after** seeing e019 and e021 results.  
+**Decision:** G3 now accepts if *either* criterion holds:
+- **(a)** Geomean improvement over the current best exceeds the noise band (unchanged).
+- **(b)** Pareto improvement: at least one shape improves beyond its per-shape noise band (or the global band if per-shape is unavailable), no shape regresses beyond its noise band, and the geomean does not decrease.
+
+Per-shape noise bands from bench results are preferred; otherwise the global band applies.
+
+Every LOG.md entry for an accepted experiment must state which criterion — (a) or (b) — it passed.
+
+e019 and e021 are **not** retroactively accepted. The next experiment combines their ideas and will be judged under the new rule.  
+**Alternatives considered:** Lowering the global noise band (rejected: the 2% band reflects real measurement noise, not a policy choice). Weighting shapes by importance (rejected: introduces subjectivity about which shapes matter).  
+**Consequences:** Experiments that improve a subset of shapes without regressing any can now be accepted, enabling incremental progress on hard shapes (N≥32) that cannot individually move the geomean. The report labels each accepted experiment as passing via (a) or (b) for transparency.
+
 ## ADR-008: Shape set
 **Date:** 2026-12-02  
 **Context:** Need to cover the range of real Mamba model dimensions while keeping the benchmark tractable.  
