@@ -1,0 +1,9 @@
+{
+  "run_id": "20261203-185322-profile-e012-force-nb16",
+  "kind": "profile",
+  "exp_id": "e012-force-nb16",
+  "cmd": "bash -c mkdir -p ${RUN_DIR}/ncu && echo \"{\\\"_selective_scan_fwd_v012\\\":{\\\"kwargs\\\":{\\\"BLOCK_L\\\":64,\\\"NB\\\":16},\\\"num_warps\\\":1,\\\"num_stages\\\":1,\\\"num_ctas\\\":1,\\\"maxnreg\\\":null}}\" > ${RUN_DIR}/ncu/force_config.json && /usr/local/cuda-13.0/bin/ncu --set full --import-source yes -k regex:selective_scan --nvtx --nvtx-include \"profile/\" --launch-count 1 -f -o ${RUN_DIR}/ncu/v012_B1D2048L512N16_NB16 python scripts/profile_driver.py kernels/scan_v012.py B1_D2048_L512_N16 --pin-config ${RUN_DIR}/ncu/force_config.json && /usr/local/cuda-13.0/bin/ncu --import ${RUN_DIR}/ncu/v012_B1D2048L512N16_NB16.ncu-rep --page details --csv > ${RUN_DIR}/ncu/v012_B1D2048L512N16_NB16.csv && /usr/local/cuda-13.0/bin/ncu --import ${RUN_DIR}/ncu/v012_B1D2048L512N16_NB16.ncu-rep --page raw --csv > ${RUN_DIR}/ncu/v012_B1D2048L512N16_NB16_raw.csv && python scripts/summarize_ncu.py ${RUN_DIR}/ncu/v012_B1D2048L512N16_NB16.csv ${RUN_DIR}/ncu/v012_B1D2048L512N16_NB16.summary.md --raw ${RUN_DIR}/ncu/v012_B1D2048L512N16_NB16_raw.csv --shape B1_D2048_L512_N16",
+  "git_sha": "72ac8d51f53766a1e3bd0c7388a1640f3116fdc8",
+  "dirty": true,
+  "submit_time": "2026-12-03T18:53:36-05:00"
+}

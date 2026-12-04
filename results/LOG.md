@@ -611,3 +611,42 @@ Autotuner is stable. Per-shape speedups vary ≤1.3% across runs. No pinned conf
 
 ### Lesson
 Triton autotuner on this kernel is highly deterministic: same configs chosen from cleared cache across independent runs. The one config flip (B8_D1536_L512: BLOCK_L 512 vs 256) produces identical timing. Profile-vs-bench config discrepancies are ncu perturbation artifacts on small shapes, not autotuner instability.
+
+## e014 — Targeted config superset for N>=64 shapes
+
+**Target GPU:** NVIDIA A10G  
+**Kernel:** kernels/scan_v013.py (config-only change, kernel code = v012)  
+**Parent:** e012 (scan_v012.py, 0.952x geomean)  
+**Tags:** autotune, registers, dstate
+
+### Hypothesis
+v012's config set lacks intermediate NB values for N>=64 shapes. N=128 is stuck at NB=128 BLOCK_L=16 (255 regs, 16% occupancy, 0.74 eligible warps) with only NB=8 as an NB-blocked alternative. Adding NB in {16,32,64} with appropriate BLOCK_L (capped at NB*BLOCK_L<=2048) should enable ~128 regs and 33% occupancy.
+
+### Prediction
+N=128: 0.700x to 0.85-1.0x. N=64: 0.822x to 0.85-0.90x. N=16: unchanged. Geomean: 0.952x to 0.96-0.98x.
+
+### Change
+Strict config superset of v012. Added NB={16,32,64} × small BLOCK_L configs with NB*BLOCK_L<=2048 budget for new intermediate NB (NB>=16). Enhanced prune deduplicates. No kernel code changes — only `_configs()` and `_prune()`.
+
+Config counts after prune: N=16: 23 (was 22), N=32: 26, N=64: 23, N=128: 19 (was 10).
+
+### Results
+- **run_id (check):** 20261203-184642-check-e014 — all 28 shapes pass, exit 0
+- **run_id (bench):** 20261203-185804-bench-e014
+- **env_drift:** false
+- **Geomean:** 0.9477x vs CUDA (e012: 0.9516x, ratio 0.9959)
+
+| Shape | e012 | e014 | Delta |
+|-------|------|------|-------|
+| B8_D2048_L2048_N128 | 0.700x | 0.708x | +1.2% |
+| B8_D2048_L2048_N64 | 0.822x | 0.821x | -0.1% |
+| B8_D2048_L2048_N32 | 0.933x | 0.932x | -0.1% |
+| B1_D2048_L512_N16 | 0.660x | 0.656x | -0.7% |
+
+15/28 shapes above 1.0x (down from 19, all within noise). No shape changed beyond noise band.
+
+### Verdict: rejected
+Stopped at G3. Geomean within noise of e012 (0.996x ratio). No target shape improved meaningfully.
+
+### Lesson
+Adding intermediate NB values {16,32,64} to the config set does not improve N>=64 shapes. The autotuner still prefers NB=BLOCK_N (v007 fallback) for N=128, meaning the new NB-blocked configs with smaller scan state were slower despite lower register count. Root cause: the N-inner carry management (sel gather/scatter per N-block per chunk) adds overhead proportional to NUM_N_BLOCKS = BLOCK_N/NB. For N=128 with NB=16, that's 8 N-blocks per chunk — 8× the carry overhead vs NB=128. The register/occupancy benefit (255→~128 regs, 16%→33% occupancy) does not compensate. Improving N=128 requires a fundamentally different approach: either reducing per-N-block carry overhead (direct indexing instead of sel matrices) or restructuring the scan to avoid per-N-block processing entirely.

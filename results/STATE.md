@@ -14,12 +14,13 @@ Phase C: Triton kernel development. Harness locked.
 - 19 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-None (e013 complete)
+None (e014 complete)
 
 ## In-Flight Runs
 None
 
 ## Last Completed Experiment
+- e014: rejected. Config superset for N>=64 (NB={16,32,64}). Geomean 0.9477x (0.996x of e012). N=128 +1.2% (noise). Autotuner did not pick new intermediate NB configs — carry overhead outweighs register/occupancy gains.
 - e013: accepted (measurement only). Autotune stability confirmed. v007 0/28 config diffs, v012 1/28. Geomeans: v007 0.876x, v012 0.943x (ratio 1.076x). Red flag resolved: ncu perturbation artifact, not instability. ADR-009.
 - e012: accepted (NEW BEST). 0.952x geomean (7.9% over v007 0.881x). NB-blocking with constexpr fallback. 19/28 shapes >1.0x vs CUDA. Zero regressions. Autotuner picks NB<BLOCK_N + larger BLOCK_L where it helps.
 - e010: rejected. 0.814x geomean (7.6% regression vs v007). Wider autotune set with num_stages {1,2,3} and BLOCK_L {32,64,128,256} hurt large-N shapes (N=128: 0.1015x catastrophic, missing BLOCK_L=16). num_stages pipelining did not help N=16 shapes.
@@ -49,12 +50,12 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-e013 confirms e012 numbers stable. Ideas queue item 0a done.
+e014 confirms config expansion alone does not help N>=64 shapes. Ideas queue #1 (config superset) done/rejected.
 Remaining priorities on v012 base:
-1. Small-shape fix (worst shapes ~0.66x): L-split across programs or launch heuristic (Ideas #1)
-2. N=128 regression (0.700x): smaller BLOCK_L / NB configs for large dstate (Ideas #2)
-3. FMA-friendly combine (Ideas #3)
-4. Config sweep on v012 — explore more NB/BLOCK_L combos
+1. exp2 trim (Ideas #2): precompute A*log2(e) once, use exp2(delta*A2). Removes FMUL per element. Pure instruction reduction.
+2. D-blocking (Ideas #3): share B/C tile loads across D rows. Check L1 hit rate first.
+3. Small-shape L-split across programs (Ideas #4), only if B1_L512 stays below 0.95x.
+4. FMA-friendly scan combine (Ideas #5).
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.

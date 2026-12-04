@@ -1,0 +1,178 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 0920d23..cac6627 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -20,6 +20,7 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
+ ## Ideas queue (updated after e006 + CUDA instruction comparison)
+ Facts: N-inner restructuring was tried twice (e008 NB=1, e009 NB∈{1,2,4}), but neither included the NB = BLOCK_N fallback to v007 or compile-time (static_range) carry handling — item 0 is the one sanctioned retry, with those fixes. After item 0, don't try N-inner again.
+ Autotune rule: a new kernel's config set must be a superset of its parent's configs (add, never drop), so the autotuner can always fall back to the parent's behavior on every shape. num_stages > 1 doesn't help this kernel (e010).
++Zero spills at 255 regs in all profiled configs. N=128 gap is instruction count (v012 27.0 vs cuda 16.1 inst/elem; bench 12894 vs 9023 us), not spills or DRAM. v012 ALU pipe (int/compare/select) 44% vs cuda ~21–27%
+ 0a. ~~Autotune stability check~~ — done by human: v007 and v012 each reproduce within ~1% across two runs (compare_runs: e007 vs 124356-referee, e012 vs 173800-referee). The e012 profile mismatch was a profiler bug (captured an autotune trial launch); fixed via scripts/profile_driver.py + NVTX. Trust profiles only from after that fix.
+ - profile.sh pins the config chosen without ncu (ncu can flip autotuning on small shapes). Always state profiled config vs bench config.
+ - v012 on B8 N=16 runs out of issue slots: 255 regs, 16% occupancy, top stall = selected. Instructions removed = time saved. CUDA 19 inst/elem, v012 29.4.
+@@ -35,9 +36,9 @@ Autotune rule: a new kernel's config set must be a superset of its parent's conf
+    Tags: dstate, autotune, registers
+ 1. Targeted config superset (cheap). All v012 configs, plus: for N>=64, NB-blocked NB in {8,16,32} x BLOCK_L in {64,128,256}, and fallback BLOCK_L in {32,64}. For small grids (B*D < ~1280), num_warps in {2,4} variants and lower-register configs. Use prune_configs_by on N and B*D so each shape benches <= ~12 configs. The autotune key must include N, L and B (or B*D). G4: profile N=128 and B1_D2048_L512 with pinned configs and check n_spills.
+ 2. exp2 trim. Precompute A*log2(e) once per program and use tl.exp2(delta*A2) instead of tl.exp(delta*A). Confirm in SASS that one FMUL per element disappears. In the same pass, hoist any other per-element op that is really per-row or per-chunk.
+-3. D-blocking. B and C depend on (b,n,l), not d. If v012 maps one (b,d) row per program, each program reloads 2*N*L*dtype bytes of B/C (N=128, L=2048, fp32: 2.1 MB x 16384 programs = 34 GB of L1 requests). Check the profiles' L1 hit rate, L2->L1 bytes and LSU share first. Then add a constexpr BLOCK_D of rows per program that share each B/C tile load; BLOCK_D=1 must reproduce v012 exactly. Autotune BLOCK_D in {1,2,4}, shrinking NB/BLOCK_L to stay at <=255 regs with zero spills.
+-4. Small shapes, only if item 1 leaves B1_*_L512 below 0.95x: split N across programs when B*D < ~1280. Write fp32 partial y to scratch and sum it in a small second kernel that applies D*x and silu(z) once (the gating is linear). Bench must time both launches.
++4. SKIP — small shapes are blocked pending a human update (likely Python-wrapper overhead, not the kernel). Do not add kernel launches.
+ 5. FMA-friendly scan combine (existing).
++6. D-blocking. B and C depend on (b,n,l), not d. If v012 maps one (b,d) row per program, each program reloads 2*N*L*dtype bytes of B/C (N=128, L=2048, fp32: 2.1 MB x 16384 programs = 34 GB of L1 requests). Check the profiles' L1 hit rate, L2->L1 bytes and LSU share first. Then add a constexpr BLOCK_D of rows per program that share each B/C tile load; BLOCK_D=1 must reproduce v012 exactly. Autotune BLOCK_D in {1,2,4}, shrinking NB/BLOCK_L to stay at <=255 regs with zero spills.
+ ## Environment
+ - torch 2.6.0+cu124, triton 3.2.0, mamba-ssm 2.2.4
+ - ncu: /usr/local/cuda-13.0/bin/ncu (always full path)
+diff --git a/results/STATE.md b/results/STATE.md
+index 5042ee2..a7e09f1 100644
+--- a/results/STATE.md
++++ b/results/STATE.md
+@@ -14,7 +14,9 @@ Phase C: Triton kernel development. Harness locked.
+ - 19 of 28 shapes exceed 1.0x vs CUDA
+ 
+ ## Current Experiment
+-None (e013 complete)
++e014: Targeted config superset on v012 for N>=64 shapes
++- Kernel: kernels/scan_v013.py (config-only change, kernel code = v012)
++- Gate: G0 pending
+ 
+ ## In-Flight Runs
+ None
+diff --git a/results/agent_logs/loop_20261203-1506.log b/results/agent_logs/loop_20261203-1506.log
+index 626b698..f9e4e88 100644
+--- a/results/agent_logs/loop_20261203-1506.log
++++ b/results/agent_logs/loop_20261203-1506.log
+@@ -73,3 +73,60 @@ Worker job 28109: state=R
+ [2026-12-03T18:32:06-05:00] REFEREE bench run: 20261203-183126-bench-referee
+ [2026-12-03T18:36:13-05:00] REFEREE G6: PASSED
+ Results pulled to results/runs/
++[main bd4ce48] loop iter 4: e013: accepted
++ 55 files changed, 18966 insertions(+), 54 deletions(-)
++ create mode 100644 results/runs/20261203-182410-check-referee/cmd.sh
++ create mode 100644 results/runs/20261203-182410-check-referee/code.diff
++ create mode 100644 results/runs/20261203-182410-check-referee/meta.json
++ create mode 100644 results/runs/20261203-182410-check-referee/status.json
++ create mode 100644 results/runs/20261203-182410-check-referee/stderr.log
++ create mode 100644 results/runs/20261203-182410-check-referee/stdout.log
++ create mode 100644 results/runs/20261203-183126-bench-referee/cmd.sh
++ create mode 100644 results/runs/20261203-183126-bench-referee/code.diff
++ create mode 100644 results/runs/20261203-183126-bench-referee/meta.json
++ create mode 100644 results/runs/20261203-183126-bench-referee/result.json
++ create mode 100644 results/runs/20261203-183126-bench-referee/status.json
++ create mode 100644 results/runs/20261203-183126-bench-referee/stderr.log
++ create mode 100644 results/runs/20261203-183126-bench-referee/stdout.log
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/cmd.sh
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/code.diff
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/meta.json
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/ncu/v012_B8D2048L2048N16.csv
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/ncu/v012_B8D2048L2048N16.summary.md
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/ncu/v012_B8D2048L2048N16_config.json
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/ncu/v012_B8D2048L2048N16_driver.log
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/ncu/v012_B8D2048L2048N16_driver.log.step1
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/ncu/v012_B8D2048L2048N16_raw.csv
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/status.json
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/stderr.log
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/stdout.log
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/cmd.sh
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/code.diff
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/meta.json
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/ncu/v012_B1D2048L512N16.csv
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/ncu/v012_B1D2048L512N16.summary.md
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/ncu/v012_B1D2048L512N16_config.json
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/ncu/v012_B1D2048L512N16_driver.log
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/ncu/v012_B1D2048L512N16_driver.log.step1
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/ncu/v012_B1D2048L512N16_raw.csv
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/status.json
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/stderr.log
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/stdout.log
++ create mode 100644 results/runs/20261203-183421-profile-e012-pin/cmd.sh
++ create mode 100644 results/runs/20261203-183421-profile-e012-pin/code.diff
++ create mode 100644 results/runs/20261203-183421-profile-e012-pin/meta.json
++ create mode 100644 results/runs/20261203-183421-profile-e012-pin/status.json
++ create mode 100644 results/runs/20261203-183421-profile-e012-pin/stderr.log
++ create mode 100644 results/runs/20261203-183421-profile-e012-pin/stdout.log
++ create mode 100644 results/runs/20261203-183514-profile-cuda-ref/cmd.sh
++ create mode 100644 results/runs/20261203-183514-profile-cuda-ref/code.diff
++ create mode 100644 results/runs/20261203-183514-profile-cuda-ref/meta.json
++ create mode 100644 results/runs/20261203-183514-profile-cuda-ref/status.json
++Checkpoint complete: loop iter 4: e013: accepted
++[2026-12-03T18:36:26-05:00] Iteration 4 complete: e013: accepted
++[2026-12-03T18:36:26-05:00] --- Iteration 5/15 ---
++Worker job 28109: state=R
++[2026-12-03T18:36:47-05:00] Waiting for worker to reach state R...
++[2026-12-03T18:37:03-05:00] Worker is RUNNING
++[2026-12-03T18:37:08-05:00] GPU model: NVIDIA A10G
++[2026-12-03T18:37:08-05:00] Starting agent iteration 5 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-183708.json)
+diff --git a/results/agent_logs/nohup.out b/results/agent_logs/nohup.out
+index dab72d8..8847a83 100644
+--- a/results/agent_logs/nohup.out
++++ b/results/agent_logs/nohup.out
+@@ -98,3 +98,60 @@ Run 20261203-183126-bench-referee: DONE
+ Results pulled to results/runs/
+ [2026-12-03T18:36:13-05:00] REFEREE G6: PASSED
+ Results pulled to results/runs/
++[main bd4ce48] loop iter 4: e013: accepted
++ 55 files changed, 18966 insertions(+), 54 deletions(-)
++ create mode 100644 results/runs/20261203-182410-check-referee/cmd.sh
++ create mode 100644 results/runs/20261203-182410-check-referee/code.diff
++ create mode 100644 results/runs/20261203-182410-check-referee/meta.json
++ create mode 100644 results/runs/20261203-182410-check-referee/status.json
++ create mode 100644 results/runs/20261203-182410-check-referee/stderr.log
++ create mode 100644 results/runs/20261203-182410-check-referee/stdout.log
++ create mode 100644 results/runs/20261203-183126-bench-referee/cmd.sh
++ create mode 100644 results/runs/20261203-183126-bench-referee/code.diff
++ create mode 100644 results/runs/20261203-183126-bench-referee/meta.json
++ create mode 100644 results/runs/20261203-183126-bench-referee/result.json
++ create mode 100644 results/runs/20261203-183126-bench-referee/status.json
++ create mode 100644 results/runs/20261203-183126-bench-referee/stderr.log
++ create mode 100644 results/runs/20261203-183126-bench-referee/stdout.log
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/cmd.sh
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/code.diff
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/meta.json
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/ncu/v012_B8D2048L2048N16.csv
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/ncu/v012_B8D2048L2048N16.summary.md
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/ncu/v012_B8D2048L2048N16_config.json
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/ncu/v012_B8D2048L2048N16_driver.log
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/ncu/v012_B8D2048L2048N16_driver.log.step1
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/ncu/v012_B8D2048L2048N16_raw.csv
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/status.json
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/stderr.log
++ create mode 100644 results/runs/20261203-183229-profile-e012-pin/stdout.log
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/cmd.sh
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/code.diff
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/meta.json
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/ncu/v012_B1D2048L512N16.csv
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/ncu/v012_B1D2048L512N16.summary.md
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/ncu/v012_B1D2048L512N16_config.json
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/ncu/v012_B1D2048L512N16_driver.log
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/ncu/v012_B1D2048L512N16_driver.log.step1
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/ncu/v012_B1D2048L512N16_raw.csv
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/status.json
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/stderr.log
++ create mode 100644 results/runs/20261203-183324-profile-e012-pin/stdout.log
++ create mode 100644 results/runs/20261203-183421-profile-e012-pin/cmd.sh
++ create mode 100644 results/runs/20261203-183421-profile-e012-pin/code.diff
++ create mode 100644 results/runs/20261203-183421-profile-e012-pin/meta.json
++ create mode 100644 results/runs/20261203-183421-profile-e012-pin/status.json
++ create mode 100644 results/runs/20261203-183421-profile-e012-pin/stderr.log
++ create mode 100644 results/runs/20261203-183421-profile-e012-pin/stdout.log
++ create mode 100644 results/runs/20261203-183514-profile-cuda-ref/cmd.sh
++ create mode 100644 results/runs/20261203-183514-profile-cuda-ref/code.diff
++ create mode 100644 results/runs/20261203-183514-profile-cuda-ref/meta.json
++ create mode 100644 results/runs/20261203-183514-profile-cuda-ref/status.json
++Checkpoint complete: loop iter 4: e013: accepted
++[2026-12-03T18:36:26-05:00] Iteration 4 complete: e013: accepted
++[2026-12-03T18:36:26-05:00] --- Iteration 5/15 ---
++Worker job 28109: state=R
++[2026-12-03T18:36:47-05:00] Waiting for worker to reach state R...
++[2026-12-03T18:37:03-05:00] Worker is RUNNING
++[2026-12-03T18:37:08-05:00] GPU model: NVIDIA A10G
++[2026-12-03T18:37:08-05:00] Starting agent iteration 5 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-183708.json)
+diff --git a/results/experiments.jsonl b/results/experiments.jsonl
+index 2f42205..cd5e392 100644
+--- a/results/experiments.jsonl
++++ b/results/experiments.jsonl
+@@ -12,3 +12,4 @@
+ {"exp_id": "e011", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e007", "kernel_file": "kernels/scan_v011.py", "portability": "generic", "hypothesis": "BLOCK_D tiling on v007 chunked-scan base for B/C load sharing. Small-L shapes load B[N,L] and C[N,L] redundantly per D-channel. With BLOCK_D in {1,2,4}, B/C loaded once per chunk and shared across D channels in an inner D-loop. BLOCK_D=1 fallback is v007 code exactly. Key diff from e002: coalesced loads now (e004+), so B/C sharing benefit is real.", "tags": ["tiling", "block_d", "autotune", "launch_config"], "params": {"BLOCK_D": "autotune {1,2,4}", "BLOCK_L": "autotune {16,32,64,128}", "BLOCK_N": "next_power_of_2(dstate)", "num_warps": 1, "num_stages": 1}, "predicted_effect": "L=512 shapes: 10-20% improvement from B/C sharing (fewer DRAM reads). Large-L shapes: BLOCK_D=1 selected, within noise of v007. Geomean: 2-5% over v007. ncu: for BLOCK_D>1 configs, DRAM read sectors down, registers up 15-50 depending on BLOCK_D. Occupancy stable at 33% for BLOCK_D<=2.", "prior_related": ["e002"], "diff_vs_prior": "e002 tried BLOCK_D on pre-chunking v000 base with 76% uncoalesced sectors; autotuner picked BLOCK_D=1 everywhere. e011 uses v007 chunked-scan base where loads are coalesced, so B/C sharing actually reduces unique DRAM traffic. Also e002 did not share B/C loads explicitly (each D did independent loads).", "run_ids": ["20261203-162153-check-e011", "20261203-164059-bench-e011"], "gates_passed": ["G0", "G1", "G2"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 0.8812, "worst_speedup": 0.6415, "best_speedup": 1.0629, "worst_shape": "B1_D2048_L512_N16", "best_shape": "B1_D5120_L8192_N16"}, "lesson": "BLOCK_D tiling for B/C load sharing on v007 chunked-scan base does not improve geomean (0.881x vs 0.881x, noise). Carries management overhead (tl.where on 2D tensor updates, repeated per-D constant loads each chunk) offsets any memory savings. Some shapes improved (B1_D1536_L8192 +14%), others regressed (B1_D2048_L8192 -6.2%). Small-shape bottleneck is not B/C redundancy.", "status": "complete"}
+ {"exp_id": "e012", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e007", "kernel_file": "kernels/scan_v012.py", "portability": "generic", "hypothesis": "NB-blocking with constexpr fallback to v007. NB=BLOCK_N path is v007 exactly. NB<BLOCK_N uses constexpr-bounded N-inner loop (sel matrices fold to constants) enabling larger BLOCK_L via smaller [NB,BLOCK_L] scan state.", "tags": ["tiling", "dstate", "autotune", "registers"], "params": {"BLOCK_L": "autotune {16,32,64,128,256,512}", "NB": "autotune {2,4,8,BLOCK_N}", "BLOCK_N": "next_power_of_2(dstate)", "num_warps": "autotune {1,2}", "num_stages": 1}, "predicted_effect": "NB=BLOCK_N within noise of v007 (0.881x). NB<BLOCK_N with larger BLOCK_L may help some shapes by reducing scan register state. Compile-time carry management via constexpr loop should fold sel operations. ncu: for NB<BLOCK_N, registers/thread down, potentially higher BLOCK_L selected.", "prior_related": ["e008", "e009"], "diff_vs_prior": "e008 used NB=1 with runtime tl.where+tl.sum carry (6.2% regression). e009 used NB={1,2,4} with runtime sel matrices (10.4% regression). e012: (1) constexpr-bounded loop so sel folds to constants, (2) NB=BLOCK_N fallback is v007 exactly, (3) all v007 configs in autotune set, (4) BLOCK_N/NB<=16 constraint limits unrolling.", "run_ids": ["20261203-170700-check-e012", "20261203-171902-bench-e012", "20261203-172524-profile-e012"], "gates_passed": ["G0", "G1", "G2", "G3", "G4", "G5"], "verdict": "accepted", "metrics": {"geomean_speedup_vs_cuda": 0.9516, "geomean_vs_best": 1.0793, "worst_speedup": 0.6603, "best_speedup": 1.1975, "worst_shape": "B1_D2048_L512_N16", "best_shape": "B1_D5120_L8192_N16", "shapes_above_1x": 19}, "lesson": "NB-blocking with constexpr fallback improved geomean 7.9% (0.881x to 0.952x). Key: autotuner picks NB<BLOCK_N with larger BLOCK_L on shapes where smaller scan state helps, falls back to v007 on others. Zero regressions because v007 configs are always available. Profile on B8_D2048_L2048_N16 shows NB=BLOCK_N selected (identical to v007); wins come from other shapes. 19 of 28 shapes now exceed CUDA.", "status": "complete"}
+ {"exp_id": "e013", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e012", "kernel_file": "kernels/scan_v012.py", "portability": "generic", "hypothesis": "Autotune stability check: measure v007 and v012 twice each in separate fresh jobs with cleared Triton cache. Check whether autotuner picks same configs and whether per-shape speedups are stable. Red flag: e012 profile on B8_D2048_L2048_N16 shows v007 fallback config yet bench reports +10.1% over v007.", "tags": ["autotune"], "params": {"measurement_only": true, "runs": "v007x2 + v012x2", "cache_cleared": true}, "predicted_effect": "If autotuner is stable: same configs chosen across runs, per-shape speedups within noise bands, e012 geomean confirmed ~0.952x. If unstable: config variance on some shapes, speedup differences beyond noise, requiring pinned config table.", "prior_related": [], "diff_vs_prior": "No prior autotune stability checks. This is measurement-only, no new kernel.", "run_ids": ["20261203-175015-bench-e013", "20261203-175113-bench-e013", "20261203-175211-bench-e013", "20261203-175309-bench-e013"], "gates_passed": ["measurement"], "verdict": "accepted", "metrics": {"v007_geomean_A": 0.8759, "v007_geomean_B": 0.8761, "v012_geomean_A": 0.9429, "v012_geomean_B": 0.9421, "v012_over_v007": 1.0759, "config_diffs_v007": 0, "config_diffs_v012": 1, "max_pershape_delta_pct": 1.26}, "lesson": "Autotuner is stable: v007 0/28 config diffs, v012 1/28 (B8_D1536_L512 BLOCK_L 512 vs 256). Per-shape speedups within 1.3%. Red flag B8_D2048_L2048_N16 resolved: v012 consistently picks NB=4 BLOCK_L=512 (not v007 fallback); profile anomaly from cache state. No v013 needed.", "status": "complete"}
++{"exp_id": "e014", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e012", "kernel_file": "kernels/scan_v013.py", "portability": "generic", "hypothesis": "Expand v012 config set for N>=64 shapes: add intermediate NB in {16,32,64} with appropriate BLOCK_L. N=128 stuck at 255 regs/16% occupancy with only NB=128 or NB=8; new configs enable ~128 regs/33% occupancy via smaller scan state. Strict superset: all v012 configs retained.", "tags": ["autotune", "registers", "dstate"], "params": {"new_configs": "NB={16,32,64} x BLOCK_L pruned by NB*BLOCK_L<=2048", "total_N128_configs": 19, "total_N16_configs": 23}, "predicted_effect": "N=128: 255 to ~128 regs, 16% to 33% occupancy, 0.700x to 0.85-1.0x. N=64: 0.822x to 0.85-0.90x. N=16: unchanged. Geomean: 0.952x to 0.96-0.98x.", "prior_related": ["e010", "e012"], "diff_vs_prior": "e010 dropped critical BLOCK_L=16 configs (catastrophic N=128 regression). e014 is strict superset of v012. New configs only where BLOCK_N>=32, with NB*BLOCK_L<=2048 budget for new intermediate NB. Kernel code identical to v012.", "run_ids": [], "gates_passed": [], "verdict": null, "metrics": null, "lesson": null, "status": "in_progress"}

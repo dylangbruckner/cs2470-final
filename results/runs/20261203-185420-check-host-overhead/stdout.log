@@ -1,0 +1,6 @@
+=== CUDA ===
+GPU: NVIDIA A10G
+Impl: cuda
+
+Shape                          bench_us  kernel_us     cpu_us  overhead_us  overhead%
+------------------------------------------------------------------------------------------

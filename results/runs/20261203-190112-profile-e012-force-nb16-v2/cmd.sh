@@ -1,0 +1,1 @@
+bash scripts/profile_forced.sh kernels/scan_v012.py B1_D2048_L512_N16 v012_B1_NB16 {"_selective_scan_fwd_v012":{"kwargs":{"BLOCK_L":64,"NB":16},"num_warps":1,"num_stages":1,"num_ctas":1,"maxnreg":null}}

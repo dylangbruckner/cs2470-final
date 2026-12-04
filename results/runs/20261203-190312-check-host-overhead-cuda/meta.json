@@ -1,0 +1,9 @@
+{
+  "run_id": "20261203-190312-check-host-overhead-cuda",
+  "kind": "check",
+  "exp_id": "host-overhead-cuda",
+  "cmd": "python scripts/host_overhead.py cuda B1_D2048_L512_N16 B1_D1536_L512_N16 B1_D4096_L512_N16 B1_D5120_L512_N16 B1_D1536_L2048_N16 B1_D2048_L2048_N16",
+  "git_sha": "72ac8d51f53766a1e3bd0c7388a1640f3116fdc8",
+  "dirty": true,
+  "submit_time": "2026-12-03T19:03:26-05:00"
+}

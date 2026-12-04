@@ -63,7 +63,7 @@ def parse_ncu_csv(path: str) -> tuple[dict[tuple[str, str], str], list[dict[str,
     return metrics, rules
 
 
-def parse_raw_csv(path: str) -> dict[str, str]:
+def parse_raw_csv(path: str) -> tuple[dict[str, str], dict[str, str]]:
     """Parse an NCU raw-page CSV (wide format: metrics as columns).
 
     ncu --page raw --csv produces a wide CSV:
@@ -71,31 +71,37 @@ def parse_raw_csv(path: str) -> dict[str, str]:
       Row 1: units
       Row 2+: data rows (one per kernel invocation)
 
-    Returns dict mapping metric_name -> value string (first data row only).
+    Returns:
+        raw: dict mapping metric_name -> value string (first data row only)
+        units: dict mapping metric_name -> unit string
     """
     raw: dict[str, str] = {}
+    units_map: dict[str, str] = {}
     with open(path, newline="") as f:
         reader = csv.reader(f)
         try:
             headers = next(reader)
         except StopIteration:
-            return raw
-        # Skip units row
+            return raw, units_map
+        # Read units row
         try:
-            next(reader)
+            units_row = next(reader)
         except StopIteration:
-            return raw
+            return raw, units_map
         # Read first data row
         try:
             data = next(reader)
         except StopIteration:
-            return raw
-        for col_name, value in zip(headers, data):
+            return raw, units_map
+        for col_name, unit, value in zip(headers, units_row, data):
             col_name = col_name.strip().strip('"')
+            unit = unit.strip().strip('"')
             value = value.strip().strip('"')
             if value:
                 raw[col_name] = value
-    return raw
+            if unit:
+                units_map[col_name] = unit
+    return raw, units_map
 
 
 # ---------------------------------------------------------------------------
@@ -152,11 +158,32 @@ def parse_shape(shape_str: str) -> dict[str, int] | None:
     return {k: int(v) for k, v in m}
 
 
+def _raw_to_gb(raw_metrics, raw_units, metric_name):
+    """Convert a raw byte metric to GB, respecting the unit from the CSV."""
+    val_str = raw_metrics.get(metric_name)
+    if not val_str:
+        return None
+    try:
+        val = float(val_str)
+    except ValueError:
+        return None
+    unit = raw_units.get(metric_name, "byte").lower()
+    if "gbyte" in unit:
+        return val
+    elif "mbyte" in unit:
+        return val / 1e3
+    elif "kbyte" in unit:
+        return val / 1e6
+    else:  # byte
+        return val / 1e9
+
+
 def build_summary(
     metrics: dict[tuple[str, str], str],
     rules: list[dict[str, str]],
     baseline_metrics: dict[tuple[str, str], str] | None,
     raw_metrics: dict[str, str] | None,
+    raw_units: dict[str, str] | None = None,
     shape: dict[str, int] | None = None,
 ) -> list[str]:
     """Build summary lines."""
@@ -291,39 +318,30 @@ def build_summary(
         lines.append(fmt("Local Loads (inst)", local_ld, None))
         lines.append(fmt("Local Stores (inst)", local_st, None))
 
-    # L2 -> L1 read bytes (raw CSV reports in Mbyte)
-    if raw_metrics:
-        l2_to_l1 = raw_metrics.get("l1tex__m_xbar2l1tex_read_bytes.sum")
-        if l2_to_l1:
-            try:
-                l2_to_l1_gb = float(l2_to_l1) / 1e3  # Mbyte -> GB
-                lines.append(fmt("L2 -> L1 Read", f"{l2_to_l1_gb:.3f} GB", None))
-            except ValueError:
-                lines.append(fmt("L2 -> L1 Read", l2_to_l1, None))
+    # L2 -> L1 read bytes (unit varies: Mbyte or Gbyte depending on magnitude)
+    if raw_metrics and raw_units:
+        l2_to_l1_gb = _raw_to_gb(raw_metrics, raw_units, "l1tex__m_xbar2l1tex_read_bytes.sum")
+        if l2_to_l1_gb is not None:
+            lines.append(fmt("L2 -> L1 Read", f"{l2_to_l1_gb:.3f} GB", None))
 
-    # DRAM read + write bytes and ratio to bytes model (raw CSV reports in Mbyte)
-    if raw_metrics:
-        dram_rd = raw_metrics.get("dram__bytes_read.sum")
-        dram_wr = raw_metrics.get("dram__bytes_write.sum")
-        if dram_rd and dram_wr:
-            try:
-                rd_gb = float(dram_rd) / 1e3  # Mbyte -> GB
-                wr_gb = float(dram_wr) / 1e3  # Mbyte -> GB
-                total_gb = rd_gb + wr_gb
-                lines.append(fmt("DRAM Read", f"{rd_gb:.3f} GB", None))
-                lines.append(fmt("DRAM Write", f"{wr_gb:.3f} GB", None))
-                lines.append(fmt("DRAM Total", f"{total_gb:.3f} GB", None))
-                if shape:
-                    elem = 2  # bf16
-                    bmin = (4 * shape["B"] * shape["D"] * shape["L"] * elem +
-                            2 * shape["B"] * shape["N"] * shape["L"] * elem +
-                            shape["D"] * shape["N"] * 4 +
-                            shape["D"] * 4)
-                    bmin_gb = bmin / 1e9
-                    ratio = total_gb / bmin_gb if bmin_gb > 0 else 0
-                    lines.append(fmt("DRAM / Model Bytes", f"{ratio:.2f}x ({bmin_gb:.3f} GB model)", None))
-            except ValueError:
-                pass
+    # DRAM read + write bytes and ratio to bytes model (unit varies per magnitude)
+    if raw_metrics and raw_units:
+        rd_gb = _raw_to_gb(raw_metrics, raw_units, "dram__bytes_read.sum")
+        wr_gb = _raw_to_gb(raw_metrics, raw_units, "dram__bytes_write.sum")
+        if rd_gb is not None and wr_gb is not None:
+            total_gb = rd_gb + wr_gb
+            lines.append(fmt("DRAM Read", f"{rd_gb:.3f} GB", None))
+            lines.append(fmt("DRAM Write", f"{wr_gb:.3f} GB", None))
+            lines.append(fmt("DRAM Total", f"{total_gb:.3f} GB", None))
+            if shape:
+                elem = 2  # bf16
+                bmin = (4 * shape["B"] * shape["D"] * shape["L"] * elem +
+                        2 * shape["B"] * shape["N"] * shape["L"] * elem +
+                        shape["D"] * shape["N"] * 4 +
+                        shape["D"] * 4)
+                bmin_gb = bmin / 1e9
+                ratio = total_gb / bmin_gb if bmin_gb > 0 else 0
+                lines.append(fmt("DRAM / Model Bytes", f"{ratio:.2f}x ({bmin_gb:.3f} GB model)", None))
 
     # Scheduler stats
     active_warps = m(SCHED, "Active Warps Per Scheduler")
@@ -553,14 +571,15 @@ def main() -> None:
         baseline_metrics, _ = parse_ncu_csv(args.baseline)
 
     raw_metrics = None
+    raw_units = None
     if args.raw:
         if not Path(args.raw).exists():
             print(f"Error: raw CSV {args.raw} not found", file=sys.stderr)
             sys.exit(1)
-        raw_metrics = parse_raw_csv(args.raw)
+        raw_metrics, raw_units = parse_raw_csv(args.raw)
 
     shape = parse_shape(args.shape) if args.shape else None
-    lines = build_summary(metrics, rules, baseline_metrics, raw_metrics, shape=shape)
+    lines = build_summary(metrics, rules, baseline_metrics, raw_metrics, raw_units=raw_units, shape=shape)
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     Path(args.output).write_text("\n".join(lines) + "\n")
     print(f"Wrote {args.output} ({len(lines)} lines)")

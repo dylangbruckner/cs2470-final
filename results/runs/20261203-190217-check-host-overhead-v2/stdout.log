@@ -1,0 +1,21 @@
+GPU: NVIDIA A10G
+Impl: kernels/scan_v012.py
+
+Shape                          bench_us  kernel_us     cpu_us  overhead_us  overhead%
+------------------------------------------------------------------------------------------
+B1_D2048_L512_N16                 159.7        0.0      103.4        159.7     100.0%
+B1_D1536_L512_N16                 154.7        0.0      103.0        154.7     100.0%
+B1_D4096_L512_N16                 208.7        0.0      104.0        208.7     100.0%
+B1_D5120_L512_N16                 231.7        0.0      104.1        231.7     100.0%
+B1_D1536_L2048_N16                264.8        0.0      103.7        264.8     100.0%
+B1_D2048_L2048_N16                315.6        0.0      103.6        315.6     100.0%
+
+=== v012 wrapper per-call ops (from selective_scan_fn source) ===
+1. u.shape -> batch, dim, seqlen (tuple unpack)
+2. A.shape[1] -> dstate
+3. .contiguous() x6 (u, delta, A, B_mat, C, z) — no-op if already contiguous
+4. torch.empty_like(u) -> allocate output
+5. triton.next_power_of_2(dstate) -> BLOCK_N
+6. grid = (batch * dim,) -> tuple creation
+7. kernel launch (Triton autotuner dispatch + CUDA launch)
+8. 14x .stride() calls for stride args

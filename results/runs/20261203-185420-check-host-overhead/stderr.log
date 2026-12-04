@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "/shared/home/dyb587/mamba-opt/runs/20261203-185420-check-host-overhead/code/scripts/host_overhead.py", line 156, in <module>
+    main()
+  File "/shared/home/dyb587/mamba-opt/runs/20261203-185420-check-host-overhead/code/scripts/host_overhead.py", line 133, in main
+    kernel_us = profiler_kernel_time(fn, inputs)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/mamba-opt/runs/20261203-185420-check-host-overhead/code/scripts/host_overhead.py", line 85, in profiler_kernel_time
+    total_cuda_us = sum(e.cuda_time_total for e in kernel_events)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/mamba-opt/runs/20261203-185420-check-host-overhead/code/scripts/host_overhead.py", line 85, in <genexpr>
+    total_cuda_us = sum(e.cuda_time_total for e in kernel_events)
+                        ^^^^^^^^^^^^^^^^^
+AttributeError: 'FunctionEventAvg' object has no attribute 'cuda_time_total'. Did you mean: 'cpu_time_total'?

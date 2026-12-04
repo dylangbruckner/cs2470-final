@@ -1,0 +1,12 @@
+==> Exporting SASS opcodes: v012_B8D2048L2048N16
+==> Exporting SASS opcodes: v012_B8D2048L2048N128
+==> Exporting SASS opcodes: cuda_B8D2048L2048N128
+==> Exporting SASS opcodes: cuda_B8D2048L2048N16
+==> Running SASS opcode analysis
+## SASS Instruction Breakdown (thread instructions per element)
+
+Group                                    Opcode     v012_B8D2048L2048N16_sass.csv v012_B8D2048L2048N128_sass.csv cuda_B8D2048L2048N128_sass.csv cuda_B8D2048L2048N16_sass.csv
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+TOTAL                                                               0.00                 0.00                 0.00                 0.00
+==> Done

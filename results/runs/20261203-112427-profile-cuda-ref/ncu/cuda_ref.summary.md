@@ -18,13 +18,6 @@
 | Max Bandwidth                            |              75.25 % |
 | Memory Throughput (abs)                  |       253.77 Gbyte/s |
 | Spill Requests                           |                    0 |
-| Local Loads (inst)                       |                    0 |
-| Local Stores (inst)                      |                    0 |
-| L2 -> L1 Read                            |             0.002 GB |
-| DRAM Read                                |             0.245 GB |
-| DRAM Write                               |             0.154 GB |
-| DRAM Total                               |             0.399 GB |
-| DRAM / Model Bytes                       | 1.48x (0.270 GB model) |
 | Active Warps / Scheduler                 |            4.32 warp |
 | Eligible Warps / Scheduler               |            0.73 warp |
 | Grid Size                                |                16384 |
