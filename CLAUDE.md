@@ -38,6 +38,9 @@ Facts:
 - e025: explicit tl.math.fma changes nothing (Triton already emits FFMA). Don't retry.
 - L4 per-shape run-to-run spread reaches ±3-4% on some N=16 shapes (e024 vs e025). G3(b) must use the per-shape bands in results/baselines/NVIDIA_L4/, not a flat 2% (ADR-017).
 - e024 profile (L4, B8_D2048_L2048_N16): 23.8 inst/elem, 255 regs, 16.5% occupancy, top stall = selected. Remaining excess vs CUDA: FMUL, FFMA, SHFL 2.12, FSEL 1.52, FADD 1.25.
+- L4 runs power-capped under sustained load (e027): median SM clock 1200 MHz (59% of boost), power ~71 W of 72. Issue-bound kernels lose more at low clock. Fewer instructions help twice on L4: less work and less power.
+- ncu profiles run at the locked base clock: compare ncu ratios and counts, never ncu durations vs bench.
+- L4 at B8_D2048_L2048_N16 (e027): v022 23.8 inst/elem vs CUDA 17.1. Excess: FMUL +2.5, FFMA +2.1, SHFL +1.4, FSEL +1.3, FADD +1.0 (SHF +2.1 is bf16 unpack, matching CUDA's PRMT: not a target).
 Done: 0a (stability, human), 0 (NB-blocking retry = e012).
 
 Ideas, in order:
@@ -54,6 +57,10 @@ Ideas, in order:
 2. Instruction attribution at N=16. On the leaderboard kernel at B8_D2048_L2048_N16, report executed FSEL, SEL, SHFL, FMUL, FFMA and FADD per element for each source line. Then fix the biggest source. One experiment.
 3. maxnreg sweep (config-only, strict superset). For the small-N kernel's BL=512 configs, add variants with maxnreg in {128, 168} (Triton Config maxnreg). Reject any variant with n_spills > 0 (check with profile_driver). Hypothesis: occupancy goes from 16.5% to ~25% while keeping BL=512's instruction savings. Large-N kernel untouched.
 4. Wrapper launch path, only if host_overhead.py shows the leaderboard kernel's pre-launch overhead
+5. Scan layout rewrite to cut SHFL (2.12/elem vs CUDA 0.75), only if Idea #2's attribution shows the associative_scan line is a top source.
+   - Dump the TTGIR of the small-N kernel and log the scan operand's sizePerThread/threadsPerWarp.
+   - Then put a long contiguous L run in each thread: scan in-thread, scan the per-lane aggregates, apply the prefix with one FFMA.
+   - Small-N kernel only; keep a constexpr fallback to v022's code.
 
 If pre-launch is still above CUDA's ~55 us after the basics, skip Triton's per-call argument processing: cache the CompiledKernel per shape after the first call and launch it directly (compiled[grid](*runtime_args)), with the original kernel.fn path kept as a fallback. Re-run check.py on every shape after this change.
 ## Environment
