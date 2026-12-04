@@ -115,7 +115,60 @@ This guarantees ncu captures exactly the config bench uses — no autotuning run
 **v012 autotune key:** `['batch', 'dim', 'seqlen', 'dstate']` — distinguishes B and D separately, so B1 and B8 shapes with the same D/L/N get independent config choices.  
 **Consequences:** All future profiles capture the correct config with zero ncu perturbation risk. Past profiles must be re-run. `profile_cuda_ref.sh` also updated. `summarize_ncu.py` now reports local ld/st counts, L2→L1 read bytes, DRAM read/write bytes, and DRAM/model-bytes ratio. No harness files modified.
 
-## ADR-009: Autotune stability confirmed (e013)
+## ADR-015: Where v012 loses to CUDA
+**Date:** 2026-12-03  
+**Context:** v012 geomean 0.952x. Worst shapes are B1 (small grid, host overhead dominates) and N=128 (register-bound). Need to quantify the gaps to guide next experiments.  
+
+**Host overhead (bench = CUDA-event timed, kernel = torch.profiler selective_scan duration, pre-launch = bench − kernel):**
+
+| Shape | v012 bench | v012 kernel | v012 pre-launch | cuda bench | cuda kernel | cuda pre-launch |
+|-------|-----------|------------|----------------|-----------|------------|----------------|
+| B1_D1536_L512_N16 | 146 us | 41 us | 106 us | 98 us | 42 us | 57 us |
+| B1_D2048_L512_N16 | 169 us | 59 us | 110 us | 114 us | 57 us | 57 us |
+| B1_D5120_L512_N16 | 230 us | 122 us | 109 us | 183 us | 130 us | 53 us |
+| B1_D2048_L2048_N16 | 319 us | 206 us | 113 us | 279 us | 223 us | 56 us |
+| B1_D5120_L8192_N16 | 1874 us | 1763 us | 111 us | 2244 us | 2190 us | 53 us |
+
+v012 pre-launch overhead: **~110 us** (constant across shapes). CUDA pre-launch: **~55 us**. Delta: **55 us** from Triton autotuner dispatch + `.contiguous()` ×6 + `torch.empty_like` + `.stride()` ×14 + Python-side grid computation.
+
+bench.py timing: `start.record() → fn(*inputs) → end.record()` — event interval includes entire Python wrapper + kernel launch + kernel execution.
+
+For B1_D2048_L512_N16 (worst shape, 0.660x): v012 kernel 59 us vs CUDA 57 us — **kernels are equal speed**. The 0.660x ratio is entirely pre-launch overhead (110 vs 57 us). On large shapes (B1_D5120_L8192), overhead is <6% of bench time and v012 beats CUDA (0.84x kernel vs 0.80x bench).
+
+**B1_D2048_L512_N16 autotuner tie:**
+5 trials: NB=16/BL=64 wins 4, NB=4/BL=512 wins 1. Both time at 61.4 us — Triton benchmarker cannot distinguish. Forced ncu profiles show NB=4 has 29.8 inst/elem (255 regs, 15.4% occ) while NB=16 has 37.1 (128 regs, 27% occ). Different tradeoffs, same wall time at 2048 programs / 1.60 waves/SM.
+
+**SASS opcode breakdown (thread inst/elem, B8_D2048_L2048, from ncu --page source):**
+
+| Group | Opcode | v012 N16 | v012 N128 | cuda N16 | cuda N128 |
+|-------|--------|---------|----------|---------|----------|
+| FFMA/FMUL/FADD | FFMA | 5.88 | 6.12 | 3.83 | 3.23 |
+|  | FMUL | 6.19 | 6.12 | 3.70 | 3.27 |
+|  | FADD | 1.25 | 1.38 | 0.25 | 0.03 |
+| MUFU | MUFU | 1.19 | 1.38 | 1.19 | 1.02 |
+| SHFL | SHFL | 2.12 | 1.12 | 0.75 | 0.75 |
+| int/addr | SHF | 2.21 | 2.52 | 0.08 | 0.07 |
+|  | IADD3 | 0.62 | 0.90 | 0.48 | 0.23 |
+| cmp/sel | FSEL | 3.52 | 1.25 | 0.25 | 0.25 |
+|  | SEL | 1.08 | 1.00 | 0.00 | 0.00 |
+|  | ISETP | 0.43 | 0.36 | 1.12 | 0.97 |
+| MOV/PRMT | PRMT | 1.09 | 1.25 | 2.19 | 2.02 |
+| special | CS2R | 0.55 | 0.50 | 0.00 | 0.00 |
+| **TOTAL** | | **27.6** | **25.0** | **17.1** | **14.3** |
+
+v012 excess over CUDA (+10.5 inst/elem at N=16):
+- **FSEL +3.3, SEL +1.1**: hypothesis: `tl.where` in associative scan and carry management compiles to conditional selects. Unverified whether Triton codegen or scan algorithm is the root cause.
+- **SHF +2.1**: hypothesis: Triton's pointer arithmetic and carry extraction mask use bit-shift instructions. CUDA uses IMAD for address computation.
+- **SHFL +1.4**: `tl.associative_scan` uses warp shuffles for the parallel prefix; CUDA uses shared memory (more LDS/STS, fewer SHFL). Tradeoff, not necessarily worse.
+- **FMUL +2.5, FFMA +2.1**: hypothesis: scan combine `a_l * a_r` and `a_r * b_l + b_r` not fused to FMA by Triton backend. CUDA hand-writes the fused form. Unverified.
+- **CS2R +0.55**: Triton reads cycle counter for autotuner timing instrumentation. Should disappear with pinned config.
+
+CUDA uses more PRMT (+1.1) for byte-permute type conversion and ISETP (+0.7) for integer loop predicates.
+
+**Decision:** These findings guide the next experiments. Host overhead (Ideas #1 small-shape fix) needs an L-split or multi-channel approach to amortize wrapper cost. N=128 regression (Ideas #2) needs register pressure reduction without the N-inner carry overhead that killed e008/e009. FMA fusion (Ideas #3) may reduce FMUL+FADD→FFMA by 2-3 inst/elem but mechanism unverified.  
+**Consequences:** Profile tooling now produces SASS opcode tables automatically (profile.sh → extract_sass_source → sass_opcodes.py). Host overhead measurement script available. ADR to be updated with torch.profiler kernel-time numbers when collected.
+
+## ADR-016: Autotune stability confirmed (e013)
 **Date:** 2026-12-03  
 **Context:** Red flag from e012: ncu profile on B8_D2048_L2048_N16 showed the v007 fallback config (NB=BLOCK_N), yet bench reported +10.1% over v007 on that shape. Could indicate autotuner instability inflating e012's numbers.  
 **Investigation:** Ran v007 and v012 bench twice each in separate fresh jobs with cleared Triton caches, all on same node (gpu-dy-gpu-cr-4, A10G). Captured autotuner-chosen configs per shape via `autotune_stability.py`.  

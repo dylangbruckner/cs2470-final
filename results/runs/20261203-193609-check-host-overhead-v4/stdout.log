@@ -1,0 +1,27 @@
+GPU: NVIDIA A10G
+Impl: kernels/scan_v012.py
+
+Shape                          bench_us  kernel_us prelaunch_us     cpu_us
+----------------------------------------------------------------------------
+B1_D1536_L512_N16                 146.4       40.8        105.6      105.1
+B1_D2048_L512_N16                 169.0       58.8        110.3      103.6
+B1_D4096_L512_N16                 209.6      100.1        109.5      104.5
+B1_D5120_L512_N16                 230.3      121.6        108.7      104.9
+B1_D1536_L2048_N16                268.8      158.0        110.9      104.3
+B1_D2048_L2048_N16                319.2      206.2        113.1      104.1
+B1_D4096_L2048_N16                475.8      366.1        109.7      104.8
+B1_D5120_L2048_N16                550.9      440.3        110.6      105.5
+B1_D1536_L8192_N16                706.7      594.0        112.7      104.5
+B1_D2048_L8192_N16                903.5      793.3        110.2      103.0
+B1_D4096_L8192_N16               1560.1     1452.8        107.3      104.0
+B1_D5120_L8192_N16               1874.4     1763.0        111.4      103.9
+
+=== v012 wrapper per-call ops (from selective_scan_fn source) ===
+1. u.shape -> batch, dim, seqlen (tuple unpack)
+2. A.shape[1] -> dstate
+3. .contiguous() x6 (u, delta, A, B_mat, C, z) — no-op if already contiguous
+4. torch.empty_like(u) -> allocate output
+5. triton.next_power_of_2(dstate) -> BLOCK_N
+6. grid = (batch * dim,) -> tuple creation
+7. kernel launch (Triton autotuner dispatch + CUDA launch)
+8. 14x .stride() calls for stride args

@@ -1,0 +1,9 @@
+{
+  "run_id": "20261203-193352-check-probe-profiler",
+  "kind": "check",
+  "exp_id": "probe-profiler",
+  "cmd": "python scripts/probe_profiler.py",
+  "git_sha": "aba5e2874c4ca0d12cd728d8330c615573227cbe",
+  "dirty": true,
+  "submit_time": "2026-12-03T19:34:06-05:00"
+}

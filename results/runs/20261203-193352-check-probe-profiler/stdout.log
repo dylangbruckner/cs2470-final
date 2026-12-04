@@ -1,0 +1,33 @@
+CUDA event attrs with time/dur/elapsed/cuda: ['cpu_time', 'cpu_time_str', 'cpu_time_total', 'cpu_time_total_str', 'cuda_time', 'cuda_time_total', 'device_time', 'device_time_str', 'device_time_total', 'device_time_total_str', 'self_cpu_time_total', 'self_cpu_time_total_str', 'self_cuda_memory_usage', 'self_cuda_time_total', 'self_device_time_total', 'self_device_time_total_str', 'time_range']
+  cpu_time = 0.0
+  cpu_time_str = 0.000us
+  cpu_time_total = 0
+  cpu_time_total_str = 0.000us
+  cuda_time = 2.36799999998766
+  cuda_time_total = 2.36799999998766
+  device_time = 2.36799999998766
+  device_time_str = 2.368us
+  device_time_total = 2.36799999998766
+  device_time_total_str = 2.368us
+  self_cpu_time_total = 0
+  self_cpu_time_total_str = 0.000us
+  self_cuda_memory_usage = 0
+  self_cuda_time_total = 2.36799999998766
+  self_device_time_total = 2.36799999998766
+  self_device_time_total_str = 2.368us
+  time_range = <torch.autograd.profiler_util.Interval object at 0x1520ec59bf50>
+
+key_averages attrs: ['cpu_time', 'cpu_time_str', 'cpu_time_total', 'cpu_time_total_str', 'cuda_time', 'device_time', 'device_time_str', 'device_time_total', 'device_time_total_str', 'self_cpu_time_total', 'self_cpu_time_total_str', 'self_device_time_total', 'self_device_time_total_str']
+  cpu_time = 879.8884999999991
+  cpu_time_str = 879.888us
+  cpu_time_total = 1759.7769999999982
+  cpu_time_total_str = 1.760ms
+  cuda_time = 1.18399999999383
+  device_time = 1.18399999999383
+  device_time_str = 1.184us
+  device_time_total = 2.36799999998766
+  device_time_total_str = 2.368us
+  self_cpu_time_total = 1759.7769999999982
+  self_cpu_time_total_str = 1.760ms
+  self_device_time_total = 2.36799999998766
+  self_device_time_total_str = 2.368us

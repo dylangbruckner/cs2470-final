@@ -1,0 +1,10 @@
+/shared/home/dyb587/mamba-opt/runs/20261203-193352-check-probe-profiler/code/scripts/probe_profiler.py:18: FutureWarning: `cuda_time` is deprecated, please use `device_time` instead.
+  v = getattr(e, a)
+/shared/home/dyb587/mamba-opt/runs/20261203-193352-check-probe-profiler/code/scripts/probe_profiler.py:18: FutureWarning: `cuda_time_total` is deprecated. Use `device_time_total` instead.
+  v = getattr(e, a)
+/shared/home/dyb587/mamba-opt/runs/20261203-193352-check-probe-profiler/code/scripts/probe_profiler.py:18: FutureWarning: `self_cuda_memory_usage` is deprecated. Use `self_device_memory_usage` instead.
+  v = getattr(e, a)
+/shared/home/dyb587/mamba-opt/runs/20261203-193352-check-probe-profiler/code/scripts/probe_profiler.py:18: FutureWarning: `self_cuda_time_total` is deprecated. Use `self_device_time_total` instead.
+  v = getattr(e, a)
+/shared/home/dyb587/mamba-opt/runs/20261203-193352-check-probe-profiler/code/scripts/probe_profiler.py:33: FutureWarning: `cuda_time` is deprecated, please use `device_time` instead.
+  v = getattr(e, a)

@@ -85,7 +85,7 @@ def profiler_kernel_time(fn, inputs, n_warmup=5, n_rep=50):
             fn(*inputs)
             torch.cuda.synchronize()
 
-    # Look at individual CUDA events, not key_averages
+    # Look at individual CUDA events; use cuda_time_total (torch 2.6+)
     total_scan_us = 0.0
     scan_count = 0
     for evt in prof.events():
@@ -93,7 +93,7 @@ def profiler_kernel_time(fn, inputs, n_warmup=5, n_rep=50):
             name = evt.name.lower()
             # Match selective_scan kernel; exclude fill/memset/memcpy
             if "selective_scan" in name or "_selective_scan" in name:
-                total_scan_us += evt.duration  # already in us
+                total_scan_us += evt.cuda_time_total
                 scan_count += 1
 
     if scan_count == 0:
@@ -103,7 +103,7 @@ def profiler_kernel_time(fn, inputs, n_warmup=5, n_rep=50):
                 name = evt.name.lower()
                 if "memset" in name or "memcpy" in name or "fill" in name:
                     continue
-                total_scan_us += evt.duration
+                total_scan_us += evt.cuda_time_total
                 scan_count += 1
 
     if scan_count > 0:

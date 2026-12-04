@@ -602,12 +602,12 @@ Wrote `scripts/autotune_stability.py` — single-process script that clears `~/.
 **Red flag shape B8_D2048_L2048_N16:**
 - v007_A: 0.9850x, v007_B: 0.9920x. Config: BLOCK_L=64. Stable.
 - v012_A: 1.0813x, v012_B: 1.0808x. Config: NB=4, BLOCK_L=512. Stable.
-- v012 picks a real NB-blocking config (not v007 fallback). The e012 profile's v007 fallback was an ncu-perturbation artifact (ADR-007).
+- v012 picks a real NB-blocking config (not v007 fallback). The e012 profile's v007 fallback was an ncu-perturbation artifact (ADR-014).
 
 **v012/v007 ratio:** 1.0759x (confirmed vs 1.0793x reported in e012).
 
-### Verdict: accepted (measurement confirms e012 numbers)
-Autotuner is stable. Per-shape speedups vary ≤1.3% across runs. No pinned config table or v013 needed. Full analysis in ADR-009.
+### Verdict: info (measurement only, no new kernel)
+Autotuner is stable. Per-shape speedups vary ≤1.3% across runs. No pinned config table or v013 needed. Full analysis in ADR-016.
 
 ### Lesson
 Triton autotuner on this kernel is highly deterministic: same configs chosen from cleared cache across independent runs. The one config flip (B8_D1536_L512: BLOCK_L 512 vs 256) produces identical timing. Profile-vs-bench config discrepancies are ncu perturbation artifacts on small shapes, not autotuner instability.
