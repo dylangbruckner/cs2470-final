@@ -1373,7 +1373,7 @@ L4 (72W TDP) thermally throttles under sustained load. Kernel with more instruct
 |--------|------|-------------|
 | Duration | 3.11 ms | 3.32 ms |
 | SASS inst/elem | 17.1 | 23.8 |
-| Regs/thread | 128 | 255 (76 used) |
+| Regs/thread | 128 | 255 |
 | Occupancy | 32.95% | 16.54% |
 | SM Throughput | 54.76% | 67.59% |
 | Mem Throughput (SOL) | 69.97% | 56.55% |
@@ -1385,14 +1385,14 @@ CUDA is memory-bound (LSU pipe dominant, long_scoreboard top stall, 43% shared-m
 
 **Top SASS opcode excess (Triton − CUDA) at N16:**
 
-| Opcode | CUDA | Triton | Delta | Likely source |
-|--------|------|--------|-------|---------------|
-| FMUL | 3.70 | 6.19 | +2.49 | Redundant FP32 multiplies (discretization, exp2) |
+| Opcode | CUDA | Triton | Delta | Likely source (hypothesis, pending Idea #2 attribution) |
+|--------|------|--------|-------|----------------------------------------------------------|
+| FMUL | 3.70 | 6.19 | +2.49 | Redundant FP32 multiplies (discretization, exp2)? |
 | SHF | 0.08 | 2.20 | +2.12 | BF16 unpack (bit shifts), same as CUDA's PRMT |
-| FFMA | 3.83 | 5.88 | +2.05 | Scan combine function (more multiply-adds) |
-| SHFL | 0.75 | 2.12 | +1.37 | associative_scan inter-thread (vs CUDA's shared mem) |
-| FSEL | 0.25 | 1.52 | +1.27 | sel-matrix carry management in NB-blocked path |
-| FADD | 0.25 | 1.25 | +1.00 | Scan combine accumulation |
+| FFMA | 3.83 | 5.88 | +2.05 | Scan combine function (more multiply-adds)? |
+| SHFL | 0.75 | 2.12 | +1.37 | associative_scan inter-thread (vs CUDA's shared mem)? |
+| FSEL | 0.25 | 1.52 | +1.27 | sel-matrix carry management in NB-blocked path? |
+| FADD | 0.25 | 1.25 | +1.00 | Scan combine accumulation? |
 
 CUDA uses PRMT (2.19) for bf16 packing vs Triton's SHF (2.20) — different encoding, same work. CUDA uses shared memory (LDS 0.48 + STS 0.29) for inter-warp communication; Triton uses SHFL (2.12) for intra-warp scan.
 
@@ -1404,7 +1404,7 @@ Largest actionable targets: FMUL +2.49, FFMA +2.05, FSEL +1.27 = 5.81 inst/elem.
 |--------|------|-------------|
 | Duration | 20.78 ms | 20.20 ms |
 | SASS inst/elem | 14.3 | 19.9 |
-| Regs/thread | 128 | 255 (128 used) |
+| Regs/thread | 128 | 255 |
 | Occupancy | 33.17% | 16.56% |
 | SM Throughput | 55.12% | 73.47% |
 | Mem Throughput (SOL) | 75.09% | 66.03% |
@@ -1432,7 +1432,7 @@ Triton is **faster** at N128 on L4 (20.20 vs 20.78 ms) despite 39% more SASS ins
 
 **Impact on measurement:** bench.py uses ABAB interleaving, so within each shape both CUDA and Triton measure at the same throttled clock. Speedup ratios are valid. However, absolute times of different shapes vary because they're measured at different clocks (early shapes get ~2040 MHz, late shapes get ~800 MHz). This explains the high within_CV for some shapes in the L4 baseline.
 
-**Impact on Triton vs CUDA:** At N=16, Triton is issue-bound (selected 34%) and CUDA is memory-bound (long_scoreboard 23%). Under reduced SM clocks, issue-bound kernels lose proportionally more throughput while memory bandwidth (memclk stays at 6251 MHz) is unaffected. However, since both are measured at the same clock within each shape, the in-run speedup ratio accounts for this.
+**Impact on Triton vs CUDA:** At N=16, Triton is issue-bound (selected 34%) and CUDA is memory-bound (long_scoreboard 23%). Under reduced SM clocks, issue-bound kernels lose proportionally more throughput while memory bandwidth (memclk stays at 6251 MHz) is unaffected. ABAB interleaving means both impls measure at the same clock within each shape, so in-run speedup ratios are fair. However, the ratios are measured at a throttled clock (median 1200 MHz, 59% of boost), where issue-bound kernels are penalized more than memory-bound ones. Throttling likely explains part of why L4 speedup ratios trail A10G: Triton's instruction excess costs more at low SM clocks.
 
 ### within_CV definition
 
@@ -1441,8 +1441,8 @@ Triton is **faster** at N128 on L4 (20.20 vs 20.78 ms) despite 39% more SASS ins
 ### Verdict: INFO
 
 ### Findings
-1. L4 thermal throttling is severe: median clock 59% of boost under sustained load. This does not invalidate speedup measurements (ABAB interleaving) but explains high within_CV and means ncu profiles (single kernel launch, no sustained load) see different clocks than bench. ncu duration comparisons vs bench are therefore invalid.
+1. L4 thermal throttling is severe: median clock 59% of boost under sustained load. This does not invalidate speedup measurements (ABAB interleaving) but explains high within_CV. ncu locks clocks to base (`--clock-control base`); profiles ran at ~811 MHz (base), not boost. Bench median was 1200 MHz (throttled). v022 at B8_D2048_L2048_N16 measures 3.32 ms under ncu vs 2.45 ms in bench because ncu runs at the locked base clock (811 MHz), well below even the throttled bench clock (1200 MHz). ncu durations must not be compared to bench times; use instruction counts and pipe ratios instead.
 2. Triton has 39% more SASS instructions than CUDA at both N=16 and N=128. Top excess at N=16: FMUL +2.49, FFMA +2.05, FSEL +1.27. These are actionable via instruction attribution (Idea #2).
 3. Triton beats CUDA at N=128 on L4 despite more instructions, thanks to higher IPC and avoiding CUDA's shared-memory bank conflicts.
 4. within_CV definition is correct (CV of trial medians).
-5. ncu profiles on L4 are taken at ~2040 MHz (cold GPU, single launch). Bench measures at 700-2040 MHz (sustained load). Profile-derived cycle counts and pipe utilization reflect cold-clock behavior, not steady-state bench conditions.
+5. ncu profiles on L4 run at the locked base clock (~811 MHz, `--clock-control base` default), not boost. Bench measures at 700-2040 MHz (sustained load, median 1200 MHz). Compare instruction counts and pipe utilization ratios across profiles, never ncu durations vs bench times.
