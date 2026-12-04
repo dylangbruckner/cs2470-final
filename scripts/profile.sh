@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Profiling script per PLAN.md §11
-# Usage: profile.sh <impl> <shape> <tag>
+# Usage: profile.sh <impl> <shape> <tag> [<pin-config.json>]
 #
 # Two-step approach (ADR-014):
 #   Step 1: Run profile_driver.py WITHOUT ncu to complete autotuning and
@@ -10,15 +10,18 @@ set -euo pipefail
 #   Step 2: Run ncu with --pin-config so the kernel runs the EXACT config
 #           bench uses, without any autotuning under ncu.
 # Then: export CSVs, generate summary, extract SASS opcodes.
+#
+# Optional 4th arg: path to a pre-made config JSON. Skips step 1 entirely.
 
-if [[ $# -ne 3 ]]; then
-    echo "Usage: $0 <impl> <shape> <tag>" >&2
+if [[ $# -lt 3 || $# -gt 4 ]]; then
+    echo "Usage: $0 <impl> <shape> <tag> [<pin-config.json>]" >&2
     exit 1
 fi
 
 impl="$1"
 shape="$2"
 tag="$3"
+PIN_CONFIG="${4:-}"
 
 NCU=/usr/local/cuda-13.0/bin/ncu
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -33,8 +36,15 @@ LOG="$OUT_DIR/${tag}_driver.log"
 echo "==> Profiling impl=$impl shape=$shape tag=$tag -> $OUT_DIR"
 
 # --- Step 1: Autotune without ncu, emit config ---
-echo "==> Step 1: autotuning without ncu"
-python scripts/profile_driver.py "$impl" "$shape" --emit-config "$CONFIG_JSON" 2>&1 | tee "$LOG.step1"
+if [[ -n "$PIN_CONFIG" ]]; then
+    echo "==> Step 1: SKIPPED (using provided config: $PIN_CONFIG)"
+    cp "$PIN_CONFIG" "$CONFIG_JSON"
+    # Run one warmup with pinned config to get SELECTED_CONFIG and KERNEL_REGS
+    python scripts/profile_driver.py "$impl" "$shape" --pin-config "$CONFIG_JSON" 2>&1 | tee "$LOG.step1"
+else
+    echo "==> Step 1: autotuning without ncu"
+    python scripts/profile_driver.py "$impl" "$shape" --emit-config "$CONFIG_JSON" 2>&1 | tee "$LOG.step1"
+fi
 
 # Extract selected config from step 1 log
 SELECTED_CONFIG=$(grep "^SELECTED_CONFIG:" "$LOG.step1" || echo "SELECTED_CONFIG: unknown")

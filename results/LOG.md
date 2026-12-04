@@ -1336,3 +1336,93 @@ Worst: B1_D2048_L512_N16 at 0.911x. Best: B8_D2048_L2048_N32 at 1.224x.
 
 ### Lesson
 Split kernel + EVEN_N transfers well from L4 to A10G. N>=32 gains are even larger on A10G (+30-57% vs +22-53% on L4), consistent with A10G's higher bandwidth making the instruction-count reduction more impactful. Some B1 N=16 shapes regress 3-12% — fresh autotuner on v022's small-N kernel picks different configs than v016 on A10G. These regressions are within the 6 B1 shapes; B8 shapes uniformly benefit. The B1 regressions are acceptable because geomean still improves +3.7% and the N>=32 gains are substantial. A10G now at 1.070x vs CUDA (was 1.034x).
+
+## e027 — L4 diagnosis: profile comparison and thermal throttling
+
+**Target GPU:** NVIDIA L4
+**Kernel:** kernels/scan_v022.py (current L4 best)
+**Parent:** e024
+**Tags:** other
+
+### Hypothesis
+L4 (72W TDP) thermally throttles under sustained load. Kernel with more instructions per element loses proportionally more. Profile v022 and CUDA at N16 and N128 to characterize the instruction gap. Sample nvidia-smi during bench. Confirm within_CV definition.
+
+### Profile comparison: B8_D2048_L2048_N16 on L4
+
+| Metric | CUDA | Triton v022 |
+|--------|------|-------------|
+| Duration | 3.11 ms | 3.32 ms |
+| SASS inst/elem | 17.1 | 23.8 |
+| Regs/thread | 128 | 255 (76 used) |
+| Occupancy | 32.95% | 16.54% |
+| SM Throughput | 54.76% | 67.59% |
+| Mem Throughput (SOL) | 69.97% | 56.55% |
+| DRAM BW | 115.5 GB/s | 87.8 GB/s |
+| IPC (elapsed) | 2.189 | 2.703 |
+| Top stall | long_scoreboard 23.4% | selected 34.4% |
+
+CUDA is memory-bound (LSU pipe dominant, long_scoreboard top stall, 43% shared-memory bank conflicts). Triton is issue-bound (selected dominant, 2.7 IPC). Triton's higher IPC partially compensates for 39% more instructions.
+
+**Top SASS opcode excess (Triton − CUDA) at N16:**
+
+| Opcode | CUDA | Triton | Delta | Likely source |
+|--------|------|--------|-------|---------------|
+| FMUL | 3.70 | 6.19 | +2.49 | Redundant FP32 multiplies (discretization, exp2) |
+| SHF | 0.08 | 2.20 | +2.12 | BF16 unpack (bit shifts), same as CUDA's PRMT |
+| FFMA | 3.83 | 5.88 | +2.05 | Scan combine function (more multiply-adds) |
+| SHFL | 0.75 | 2.12 | +1.37 | associative_scan inter-thread (vs CUDA's shared mem) |
+| FSEL | 0.25 | 1.52 | +1.27 | sel-matrix carry management in NB-blocked path |
+| FADD | 0.25 | 1.25 | +1.00 | Scan combine accumulation |
+
+CUDA uses PRMT (2.19) for bf16 packing vs Triton's SHF (2.20) — different encoding, same work. CUDA uses shared memory (LDS 0.48 + STS 0.29) for inter-warp communication; Triton uses SHFL (2.12) for intra-warp scan.
+
+Largest actionable targets: FMUL +2.49, FFMA +2.05, FSEL +1.27 = 5.81 inst/elem. If eliminated, Triton drops from 23.8 to ~18.0, within 5% of CUDA's 17.1.
+
+### Profile comparison: B8_D2048_L2048_N128 on L4
+
+| Metric | CUDA | Triton v021 |
+|--------|------|-------------|
+| Duration | 20.78 ms | 20.20 ms |
+| SASS inst/elem | 14.3 | 19.9 |
+| Regs/thread | 128 | 255 (128 used) |
+| Occupancy | 33.17% | 16.56% |
+| SM Throughput | 55.12% | 73.47% |
+| Mem Throughput (SOL) | 75.09% | 66.03% |
+| IPC (elapsed) | 2.205 | 2.939 |
+| Top stall | long_scoreboard 22.4% | selected 37.2% |
+
+Triton is **faster** at N128 on L4 (20.20 vs 20.78 ms) despite 39% more SASS instructions. CUDA's shared memory bank conflicts (43%) and lower IPC (2.21 vs 2.94) are the equalizer. The split kernel's EVEN_N + scratch-carry approach pays off for large N.
+
+### Thermal throttling: nvidia-smi during bench
+
+**Run:** 20261204-114723-bench-e027
+
+| Metric | Value |
+|--------|-------|
+| TDP | 72 W |
+| Boost clock | 2040 MHz |
+| Idle temp | 39°C |
+| Peak temp | 84°C |
+| Median power (active) | 71 W (99% of TDP) |
+| Median SM clock (active) | 1200 MHz (**59% of boost**) |
+| Samples below 1200 MHz | 99/199 (50%) |
+| Samples at boost (≥2000) | 12/199 (6%) |
+
+**Severe clock throttling confirmed.** SM clock drops from 2040 MHz to as low as 705 MHz under sustained load. Temperature rises monotonically from 39°C to 84°C across the ~200s bench run.
+
+**Impact on measurement:** bench.py uses ABAB interleaving, so within each shape both CUDA and Triton measure at the same throttled clock. Speedup ratios are valid. However, absolute times of different shapes vary because they're measured at different clocks (early shapes get ~2040 MHz, late shapes get ~800 MHz). This explains the high within_CV for some shapes in the L4 baseline.
+
+**Impact on Triton vs CUDA:** At N=16, Triton is issue-bound (selected 34%) and CUDA is memory-bound (long_scoreboard 23%). Under reduced SM clocks, issue-bound kernels lose proportionally more throughput while memory bandwidth (memclk stays at 6251 MHz) is unaffected. However, since both are measured at the same clock within each shape, the in-run speedup ratio accounts for this.
+
+### within_CV definition
+
+**Confirmed correct per ADR-010.** `cv_of_trial_medians()` in `run_baselines.py` computes per-trial medians (each = median of reps within that trial), then CV (stdev/median) of those medians. This is the CV of the 5 trial medians, not the CV over all reps.
+
+### Verdict: INFO
+
+### Findings
+1. L4 thermal throttling is severe: median clock 59% of boost under sustained load. This does not invalidate speedup measurements (ABAB interleaving) but explains high within_CV and means ncu profiles (single kernel launch, no sustained load) see different clocks than bench. ncu duration comparisons vs bench are therefore invalid.
+2. Triton has 39% more SASS instructions than CUDA at both N=16 and N=128. Top excess at N=16: FMUL +2.49, FFMA +2.05, FSEL +1.27. These are actionable via instruction attribution (Idea #2).
+3. Triton beats CUDA at N=128 on L4 despite more instructions, thanks to higher IPC and avoiding CUDA's shared-memory bank conflicts.
+4. within_CV definition is correct (CV of trial medians).
+5. ncu profiles on L4 are taken at ~2040 MHz (cold GPU, single launch). Bench measures at 700-2040 MHz (sustained load). Profile-derived cycle counts and pipe utilization reflect cold-clock behavior, not steady-state bench conditions.
