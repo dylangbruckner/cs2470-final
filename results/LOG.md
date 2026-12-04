@@ -725,3 +725,58 @@ Stopped at G3. Geomean 0.9318x (0.979x of e012). Regression beyond noise band.
 
 ### Lesson
 Precomputing delta_u and delta_log2e per chunk does not improve performance — Triton compiler already CSEs `delta*u` and `delta*LOG2E` across N-broadcast dimensions. The explicit precompute slightly changes register allocation and instruction scheduling, causing a net 2% regression. This confirms and extends e006's finding: manual arithmetic restructuring (both per-program and per-chunk precomputes) does not beat Triton's compiler optimizations. The excess FMUL in SASS vs CUDA comes from the scan combine function and architectural differences, not from missed CSE opportunities. FMA cleanup direction exhausted.
+
+## e017 — Wrapper diet: in-kernel strides, contiguity assert, config cache
+
+**Target GPU:** NVIDIA A10G  
+**Parent:** e012 (scan_v012.py)  
+**Ideas queue:** #1 (Wrapper diet)
+
+### Evidence
+Host overhead measured at ~103 us/call for v012 vs ~73 us for CUDA (from e013/host_overhead analysis). The gap comes from:
+- 6 `.contiguous()` calls (no-op but Python overhead)
+- 20 `.stride()` calls + 20 extra kernel arguments
+- Triton autotuner dispatch per call (key hashing + config lookup)
+
+### Prediction
+cpu_us: ~103 to ~73 us. bench_us: minimal change for large shapes (kernel-dominated); small shapes may improve 5-10%. ncu: unchanged (identical kernel math).
+
+### Change (scan_v016.py)
+1. **In-kernel stride computation:** Removed 20 stride parameters from kernel signature. Strides computed from `batch, dim, seqlen, dstate` assuming contiguous layout. Example: `stride_bdl_b = dim * seqlen`.
+2. **Contiguity assertion:** Wrapper asserts `is_contiguous()` instead of calling `.contiguous()` x6.
+3. **Config cache:** Module-level `_config_cache` dict maps `(batch, dim, seqlen, dstate)` to `(config_kwargs, num_warps, num_stages)`. After first autotuned call per shape, subsequent calls use `_selective_scan_fwd_v016.fn[grid](...)` for direct JIT launch, bypassing autotuner dispatch.
+4. **Kernel math:** Identical to v012. Same instruction count, registers, occupancy confirmed by ncu.
+
+### Results
+
+| Shape | e012 speedup | e017 speedup | delta |
+|-------|-------------|-------------|-------|
+| B1_D1536_L512_N16 | 0.690x | 0.990x | +43.4% |
+| B1_D2048_L512_N16 | 0.660x | 0.916x | +38.7% |
+| B1_D4096_L512_N16 | 0.796x | 1.040x | +30.7% |
+| B1_D5120_L512_N16 | 0.786x | 1.000x | +27.3% |
+| B8_D1536_L512_N16 | 0.893x | 1.045x | +17.1% |
+| B8_D2048_L512_N16 | 0.820x | 0.954x | +16.3% |
+| B1_D1536_L2048_N16 | 0.825x | 1.025x | +24.1% |
+| B1_D2048_L2048_N16 | 0.885x | 1.011x | +14.3% |
+| B1_D4096_L8192_N16 | 1.172x | 1.181x | +0.8% |
+| B8_D5120_L8192_N16 | 1.126x | 1.113x | -1.2% |
+
+**Geomean: 1.034x** vs CUDA (run_id: 20261203-201935-bench-e017)
+- Previous best (e012): 0.952x. **Improvement: 8.9%**
+- 21/28 shapes above 1.0x (up from 19)
+- Worst: B8_D2048_L2048_N128 at 0.706x (up from 0.660x)
+- **No regressions beyond 2% noise band**
+
+ncu profile (B8_D2048_L2048_N16, run_id: 20261203-202623-profile-e017): 27.5 thread inst/elem, 255 regs, 0 spills, 65% SM, 47% memory SOL. Identical to v012 profile — confirming improvement is purely from wrapper overhead reduction.
+
+### Mechanism
+CUDA event timing (`do_bench`) records start event, then calls the Python function, then records end event. GPU-side wall time between events includes any idle time while the GPU waits for the kernel to be launched. Reducing Python dispatch overhead (fewer args, skipped .contiguous(), cached config) reduces the gap between start-event and kernel-launch, directly improving bench_us.
+
+The effect scales inversely with kernel duration: B1_L512 shapes (kernel ~50-100 us) gained 27-43% because ~30 us dispatch overhead was a large fraction. B8_L8192 shapes (kernel ~5-15 ms) gained <2% because dispatch is <1% of total.
+
+### Verdict: ACCEPTED (NEW BEST)
+Geomean 1.034x. 8.9% improvement over e012. Zero regressions beyond noise. First time Triton geomean exceeds CUDA on A10G.
+
+### Lesson
+Triton wrapper overhead dominates small-shape benchmark timing. Reducing kernel argument count (20 strides removed), skipping redundant .contiguous() calls, and caching autotuner config for direct JIT launch saved ~30 us per call. This is especially impactful when kernel duration is <200 us. The technique is portable to any GPU since it only changes Python-side dispatch, not kernel math. Future wrapper optimizations: pre-allocate output tensor, cache grid computation.

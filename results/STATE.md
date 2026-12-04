@@ -8,18 +8,20 @@ Phase C: Triton kernel development. Harness locked.
 - sbatch runs `exec bash worker.sh`; successor auto-chains via sbatch
 
 ## Current Best (NVIDIA A10G)
-- e012, scan_v012.py, 0.952x geomean vs CUDA (1.079x over e007, 6.46x over v000)
-- run_id: 20261203-171902-bench-e012
-- Worst shape B1_D2048_L512_N16 at 0.660x; best B1_D5120_L8192_N16 at 1.198x
-- 19 of 28 shapes exceed 1.0x vs CUDA
+- e017, scan_v016.py, 1.034x geomean vs CUDA (1.090x over e012, 7.02x over v000)
+- run_id: 20261203-201935-bench-e017
+- Worst shape B8_D2048_L2048_N128 at 0.706x; best B1_D5120_L8192_N16 at 1.189x
+- 21 of 28 shapes exceed 1.0x vs CUDA
+- First time geomean exceeds 1.0x vs CUDA
 
 ## Current Experiment
-None (e016 complete)
+None (e017 complete)
 
 ## In-Flight Runs
 None
 
 ## Last Completed Experiment
+- e017: ACCEPTED (NEW BEST). Wrapper diet: in-kernel strides, contiguity assert, config cache. Geomean 1.034x (1.090x of e012). Identical kernel math; reduced Python dispatch overhead ~30 us. B1_L512 shapes +27-43%. First time geomean > 1.0x vs CUDA.
 - e016: rejected. FMA cleanup (precompute delta_u, delta_log2e per chunk). Geomean 0.9318x (0.979x of e012). Compiler already CSEs across N-broadcast; explicit precompute changed register allocation negatively. Manual arithmetic restructuring does not beat Triton compiler.
 - e015: rejected. exp2 trim + EVEN flags. Geomean 0.9521x (1.0005x of e012). EVEN_N hugely helps N>=32 (N=128: +37%, N=64: +14%), but EVEN heuristics change codegen enough to regress B=1 L=8192 shapes by 7-10%. A_LOG2E precompute no effect (CSE). Net flat.
 - e014: rejected. Config superset for N>=64 (NB={16,32,64}). Geomean 0.9477x (0.996x of e012). N=128 +1.2% (noise). Autotuner did not pick new intermediate NB configs — carry overhead outweighs register/occupancy gains.
@@ -52,12 +54,12 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-e016 confirmed: manual arithmetic restructuring (FMA precompute) does not beat Triton compiler CSE, same as e006.
-Remaining priorities on v012 base:
+e017 accepted: wrapper diet brought geomean above 1.0x. v016 is new best.
+Remaining priorities on v016 base:
 1. Scan rewrite to cut SHFL/FSEL (Ideas #4): dump TTGIR, reshape scan operand layout.
 2. D-blocking (Ideas #6): share B/C tile loads across D rows.
 3. Targeted EVEN_N for N>=32 only (keep v012 codepath for N=16).
-4. Small-shape L-split across programs, only if B1_L512 stays below 0.95x.
+4. B8_D5120_L512 regression (0.875x) — investigate; it's the only N=16 shape below 0.9x besides D2048_L512.
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.
