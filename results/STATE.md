@@ -15,12 +15,13 @@ Phase C: Triton kernel development. Harness locked.
 - First time geomean exceeds 1.0x vs CUDA
 
 ## Current Experiment
-None (e020 complete)
+None (e021 complete)
 
 ## In-Flight Runs
 None
 
 ## Last Completed Experiment
+- e021: REJECTED. Conditional scratch (BLOCK_N>=32 only). Geomean 1.038x (+0.4% over e017, within noise). N>=32 improved (N128: +31.8%, N64: +15.3%, N32: +9.7%) but only 3/28 shapes benefit. Scratch buffer direction fully exhausted.
 - e020: REJECTED. Scratch buffer carry to eliminate sel-matrix FSEL/SEL. Geomean 1.007x (regressed from 1.034x). N>=32 improved (N128: +31.8%, N64: +15.8%) but N=16 regressed up to -17%. Global load/store latency exceeds sel-matrix cost for small BLOCK_N=16. Sel-matrix cost scales with BLOCK_N; scratch cost is constant.
 - e019: REJECTED. Targeted EVEN_N (NB>=32 only). Geomean 1.039x (+0.5% over e017, within 2% noise). N=128 improved 0.706->0.879x (+24.5%). Zero regressions (N=16 unchanged). But only 1/28 shapes benefits — insufficient for geomean. EVEN_N direction exhausted (3 attempts: e015, e018, e019).
 - e018: REJECTED. Tunable EVEN_N constexpr (salvage e015). Geomean 1.047x (+1.3% over e017, within 2% noise). N=128 improved 0.706->0.879x (+24.5%) but 3 B1 N=16 large shapes regressed 2.4-5.3% from doubled config space. N=64 unchanged.
@@ -57,13 +58,12 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-e020 rejected: scratch buffer carry helps N>=32 but hurts N=16. Sel-matrix is cheap for BLOCK_N=16.
-Key insight: FSEL/SEL excess (4.6 inst/elem) is real but the fix must not add global memory latency.
-Remaining approaches for instruction reduction on v016 base:
-1. Conditional scratch: use scratch only when NB-blocked AND BLOCK_N>=32 (constexpr branch). Keep sel-matrix for BLOCK_N=16 where it's cheap. This captures N>=32 gains without N=16 regressions.
-2. Scan layout rewrite to cut SHFL: reshape scan operand layout.
-3. tl.fma in combine and y accumulation (Ideas #4).
-4. D-blocking (Ideas #5): share B/C tile loads across D rows.
+e021 rejected: conditional scratch confirms scratch helps N>=32 but only 3/28 shapes benefit (+0.4% geomean, noise). Scratch buffer direction exhausted (e020 + e021).
+Remaining approaches for v016 base:
+1. Scan layout rewrite to cut SHFL: reshape scan operand layout.
+2. tl.fma in combine and y accumulation (Ideas #4), if unfused FMUL+FADD pairs exist.
+3. D-blocking (Ideas #5): share B/C tile loads across D rows.
+4. Source-line instruction attribution (Ideas #3) to find the biggest instruction source.
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.

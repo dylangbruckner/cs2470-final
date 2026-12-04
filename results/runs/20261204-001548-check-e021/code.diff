@@ -1,0 +1,58 @@
+diff --git a/results/STATE.md b/results/STATE.md
+index a102cd4..08edac8 100644
+--- a/results/STATE.md
++++ b/results/STATE.md
+@@ -15,7 +15,7 @@ Phase C: Triton kernel development. Harness locked.
+ - First time geomean exceeds 1.0x vs CUDA
+ 
+ ## Current Experiment
+-None (e020 complete)
++e021: Conditional scratch buffer (BLOCK_N>=32 only). Gate: G0 pending.
+ 
+ ## In-Flight Runs
+ None
+diff --git a/results/agent_logs/loop_20261203-1506.log b/results/agent_logs/loop_20261203-1506.log
+index 9e6fdd7..cf577b3 100644
+--- a/results/agent_logs/loop_20261203-1506.log
++++ b/results/agent_logs/loop_20261203-1506.log
+@@ -284,3 +284,13 @@ Worker job 28109: state=R
+ [2026-12-04T00:02:33-05:00] Agent exited rc=0, classify=continue
+ [2026-12-04T00:02:33-05:00] Last experiment not accepted, skipping referee
+ Results pulled to results/runs/
++[main acd3e5b] loop iter 14: e020: rejected
++ 3 files changed, 15 insertions(+)
++Checkpoint complete: loop iter 14: e020: rejected
++[2026-12-04T00:02:49-05:00] Iteration 14 complete: e020: rejected
++[2026-12-04T00:02:49-05:00] --- Iteration 15/15 ---
++Worker job 28109: state=R
++[2026-12-04T00:03:12-05:00] Waiting for worker to reach state R...
++[2026-12-04T00:03:29-05:00] Worker is RUNNING
++[2026-12-04T00:03:34-05:00] GPU model: NVIDIA A10G
++[2026-12-04T00:03:34-05:00] Starting agent iteration 15 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261204-000334.json)
+diff --git a/results/agent_logs/nohup.out b/results/agent_logs/nohup.out
+index 6b9a376..4e39404 100644
+--- a/results/agent_logs/nohup.out
++++ b/results/agent_logs/nohup.out
+@@ -321,3 +321,13 @@ Worker job 28109: state=R
+ [2026-12-04T00:02:33-05:00] Agent exited rc=0, classify=continue
+ [2026-12-04T00:02:33-05:00] Last experiment not accepted, skipping referee
+ Results pulled to results/runs/
++[main acd3e5b] loop iter 14: e020: rejected
++ 3 files changed, 15 insertions(+)
++Checkpoint complete: loop iter 14: e020: rejected
++[2026-12-04T00:02:49-05:00] Iteration 14 complete: e020: rejected
++[2026-12-04T00:02:49-05:00] --- Iteration 15/15 ---
++Worker job 28109: state=R
++[2026-12-04T00:03:12-05:00] Waiting for worker to reach state R...
++[2026-12-04T00:03:29-05:00] Worker is RUNNING
++[2026-12-04T00:03:34-05:00] GPU model: NVIDIA A10G
++[2026-12-04T00:03:34-05:00] Starting agent iteration 15 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261204-000334.json)
+diff --git a/results/experiments.jsonl b/results/experiments.jsonl
+index c55e2b3..34dae6b 100644
+--- a/results/experiments.jsonl
++++ b/results/experiments.jsonl
+@@ -19,3 +19,4 @@
+ {"exp_id": "e018", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e017", "kernel_file": "kernels/scan_v017.py", "portability": "generic", "hypothesis": "Salvage e015: make EVEN_N a tunable constexpr config kwarg instead of heuristic. Autotuner picks EVEN_N=True for N>=32 (where e015 showed +8-37%) and EVEN_N=False for N=16 (where e015 regressed). No A_LOG2E precompute. Wrapper diet from v016.", "tags": ["autotune", "registers"], "params": {"EVEN_N": "constexpr config kwarg (0 or 1)", "base": "v016 (wrapper diet)"}, "predicted_effect": "Timing: 2-4% geomean over e017 (1.034x to ~1.05-1.07x). Ceiling from best-of e012/e015 + wrapper ratio = 1.071x. N>=32 shapes improve (N128: 0.706->~0.96x, N64: 0.830->~0.95x). N=16 shapes unchanged (autotuner keeps EVEN_N=0). ncu: fewer ISETP/SEL/FSEL instructions for EVEN_N=1 paths. Registers stable.", "prior_related": ["e015"], "diff_vs_prior": "e015 used @triton.heuristics to set EVEN_N globally, which shifted autotuner codegen and regressed N=16 shapes. e018 makes EVEN_N a per-config kwarg so autotuner can independently choose EVEN_N=0 for N=16 and EVEN_N=1 for N>=32. Also built on v016 wrapper diet (e017) instead of v012 strides.", "run_ids": ["20261203-222905-check-e018", "20261203-224852-bench-e018"], "gates_passed": ["G0", "G1", "G2"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 1.0465, "geomean_vs_best": 1.0143, "worst_speedup": 0.8291, "best_speedup": 1.1599, "worst_shape": "B8_D2048_L2048_N64", "best_shape": "B1_D5120_L8192_N16", "shapes_above_1x": 22, "N128_speedup": 0.8787, "N64_speedup": 0.8291, "N32_speedup": 0.9343}, "lesson": "EVEN_N as tunable constexpr helps N=128 enormously (+24.5%, 0.706->0.879x) but doubled config space causes autotuner to regress 3 B=1 N=16 large shapes by 2.4-5.3%. Geomean only +1.3% (within 2% noise). N=64 unchanged (autotuner likely kept EVEN_N=0). Future: add EVEN_N=1 only for N>=32 configs, or restrict to NB-blocked path where n_valid masks are most costly.", "status": "complete"}
+ {"exp_id": "e019", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e017", "kernel_file": "kernels/scan_v018.py", "portability": "generic", "hypothesis": "Targeted EVEN_N: add EVEN_N=1 configs only for NB>=32. N=16 shapes (BLOCK_N=16, all valid NB<32) see zero extra configs, identical config space to v016. N>=32 shapes get EVEN_N=1 for their larger NB paths where mask elimination matters most.", "tags": ["autotune", "registers"], "params": {"EVEN_N": "constexpr, EVEN_N=1 only for NB>=32 configs", "base": "v016 (wrapper diet)"}, "predicted_effect": "Timing: 2-3% geomean over e017 (1.034x to ~1.05-1.06x). N>=32 shapes improve (N128: 0.706->~0.88x, N64: 0.830->~0.95x). N=16 shapes unchanged (zero new configs). ncu: fewer ISETP/SEL instructions for EVEN_N=1 paths on N>=32 shapes.", "prior_related": ["e015", "e018"], "diff_vs_prior": "e018 added EVEN_N=1 for ALL configs including NB<32, doubling N=16 config space and regressing 3 B1 N=16 shapes by 2.4-5.3%. e019 restricts EVEN_N=1 to NB>=32 only, so N=16 shapes see exactly v016 config set (with harmless EVEN_N=0).", "run_ids": ["20261203-230547-check-e019", "20261203-231649-bench-e019", "20261203-232559-profile-e019"], "gates_passed": ["G0", "G1", "G2"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 1.0387, "geomean_vs_best": 1.0047, "worst_speedup": 0.8298, "best_speedup": 1.1923, "worst_shape": "B8_D2048_L2048_N64", "best_shape": "B1_D5120_L8192_N16", "shapes_above_1x": 20, "N128_speedup": 0.8794, "N64_speedup": 0.8298, "N32_speedup": 0.937}, "lesson": "Targeted EVEN_N (NB>=32 only) eliminates N=16 regressions from e018 and preserves N=128 +24.5% gain. But EVEN_N=1 only helps NB==BLOCK_N fallback path (N=128 only). N=32/64 autotuner picks NB-blocked with EVEN_N=0. Geomean +0.5% within noise. EVEN_N direction exhausted after 3 attempts.", "status": "complete"}
+ {"exp_id": "e020", "date": "2026-12-04", "target_gpu": "NVIDIA A10G", "parent_exp": "e017", "kernel_file": "kernels/scan_v019.py", "portability": "generic", "hypothesis": "Replace sel-matrix carry gather/scatter in NB-blocked path with global scratch buffer (L1-resident). Each program gets BLOCK_N floats of scratch; loads/stores NB-slice by pointer offset instead of [NB,BLOCK_N] one-hot sel + tl.where + tl.sum. Eliminates FSEL (3.52 inst/elem) and SEL (1.08 inst/elem) excess.", "tags": ["registers", "layout"], "params": {"scratch_buffer": "batch*dim*BLOCK_N floats global"}, "predicted_effect": "Timing: 5-10% speedup on N=16 shapes (NB-blocked path). FSEL drops from 3.52 to ~0.2, SEL from 1.08 to ~0.2. Thread inst/elem drops from 27.5 to ~23. Global ld/st increases slightly (~0.02 inst/elem). No change to v007 fallback (NB==BLOCK_N). ncu: lower SM%, lower ALU pipe util, possibly slight increase in memory traffic from scratch.", "prior_related": [], "diff_vs_prior": "No prior experiment on carry storage mechanism. e009/e014 changed NB configs but kept sel-matrix carry.", "run_ids": ["20261203-234101-check-e020", "20261203-235203-bench-e020"], "gates_passed": ["G0", "G1", "G2"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 1.0072, "geomean_vs_best": 0.9792, "worst_speedup": 0.8655, "worst_shape": "B1_D2048_L512_N16", "best_speedup": 1.137, "n128_improvement": 1.318}, "lesson": "Global scratch buffer carry eliminates FSEL/SEL for large BLOCK_N (N>=32: +10-32%) but adds load/store latency that hurts small BLOCK_N=16 (-2 to -17% on B1). Net geomean regresses 2.1%. Sel-matrix cost scales with BLOCK_N; scratch cost is constant. For N=16 the sel-matrix is cheap enough that the cure is worse than the disease.", "status": "complete"}
++{"exp_id": "e021", "date": "2026-12-04", "target_gpu": "NVIDIA A10G", "parent_exp": "e017", "kernel_file": "kernels/scan_v020.py", "portability": "generic", "hypothesis": "Conditional scratch buffer: use scratch carry for BLOCK_N>=32 (where sel-matrix is expensive) and sel-matrix for BLOCK_N<32 (where sel-matrix is cheap). Captures e020 N>=32 gains (+10-32%) without N=16 regressions.", "tags": ["registers", "layout"], "params": {"scratch_buffer": "conditional on BLOCK_N>=32"}, "predicted_effect": "Timing: N>=32 shapes improve like e020 (N128: +32%, N64: +16%, N32: +10%). N=16 shapes identical to e017. Geomean 1.052x (~+1.9% over e017, borderline at 2% noise band). ncu: N>=32 paths show reduced FSEL/SEL, slight global ld/st increase. N=16 paths unchanged.", "prior_related": ["e020"], "diff_vs_prior": "e020 used scratch for ALL NB-blocked paths including BLOCK_N=16, causing -2 to -17% regression on N=16 shapes. e021 uses constexpr branch: scratch only when BLOCK_N>=32, sel-matrix when BLOCK_N<32. Wrapper allocates scratch only when needed.", "run_ids": [], "gates_passed": [], "verdict": null, "metrics": {}, "lesson": null, "status": "in_progress"}

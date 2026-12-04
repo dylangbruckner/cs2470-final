@@ -946,3 +946,48 @@ Geomean regressed from 1.034x to 1.007x (2.6% regression). Fails G3.
 
 ### Lesson
 Global scratch buffer carry trades register-based sel-matrix instructions for global memory load/store latency. The trade-off is BLOCK_N-dependent: for BLOCK_N=16 (N=16 shapes), the sel-matrix is only [4,16]=64 elements — cheap enough that the global load/store latency dominates. For BLOCK_N>=32, the sel-matrix grows quadratically (gather: [NB, BLOCK_N], scatter: [BLOCK_N, NB]) and the scratch buffer wins convincingly. The fix must be conditional: use scratch only when BLOCK_N >= some threshold, keeping sel-matrix for small BLOCK_N. Alternatively, the FSEL/SEL instructions for N=16 may not be the binding bottleneck (selected stall only 33.7%, not 100%) — instruction count reduction may not translate to proportional time reduction at current occupancy.
+
+---
+
+## e021 — Conditional scratch buffer (BLOCK_N>=32 only)
+
+**Target GPU:** NVIDIA A10G
+**Parent:** e017 (scan_v016.py)
+**Kernel:** scan_v020.py
+**Tags:** registers, layout
+
+### Evidence
+e020 showed scratch buffer helps N>=32 (+10-32%) but hurts N=16 (-2 to -17%). Sel-matrix cost scales with BLOCK_N; scratch cost is constant. Conditional approach should capture gains without regressions.
+
+### Prediction
+Constexpr branch in NB-blocked path: BLOCK_N>=32 uses scratch buffer (from v019), BLOCK_N<32 uses sel-matrix (from v016). Wrapper allocates scratch only when dstate>16.
+- N>=32: N128 +32%, N64 +16%, N32 +10%
+- N=16: identical to e017
+- Geomean: ~1.052x (+1.9% over e017, borderline at 2% noise)
+
+### Change
+Three-way constexpr branch in kernel:
+1. NB == BLOCK_N: v007 fallback (identical to v016)
+2. NB < BLOCK_N and BLOCK_N >= 32: scratch buffer carry (from v019)
+3. NB < BLOCK_N and BLOCK_N < 32: sel-matrix carry (identical to v016)
+
+Wrapper allocates scratch only when BLOCK_N >= 32; passes zero-size tensor otherwise.
+
+### Results (run 20261204-002615-bench-e021)
+
+| Shape group | e021 speedup vs CUDA | vs e017 | Direction |
+|---|---|---|---|
+| N=16 (24-25 shapes) | ~1.03x | ~0.98x | small regression |
+| N=32 | 1.033x | +9.7% | improved |
+| N=64 | 0.956x | +15.3% | improved |
+| N=128 | 0.930x | +31.8% | improved |
+| **All 28 shapes** | **1.038x** | **+0.4%** | **within noise** |
+
+N>=32 improvements match e020 exactly (same scratch path).
+N=16 regressions of 2-6% on small B1 shapes from extra scratch_ptr parameter overhead (extra kernel argument even for paths that don't use it, plus zero-size tensor allocation).
+
+### Verdict: rejected
+Geomean +0.4% over e017 (1.038x vs 1.034x), well within 2% noise band. G3 fails criterion (a).
+
+### Lesson
+Conditional scratch captures N>=32 gains cleanly but only 3/28 shapes have N>16 — insufficient to move geomean. The small N=16 regressions (2-6% on B1 L=512) come from: (1) extra scratch_ptr in kernel signature changes autotuner codegen, (2) zero-size tensor allocation adds ~2 us Python overhead per call. Scratch buffer direction is fully exhausted: e020 (all scratch, -2.1%), e021 (conditional, +0.4%), both rejected. The N>=32 improvement is real but unharvested — it requires a future experiment where something else simultaneously improves N=16 geomean enough to absorb the extra overhead. Move to instruction attribution (Ideas #3) or scan layout changes.
