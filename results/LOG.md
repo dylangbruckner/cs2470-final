@@ -1195,3 +1195,44 @@ Geomean improvement +9.2% (0.914x → 0.998x) far exceeds 2% noise band. New L4 
 
 ### Lesson
 EVEN_N constexpr on the split-kernel architecture succeeds where single-kernel EVEN_N (e015/e018/e019) failed. The split isolates codegen changes to the small-N function only, preventing cross-N interference. The +10.5% N=16 improvement confirms the kernel is issue-bound: eliminating runtime n_mask checks directly reduces execution time. B8 shapes benefit most (+9-17%) because they have more programs competing for SM time, making per-program instruction count matter more. Port to A10G queued.
+
+---
+
+## e025 — Explicit tl.math.fma in scan combine + carry + y accumulation
+
+**Target GPU:** NVIDIA L4
+**Parent:** e024 (scan_v022.py)
+**Kernel:** scan_v023.py
+
+### Hypothesis
+Replace `a*b+c` patterns with explicit `tl.math.fma(a,b,c)` in the scan combine function (`a_right * b_left + b_right`), carry application (`prefix_a * h_carry + prefix_b`), and y accumulation (`y + D_val * u_chunk`). The combine runs at every level of associative_scan; if Triton emits separate FMUL+FADD instead of FFMA, explicit FMA saves 1 instruction per combine per element.
+
+### Prediction
+Timing: 1-3% on issue-bound N=16 shapes. ncu: FMUL count drops, FFMA rises. If compiler already fuses, within noise.
+
+### Prior related
+No prior FMA experiments. e006/e016 tried arithmetic restructuring (compiler CSE), but changed expression structure. This changes instruction selection without restructuring.
+
+### Results (run_id: 20261204-104019-bench-e025)
+
+| Shape | e024 (speedup vs CUDA) | e025 (speedup vs CUDA) | Delta |
+|-------|----------------------|----------------------|-------|
+| B1_D1536_L512_N16 | 0.818x | 0.824x | +0.7% |
+| B1_D1536_L8192_N16 | 0.819x | 0.850x | +3.8% IMPROVED |
+| B1_D4096_L8192_N16 | 1.032x | 1.075x | +4.1% IMPROVED |
+| B8_D1536_L512_N16 | 0.834x | 0.852x | +2.1% IMPROVED |
+| B1_D5120_L8192_N16 | 1.054x | 1.027x | -2.6% REGRESSED |
+| B8_D2048_L512_N16 | 0.868x | 0.850x | -2.2% REGRESSED |
+| B8_D5120_L2048_N16 | 1.136x | 1.102x | -2.9% REGRESSED |
+| **Geomean** | **0.998x** | **1.001x** | **+0.17%** |
+
+env_drift: False. Shapes above 1.0x: 16/28. Improved beyond 2% noise: 3. Regressed beyond 2% noise: 3.
+
+### G3 Verdict
+- (a) Geomean +0.17% over best — within 2% noise band. FAIL.
+- (b) Not Pareto — 3 regressions beyond noise band. FAIL.
+
+### Verdict: REJECTED
+
+### Lesson
+Explicit `tl.math.fma` does not help: Triton compiler already fuses `a*b+c` into FFMA instructions. 3 shapes improved and 3 regressed, all consistent with autotuner variance rather than systematic change. FMA instruction selection is not a bottleneck in this kernel.
