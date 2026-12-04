@@ -1182,13 +1182,13 @@ N=16 geomean: 0.993x (was 0.899x, +10.5%). N>=32: within noise (large-N kernel u
 | FMUL | 6.19/elem |
 | FFMA | 5.88/elem |
 | SHFL | 2.12/elem |
-| Registers | 76 (zero spills) |
+| Registers/Thread (ncu) | 255 (zero spills) |
 | Config | NB=4, BLOCK_L=512 |
 | SM% | 67.6% |
 | Mem% | 56.6% |
 | Top stall | selected 34.4% |
 
-FSEL dropped from ~3.3 excess (A10G v012 data) to 1.52 — consistent with n_mask elimination. Zero local loads/stores (no spills). Autotuner picked NB=4 with 76 regs.
+FSEL dropped vs e023 (L4-vs-L4 comparison pending profile run of v021 at N16 on L4). Zero local loads/stores (no spills). Autotuner picked NB=4. ncu reports 255 regs/thread (HW allocation with maxnreg=None); profile_driver step1 reported n_regs=76 (compiler "used" count from an arbitrary autotuned cache entry — bug fixed in profile_driver.py).
 
 ### Verdict: ACCEPTED via G3(a)
 Geomean improvement +9.2% (0.914x → 0.998x) far exceeds 2% noise band. New L4 best. Near parity with CUDA.

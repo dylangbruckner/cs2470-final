@@ -235,14 +235,19 @@ def main():
                 config_data[name] = config_to_dict(best)
                 print(f"SELECTED_CONFIG: kernel={name} {best}")
 
-            # Print regs/spills
-            regs_info = get_kernel_regs_spills(impl_mod)
-            for kname, info in regs_info.items():
-                print(f"KERNEL_REGS: kernel={kname} n_regs={info['n_regs']} n_spills={info['n_spills']}")
-
             with open(args.emit_config, 'w') as f:
                 json.dump(config_data, f, indent=2)
             print(f"Wrote config to {args.emit_config}")
+
+            # Pin selected config and re-run once so n_regs comes from the
+            # selected config, not an arbitrary autotuned variant in the cache
+            pin_autotuners(impl_mod, config_data)
+            fn(*inputs)
+            torch.cuda.synchronize()
+
+            regs_info = get_kernel_regs_spills(impl_mod)
+            for kname, info in regs_info.items():
+                print(f"KERNEL_REGS: kernel={kname} n_regs={info['n_regs']} n_spills={info['n_spills']}")
         else:
             print("SELECTED_CONFIG: cuda (no Triton autotuning)")
 
@@ -258,12 +263,20 @@ def main():
 
         if impl_mod is not None:
             autotuners = find_autotuners(impl_mod)
+            config_data = {}
             for name, autotuner in autotuners:
                 best = getattr(autotuner, 'best_config', None)
                 if best is None:
                     print(f"SKIPPED: {name} (not called for this shape)")
                     continue
+                config_data[name] = config_to_dict(best)
                 print(f"SELECTED_CONFIG: kernel={name} {best}")
+
+            # Pin selected config and re-run once so n_regs comes from the
+            # selected config, not an arbitrary autotuned variant in the cache
+            pin_autotuners(impl_mod, config_data)
+            fn(*inputs)
+            torch.cuda.synchronize()
 
             regs_info = get_kernel_regs_spills(impl_mod)
             for kname, info in regs_info.items():
