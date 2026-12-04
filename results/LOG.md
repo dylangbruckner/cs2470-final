@@ -901,3 +901,48 @@ Geomean within noise. N=128 improvement real but insufficient for overall accept
 
 ### Lesson
 Targeted EVEN_N (NB>=32 only) successfully eliminates N=16 regressions from e018 while preserving N=128 gains. But EVEN_N=1 only benefits shapes where NB==BLOCK_N (the v007 fallback path), which is only N=128 among current shapes. N=32 and N=64 autotuner picks NB-blocked paths where EVEN_N=1 is unavailable. The EVEN_N constexpr changes Triton compilation even when EVEN_N=0, shifting autotuner choices (BLOCK_L=256 vs 512 on N=16). Net: EVEN_N direction exhausted after 3 attempts (e015, e018, e019). The N=128 improvement is real but cannot be harvested without also changing the NB-blocked path or the autotuner strategy. Move to other ideas: instruction attribution (Ideas #3), scan rewrite, or D-blocking.
+
+---
+
+## e020 — Scratch buffer carry (eliminate sel-matrix FSEL/SEL)
+
+**Target GPU:** NVIDIA A10G
+**Parent:** e017 (scan_v016.py)
+**Kernel:** scan_v019.py
+**Tags:** registers, layout
+
+### Evidence
+e017 ncu profile at B8_D2048_L2048_N16 (run 20261203-202623-profile-e017) shows:
+- FSEL: 3.52 inst/elem (biggest single excess vs CUDA)
+- SEL: 1.08 inst/elem
+- Total: 27.5 inst/elem vs CUDA ~17.1
+- Source: sel-matrix one-hot gather/scatter in NB-blocked carry handling
+
+### Prediction
+Replace [NB, BLOCK_N] sel-matrix with global scratch buffer (L1-resident). Each program owns BLOCK_N floats; load/store NB-slice by pointer offset.
+- FSEL: 3.52 → ~0.2, SEL: 1.08 → ~0.2
+- Thread inst/elem: 27.5 → ~23
+- 5-10% speedup on N=16 shapes
+
+### Change
+In NB-blocked path: replaced sel-matrix carry gather (sel + tl.where + tl.sum) and scatter (scatter_sel + tl.where + tl.sum + is_updated + tl.where) with scratch_ptr load and store. v007 fallback (NB==BLOCK_N) unchanged. Wrapper allocates scratch = torch.empty(B*D*BLOCK_N, fp32).
+
+### Results (run 20261203-235203-bench-e020)
+
+| Shape group | e020 geomean | vs e017 | Direction |
+|---|---|---|---|
+| N=16 (24 shapes) | ~1.00x | 0.97x | regression |
+| N=32 | 1.034x | 1.091x | +9.1% |
+| N=64 | 0.960x | 1.158x | +15.8% |
+| N=128 | 0.930x | 1.318x | +31.8% |
+| **All 28 shapes** | **1.007x** | **0.979x** | **-2.1% regression** |
+
+Worst: B1_D2048_L512_N16 = 0.866x (was 0.933x, -7.1%)
+B1 N=16 shapes regressed 7-17% (B1_D1536_L2048: -14%, B1_D1536_L8192: -17%).
+N>=32 shapes improved 9-32%.
+
+### Verdict: rejected
+Geomean regressed from 1.034x to 1.007x (2.6% regression). Fails G3.
+
+### Lesson
+Global scratch buffer carry trades register-based sel-matrix instructions for global memory load/store latency. The trade-off is BLOCK_N-dependent: for BLOCK_N=16 (N=16 shapes), the sel-matrix is only [4,16]=64 elements — cheap enough that the global load/store latency dominates. For BLOCK_N>=32, the sel-matrix grows quadratically (gather: [NB, BLOCK_N], scatter: [BLOCK_N, NB]) and the scratch buffer wins convincingly. The fix must be conditional: use scratch only when BLOCK_N >= some threshold, keeping sel-matrix for small BLOCK_N. Alternatively, the FSEL/SEL instructions for N=16 may not be the binding bottleneck (selected stall only 33.7%, not 100%) — instruction count reduction may not translate to proportional time reduction at current occupancy.
