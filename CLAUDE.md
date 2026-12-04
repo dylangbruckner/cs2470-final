@@ -18,10 +18,12 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
 13. NEVER kill processes inside the worker allocation by PID or pattern. This has terminated 3 Slurm jobs. The only ways to stop a worker are: the STOP file (scripts/stop_worker.sh) or scancel by explicit human request.
 
 ## Ideas queue (updated after e006 + CUDA instruction comparison)
-Facts: N-inner restructuring was tried twice (e008 NB=1, e009 NB∈{1,2,4}), but neither included the NB = BLOCK_N fallback to v007 or compile-time (static_range) carry handling — item 0 is the one sanctioned retry, with those fixes. After item 0, don't try N-inner again.
-Autotune rule: a new kernel's config set must be a superset of its parent's configs (add, never drop), so the autotuner can always fall back to the parent's behavior on every shape. num_stages > 1 doesn't help this kernel (e010).
-Zero spills at 255 regs in all profiled configs. N=128 gap is instruction count (v012 27.0 vs cuda 16.1 inst/elem; bench 12894 vs 9023 us), not spills or DRAM. v012 ALU pipe (int/compare/select) 44% vs cuda ~21–27%
-- Autotune stability is settled (e013, run twice from a cold cache: configs and per-shape speedups agree within ~1.3%). Do not spend iterations on stability or measurement-only experiments. If one is ever needed, its verdict is "info" and it never touches the leaderboard or triggers the referee.
+- profile.sh pins the config chosen without ncu. B1_D2048_L512_N16 is a true tie (NB=4/BL=512 vs NB=16/BL=64, both 61.4 us).
+- Autotune stability is settled (e013). No stability or measurement-only experiments; if one is ever needed, its verdict is "info" and it never touches the leaderboard.
+- Zero spills at 255 regs in every profiled config.
+- Instruction gap, thread inst/elem at B8 L2048: v012 27.6 (N16) / 25.0 (N128) vs CUDA 17.1 / 14.3. Excess: FSEL +3.3, FMUL +2.5, FFMA +2.1, SHFL +1.4, SEL +1.1, FADD +1.0. MUFU is equal. SHF ~2.2 is likely the bf16 unpack of B/C (CUDA does the same with PRMT ~2.2): not a target.
+- Small shapes are host-bound. bench's event timing includes the Python wrapper. v012 wrapper ~103 us CPU/call vs CUDA ~73. The kernel-only gap at B1_L512 is ~13%.
+- Honesty rules: the wrapper allocates a fresh output every call and accepts any contiguous input. No CUDA graphs. No caching keyed on data_ptr or tensor identity. The final report shows kernel-only times next to bench times.
 0a. ~~Autotune stability check~~ — done by human: v007 and v012 each reproduce within ~1% across two runs (compare_runs: e007 vs 124356-referee, e012 vs 173800-referee). The e012 profile mismatch was a profiler bug (captured an autotune trial launch); fixed via scripts/profile_driver.py + NVTX. Trust profiles only from after that fix.
 - profile.sh pins the config chosen without ncu (ncu can flip autotuning on small shapes). Always state profiled config vs bench config.
 - v012 on B8 N=16 runs out of issue slots: 255 regs, 16% occupancy, top stall = selected. Instructions removed = time saved. CUDA 19 inst/elem, v012 29.4.
@@ -35,11 +37,26 @@ Zero spills at 255 regs in all profiled configs. N=128 gap is instruction count 
    - Report the NB/BLOCK_L/num_warps the autotuner picked per shape, plus thread instructions/element for B1_D2048_L512_N16 and B8_D2048_L8192_N16.
    - Success: geomean beyond noise over e007, no shape regressing beyond its band. If it fails, write a full LOG.md entry with the profile and drop the N-inner direction for good.
    Tags: dstate, autotune, registers
-1. Targeted config superset (cheap). All v012 configs, plus: for N>=64, NB-blocked NB in {8,16,32} x BLOCK_L in {64,128,256}, and fallback BLOCK_L in {32,64}. For small grids (B*D < ~1280), num_warps in {2,4} variants and lower-register configs. Use prune_configs_by on N and B*D so each shape benches <= ~12 configs. The autotune key must include N, L and B (or B*D). G4: profile N=128 and B1_D2048_L512 with pinned configs and check n_spills.
-2. exp2 trim. Precompute A*log2(e) once per program and use tl.exp2(delta*A2) instead of tl.exp(delta*A). Confirm in SASS that one FMUL per element disappears. In the same pass, hoist any other per-element op that is really per-row or per-chunk. Also: a constexpr EVEN flag via @triton.heuristics (L % BLOCK_L == 0 and N % NB == 0) that drops all masks and tl.where boundary handling, with the masked path kept for uneven shapes. Check that ISETP/SEL counts drop in SASS.
-4. SKIP — small shapes are blocked pending a human update (likely Python-wrapper overhead, not the kernel). Do not add kernel launches.
-5. FMA-friendly scan combine (existing).
-6. D-blocking. B and C depend on (b,n,l), not d. If v012 maps one (b,d) row per program, each program reloads 2*N*L*dtype bytes of B/C (N=128, L=2048, fp32: 2.1 MB x 16384 programs = 34 GB of L1 requests). Check the profiles' L1 hit rate, L2->L1 bytes and LSU share first. Then add a constexpr BLOCK_D of rows per program that share each B/C tile load; BLOCK_D=1 must reproduce v012 exactly. Autotune BLOCK_D in {1,2,4}, shrinking NB/BLOCK_L to stay at <=255 regs with zero spills.
+1. Wrapper diet. Measure cpu_us and bench_us on all B1 shapes with scripts/host_overhead.py, before and after. Then:
+   - cache the selected config per (B,D,L,N,dtype) and call kernel.fn[grid](...) directly after the first autotuned call
+   - skip no-op .contiguous() calls
+   - assert contiguity and pass dims instead of 14 strides (compute strides in-kernel)
+   - keep per-shape grid and constants in a dict
+   Kernel math must not change. G2/G3 as usual; G4 = the host-overhead table. Target: v012 cpu_us <= CUDA's ~73 us.
+2. EVEN masks + exp2 trim.
+   - A constexpr EVEN flag via @triton.heuristics (L % BLOCK_L == 0 and N % NB == 0) drops all masks and tl.where boundary code; keep the masked path for uneven shapes.
+   - Precompute A*log2(e) and use tl.exp2.
+   Check that FSEL/SEL/ISETP and FMUL drop in the opcode table.
+3. Targeted config superset (cheap).
+   - All v012 configs, plus for N>=64: NB-blocked NB in {8,16,32} x BLOCK_L in {64,128,256}, and fallback BLOCK_L in {32,64}.
+   - prune_configs_by on N and B*D so each shape benches <= ~12 configs.
+4. Scan rewrite to cut SHFL (2.12/elem) and FSEL (3.52/elem).
+   - Hypothesis: each thread holds only a few contiguous L elements of the scan operand, so tl.associative_scan's cross-lane steps (shuffle + select + combine) repeat every few elements.
+   - First dump the TTGIR (compiled.asm['ttgir']) and log the scan operand's sizePerThread/threadsPerWarp.
+   - Then put a long contiguous L run in each thread, e.g. reshape the chunk to [NB, lanes, K], scan in-thread along K, scan the per-lane aggregates, and apply the prefix with one FFMA. Or move lanes onto non-scan dims.
+   - Success = SHFL+FSEL down >= 3/elem with no time regression. Keep the constexpr fallback to v012.
+5. FMA cleanup: write the combine as tl.fma(a2, b1, b2) and accumulate y with tl.fma. Check that FADD and FMUL drop.
+6. D-blocking (low priority). Each extra row skips its own B/C loads and bf16 unpack (~1-1.5 inst/elem at BLOCK_D=2) but costs registers.
 ## Environment
 - torch 2.6.0+cu124, triton 3.2.0, mamba-ssm 2.2.4
 - ncu: /usr/local/cuda-13.0/bin/ncu (always full path)
