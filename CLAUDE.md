@@ -35,7 +35,9 @@ Facts:
 - EVEN_N (e015/e018/e019) and the scratch carry (e020/e021) give real N>=32 gains (N=32 ~+10%, N=64 ~+15%, N=128 ~+32%). Any new constexpr, argument or allocation on the N=16 path shifts autotuning or launch overhead on the B1 shapes. Keep the N=16 kernel untouched; N>=32 work goes in a separate kernel.
 - e020: at N=16 the sel-matrix is not the costly part. Scratch made N=16 slower.
 - L4 (from e022): v016 seeds the L4 lineage at 0.8915x. L4 noise bands are single-node only. Small shapes have very wide bands, so on L4, G3(b) acceptance must come from shapes with tight bands (B8, large L).
-
+- e025: explicit tl.math.fma changes nothing (Triton already emits FFMA). Don't retry.
+- L4 per-shape run-to-run spread reaches ±3-4% on some N=16 shapes (e024 vs e025). G3(b) must use the per-shape bands in results/baselines/NVIDIA_L4/, not a flat 2% (ADR-017).
+- e024 profile (L4, B8_D2048_L2048_N16): 23.8 inst/elem, 255 regs, 16.5% occupancy, top stall = selected. Remaining excess vs CUDA: FMUL, FFMA, SHFL 2.12, FSEL 1.52, FADD 1.25.
 Done: 0a (stability, human), 0 (NB-blocking retry = e012).
 
 Ideas, in order:
@@ -50,7 +52,7 @@ Ideas, in order:
    - Hypothesis to test: the L4 (72 W) throttles under sustained load, and the kernel with more instructions per element loses more.
    - Also confirm whether BASELINE.md's within_CV is the CV of the 5 trial medians (the correct definition, ADR-010) or the CV over reps. If it's over reps, recompute the L4 noise bands.
 2. Instruction attribution at N=16. On the leaderboard kernel at B8_D2048_L2048_N16, report executed FSEL, SEL, SHFL, FMUL, FFMA and FADD per element for each source line. Then fix the biggest source. One experiment.
-3. tl.fma in the combine and the y accumulation.
+3. maxnreg sweep (config-only, strict superset). For the small-N kernel's BL=512 configs, add variants with maxnreg in {128, 168} (Triton Config maxnreg). Reject any variant with n_spills > 0 (check with profile_driver). Hypothesis: occupancy goes from 16.5% to ~25% while keeping BL=512's instruction savings. Large-N kernel untouched.
 4. Wrapper launch path, only if host_overhead.py shows the leaderboard kernel's pre-launch overhead
 
 If pre-launch is still above CUDA's ~55 us after the basics, skip Triton's per-call argument processing: cache the CompiledKernel per shape after the first call and launch it directly (compiled[grid](*runtime_args)), with the original kernel.fn path kept as a fallback. Re-run check.py on every shape after this change.
