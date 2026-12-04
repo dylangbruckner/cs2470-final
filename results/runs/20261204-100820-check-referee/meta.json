@@ -1,0 +1,9 @@
+{
+  "run_id": "20261204-100820-check-referee",
+  "kind": "check",
+  "exp_id": "referee",
+  "cmd": "python -u harness/check.py --best",
+  "git_sha": "6a486472155c99e5ef01a50a32bfd4cdeb08bae6",
+  "dirty": true,
+  "submit_time": "2026-12-04T10:08:35-05:00"
+}
