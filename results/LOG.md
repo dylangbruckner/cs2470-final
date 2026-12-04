@@ -1253,7 +1253,7 @@ Explicit `tl.math.fma` does not help: Triton compiler already fuses `a*b+c` into
 
 ### Evidence
 e024 profile on L4 at B8_D2048_L2048_N16 (run 20261204-095957-profile-e024):
-- Kernel uses 76 registers (n_regs=76, 0 spills) but ncu reports 255 regs/thread
+- ncu reports 255 regs/thread allocated (0 spills)
 - Theoretical occupancy: 16.67% (8 blocks/SM, capped by 255 register request)
 - With 128 regs: would allow 16 blocks/SM → 33.3% occupancy
 - Stall profile: selected 34.4%, not_selected 17.5%, wait 15.8%, short_scoreboard 12.0%
@@ -1280,7 +1280,7 @@ Added `maxnreg=128` variant of every config in `_configs_small()`, doubling the 
 ### Verdict: REJECTED
 
 ### Lesson
-maxnreg=128 register cap regressed 0.9% despite kernel using only 76 registers. The doubled config set let the autotuner pick maxnreg=128 variants that changed the register allocator's codegen, hurting more shapes than the occupancy gain helped. The kernel is issue-bound (top stall = "selected" at 34%), not latency-bound; higher occupancy adds scheduling contention without improving instruction throughput. Register capping is counterproductive for issue-limited single-warp kernels on L4.
+maxnreg=128 register cap regressed 0.9%. The doubled config set let the autotuner pick maxnreg=128 variants that changed the register allocator's codegen, hurting more shapes than the occupancy gain helped. The kernel is issue-bound (top stall = "selected" at 34%), not latency-bound; higher occupancy adds scheduling contention without improving instruction throughput. Register capping is counterproductive for issue-limited single-warp kernels on L4.
 
 ---
 
@@ -1309,28 +1309,42 @@ N>=32 shapes: +10-30% (scratch carry + EVEN_N, matching L4 gains). N=16 shapes: 
 
 **G3 acceptance: G3(a)** — geomean improvement +3.7% (1.032x → 1.070x) exceeds 2% noise band.
 
-#### Per-shape comparison (e024-a10g vs e017):
+#### Per-shape comparison (e024-a10g vs e017, all 27 shapes):
 
-| Shape | e017 | e024-a10g | Delta | vs CUDA |
-|-------|------|-----------|-------|---------|
-| B1_D1536_L512_N16 | 0.990x | 0.970x | -2.1% | noise |
-| B1_D1536_L2048_N16 | 1.025x | 0.956x | -6.7% | regressed |
-| B1_D1536_L8192_N16 | 1.000x | 0.996x | -12.4% | regressed |
-| B1_D2048_L512_N16 | 0.916x | 0.911x | -0.5% | noise |
-| B1_D2048_L2048_N16 | 1.011x | 1.019x | +0.8% | noise |
-| B1_D2048_L8192_N16 | 1.077x | 1.092x | +1.4% | noise |
-| B8_D1536_L512_N16 | 1.045x | 1.118x | +7.0% | IMPROVED |
-| B8_D2048_L512_N16 | 0.954x | 1.001x | +5.0% | IMPROVED |
-| B8_D2048_L2048_N32 | 0.942x | 1.224x | +29.9% | IMPROVED |
-| B8_D2048_L2048_N64 | 0.830x | 1.141x | +37.6% | IMPROVED |
-| B8_D2048_L2048_N128 | 0.706x | 1.110x | +57.3% | IMPROVED |
-| B8_D4096_L512_N16 | 1.047x | 1.130x | +7.9% | IMPROVED |
-| B8_D5120_L512_N16 | 0.875x | 0.972x | +11.2% | IMPROVED |
+| Shape | e017 vs CUDA | e024-a10g vs CUDA | Delta vs e017 | Band |
+|-------|-------------|-------------------|---------------|------|
+| B1_D1536_L512_N16 | 0.9895x | 0.9701x | -2.0% | noise |
+| B1_D1536_L2048_N16 | 1.0245x | 0.9563x | -6.7% | REGRESSED |
+| B1_D1536_L8192_N16 | 1.1367x | 0.9957x | -12.4% | REGRESSED |
+| B1_D2048_L512_N16 | 0.9158x | 0.9107x | -0.6% | noise |
+| B1_D2048_L2048_N16 | 1.0114x | 1.0191x | +0.8% | noise |
+| B1_D2048_L8192_N16 | 1.0904x | 1.0919x | +0.1% | noise |
+| B1_D4096_L512_N16 | 1.0400x | 1.0404x | +0.0% | noise |
+| B1_D4096_L2048_N16 | 1.1116x | 1.0732x | -3.5% | REGRESSED |
+| B1_D4096_L8192_N16 | 1.1806x | 1.0963x | -7.1% | REGRESSED |
+| B1_D5120_L512_N16 | 1.0003x | 1.0181x | +1.8% | noise |
+| B1_D5120_L2048_N16 | 1.1562x | 1.1257x | -2.6% | REGRESSED |
+| B1_D5120_L8192_N16 | 1.1886x | 1.1250x | -5.4% | REGRESSED |
+| B8_D1536_L512_N16 | 1.0452x | 1.1182x | +7.0% | IMPROVED |
+| B8_D1536_L2048_N16 | 1.1180x | 1.1129x | -0.5% | noise |
+| B8_D1536_L8192_N16 | 1.1100x | 1.1465x | +3.3% | IMPROVED |
+| B8_D2048_L512_N16 | 0.9539x | 1.0014x | +5.0% | IMPROVED |
+| B8_D2048_L2048_N16 | 1.0890x | 1.0804x | -0.8% | noise |
+| B8_D2048_L2048_N32 | 0.9422x | 1.2236x | +29.9% | IMPROVED |
+| B8_D2048_L2048_N64 | 0.8295x | 1.1414x | +37.6% | IMPROVED |
+| B8_D2048_L2048_N128 | 0.7056x | 1.1098x | +57.3% | IMPROVED |
+| B8_D2048_L8192_N16 | 1.1241x | 1.1128x | -1.0% | noise |
+| B8_D4096_L512_N16 | 1.0468x | 1.1295x | +7.9% | IMPROVED |
+| B8_D4096_L2048_N16 | 1.0791x | 1.0858x | +0.6% | noise |
+| B8_D4096_L8192_N16 | 1.1026x | 1.1341x | +2.9% | IMPROVED |
+| B8_D5120_L512_N16 | 0.8746x | 0.9724x | +11.2% | IMPROVED |
+| B8_D5120_L2048_N16 | 1.0509x | 1.0554x | +0.4% | noise |
+| B8_D5120_L8192_N16 | 1.1127x | 1.0996x | -1.2% | noise |
 
-**Geomean: 1.070x** (27 shapes). **Referee: 1.069x.** 22/27 above 1.0x.
+**Geomean: 1.0697x** (27 shapes). **Referee: 1.0691x.** 22/27 above 1.0x.
 Worst: B1_D2048_L512_N16 at 0.911x. Best: B8_D2048_L2048_N32 at 1.224x.
 
-6 shapes regress beyond 2% noise (all B1 L>=2048 N=16). 9 shapes improve beyond 2% noise. All N>=32 shapes improve dramatically (+30-57%).
+6 shapes regress beyond 2% noise band (B1_D1536_L2048 -6.7%, B1_D1536_L8192 -12.4%, B1_D4096_L2048 -3.5%, B1_D4096_L8192 -7.1%, B1_D5120_L2048 -2.6%, B1_D5120_L8192 -5.4%). 9 shapes improve beyond 2% noise. All N>=32 shapes improve dramatically (+30-57%).
 
 ### Verdict: ACCEPTED via G3(a) — NEW A10G BEST
 
