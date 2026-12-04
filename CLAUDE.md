@@ -29,6 +29,9 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
 - v012 on B8 N=16 runs out of issue slots: 255 regs, 16% occupancy, top stall = selected. Instructions removed = time saved. CUDA 19 inst/elem, v012 29.4.
 - At N=128 v012 picks the v007 fallback (NB=128, BLOCK_L=16, 255 regs), not the NB-blocked path.
 - num_warps=1 occupancy: 255 regs -> 8 blocks/SM -> 640 resident programs; 128 regs -> 1280. B1_D2048 = 2048 programs = 3.2 waves at 255 regs.
+- e015: EVEN_N/EVEN_L constexpr flags: N=128 +37%, N=64 +14%, N=32 +8%, B8_D4096/D5120_L512_N16 +14-15%, but B1_*_L8192_N16 -7 to -10%. Net geomean flat.
+- e014: extra NB configs don't help N=128. The NB-blocked path's sel-matrix carry gather/scatter costs more as BLOCK_N/NB grows.
+- Hand-hoisting arithmetic (e006, e016) never helps; Triton already eliminates the common subexpressions. Don't retry. (tl.fma in the scan combine is still untested.)
 0. **(Next) Retry NB-blocking, built so it cannot regress below v007.** e009 tested only NB ∈ {1,2,4} (no NB = BLOCK_N fallback), used runtime one-hot gather/scatter for carries (sel matrices + several tl.sum per N-block per chunk), and only num_warps=1. Rules for this retry:
    - Start from a copy of scan_v007.py. Add NB as a constexpr; when NB == BLOCK_N, use a constexpr branch whose code is v007's exactly (same carry handling, no folding).
    - For NB < BLOCK_N: loop over N-blocks with `tl.static_range(0, BLOCK_N, NB)` so the block offset is a compile-time constant and the carry gather/update masks fold to constants. Only allow configs where BLOCK_N / NB ≤ 16 (limits unrolling/compile time).
@@ -37,26 +40,21 @@ Read PLAN.md, CLUSTER.md and results/STATE.md before every session.
    - Report the NB/BLOCK_L/num_warps the autotuner picked per shape, plus thread instructions/element for B1_D2048_L512_N16 and B8_D2048_L8192_N16.
    - Success: geomean beyond noise over e007, no shape regressing beyond its band. If it fails, write a full LOG.md entry with the profile and drop the N-inner direction for good.
    Tags: dstate, autotune, registers
-1. Wrapper diet. Measure cpu_us and bench_us on all B1 shapes with scripts/host_overhead.py, before and after. Then:
-   - cache the selected config per (B,D,L,N,dtype) and call kernel.fn[grid](...) directly after the first autotuned call
-   - skip no-op .contiguous() calls
-   - assert contiguity and pass dims instead of 14 strides (compute strides in-kernel)
-   - keep per-shape grid and constants in a dict
-   Kernel math must not change. G2/G3 as usual; G4 = the host-overhead table. Target: v012 cpu_us <= CUDA's ~73 us.
-2. EVEN masks + exp2 trim.
-   - A constexpr EVEN flag via @triton.heuristics (L % BLOCK_L == 0 and N % NB == 0) drops all masks and tl.where boundary code; keep the masked path for uneven shapes.
-   - Precompute A*log2(e) and use tl.exp2.
-   Check that FSEL/SEL/ISETP and FMUL drop in the opcode table.
-3. Targeted config superset (cheap).
-   - All v012 configs, plus for N>=64: NB-blocked NB in {8,16,32} x BLOCK_L in {64,128,256}, and fallback BLOCK_L in {32,64}.
-   - prune_configs_by on N and B*D so each shape benches <= ~12 configs.
-4. Scan rewrite to cut SHFL (2.12/elem) and FSEL (3.52/elem).
-   - Hypothesis: each thread holds only a few contiguous L elements of the scan operand, so tl.associative_scan's cross-lane steps (shuffle + select + combine) repeat every few elements.
-   - First dump the TTGIR (compiled.asm['ttgir']) and log the scan operand's sizePerThread/threadsPerWarp.
-   - Then put a long contiguous L run in each thread, e.g. reshape the chunk to [NB, lanes, K], scan in-thread along K, scan the per-lane aggregates, and apply the prefix with one FFMA. Or move lanes onto non-scan dims.
-   - Success = SHFL+FSEL down >= 3/elem with no time regression. Keep the constexpr fallback to v012.
-5. FMA cleanup: write the combine as tl.fma(a2, b1, b2) and accumulate y with tl.fma. Check that FADD and FMUL drop.
-6. D-blocking (low priority). Each extra row skips its own B/C loads and bf16 unpack (~1-1.5 inst/elem at BLOCK_D=2) but costs registers.
+1. Salvage e015: make EVEN tunable, not a heuristic.
+   - Start from v012, not v014. Put EVEN in Config kwargs as a constexpr.
+   - Every v012 config stays as EVEN=False, which must compile to exactly v012. Add EVEN=True variants, pruned to shapes where they are valid (L % BLOCK_L == 0, N % NB == 0 / dstate == BLOCK_N).
+   - Keep only e015's mask removal. Drop the A_LOG2E change and the A-via-sel change.
+   - If autotuning gets slow, add EVEN=True only for the configs v012 actually selects plus their neighbors.
+   - Before submitting, compute from the existing runs 20261203-171902-bench-e012 and 20261203-192125-bench-e015 the geomean you'd get by taking the faster of the two on each shape. That's the ceiling; put it in the prediction.
+2. Wrapper diet (unchanged, including the CompiledKernel fallback line).
+3. Attribute the excess instructions to source lines, then fix the biggest source. One experiment.
+   - Use the ncu source page (Triton emits line info) on the leaderboard kernel at B8_D2048_L2048_N16 and N128.
+   - Per Python line, report executed FSEL, SEL, SHFL, FMUL, FFMA and FADD per element. Put the table in the LOG entry.
+   - Suspects: sel-matrix carry gather/scatter and A slicing (e014), tl.associative_scan's cross-lane steps, the y reduction over N.
+   - If sel-matrix is the top source: keep the per-N-block carry (and A) in a small per-program scratch buffer (global, L1-resident, N floats). Load and store each NB slice by pointer offset, with no one-hot selects.
+   - If the scan is the top source: do the layout rewrite (previous item 4).
+4. tl.fma in the combine and the y accumulation, only if item 3 shows unfused FMUL+FADD pairs there.
+5. D-blocking (low priority).
 
 If pre-launch is still above CUDA's ~55 us after the basics, skip Triton's per-call argument processing: cache the CompiledKernel per shape after the first call and launch it directly (compiled[grid](*runtime_args)), with the original kernel.fn path kept as a fallback. Re-run check.py on every shape after this change.
 ## Environment
