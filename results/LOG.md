@@ -1244,3 +1244,40 @@ env_drift: False. Shapes above 1.0x: 16/28. Improved beyond 2% noise: 3. Regress
 
 ### Lesson
 Explicit `tl.math.fma` does not help: Triton compiler already fuses `a*b+c` into FFMA instructions. 3 shapes improved and 3 regressed, all consistent with autotuner variance rather than systematic change. FMA instruction selection is not a bottleneck in this kernel.
+
+## e026 — Register cap maxnreg=128 for higher occupancy
+
+**Target GPU:** NVIDIA L4  
+**Parent:** e024 (scan_v022.py)  
+**Kernel:** scan_v024.py  
+
+### Evidence
+e024 profile on L4 at B8_D2048_L2048_N16 (run 20261204-095957-profile-e024):
+- Kernel uses 76 registers (n_regs=76, 0 spills) but ncu reports 255 regs/thread
+- Theoretical occupancy: 16.67% (8 blocks/SM, capped by 255 register request)
+- With 128 regs: would allow 16 blocks/SM → 33.3% occupancy
+- Stall profile: selected 34.4%, not_selected 17.5%, wait 15.8%, short_scoreboard 12.0%
+- Wait + short_scoreboard = 28% potentially hideable with more resident blocks
+
+### Prediction
+N=16 shapes improve 3-8% from better latency hiding. Occupancy 16.67% → 25-33%. Autotuner picks maxnreg=128 where it helps, falls back to maxnreg=None where it hurts.
+
+### Change
+Added `maxnreg=128` variant of every config in `_configs_small()`, doubling the config set. The autotuner chooses between maxnreg=None (original) and maxnreg=128 (new) per shape. Wrapper updated to cache and pass maxnreg on the fast path.
+
+### Results (run 20261204-112915-bench-e026)
+
+| Metric | e024 (best) | e026 | Delta |
+|--------|------------|------|-------|
+| Geomean vs CUDA | 0.998x | 0.989x | -0.9% |
+| Shapes above 1.0x | 16/28 | 14/28 | -2 |
+| Worst shape | B1_D1536_L512_N16 0.818x | B1_D1536_L8192_N16 0.813x | |
+
+### G3 Verdict
+- (a) Geomean -0.9% vs best — regression. FAIL.
+- (b) Not Pareto — multiple regressions. FAIL.
+
+### Verdict: REJECTED
+
+### Lesson
+maxnreg=128 register cap regressed 0.9% despite kernel using only 76 registers. The doubled config set let the autotuner pick maxnreg=128 variants that changed the register allocator's codegen, hurting more shapes than the occupancy gain helped. The kernel is issue-bound (top stall = "selected" at 34%), not latency-bound; higher occupancy adds scheduling contention without improving instruction throughput. Register capping is counterproductive for issue-limited single-warp kernels on L4.

@@ -21,12 +21,13 @@ Phase C: Triton kernel development. Harness locked.
 - 16 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-None (e025 complete)
+None (e026 complete)
 
 ## In-Flight Runs
 None
 
 ## Last Completed
+- e026: REJECTED. Register cap maxnreg=128 for higher occupancy. Geomean 0.989x (-0.9% vs best). 14/28 above 1.0x (was 16). Higher occupancy did not help; autotuner picked worse configs with register pressure change.
 - e025: REJECTED. Explicit tl.math.fma in combine/carry/y_acc. Geomean 1.001x (+0.17% over best, within noise). 3 improved, 3 regressed. Compiler already fuses a*b+c.
 - e024: ACCEPTED via G3(a). EVEN_N constexpr for small-N kernel. Geomean 0.998x (+9.2% over e023). N=16 +10.5%. 16/28 shapes above 1.0x. New L4 best, near CUDA parity.
 - e023: ACCEPTED via G3(a). Split kernel by dstate (EVEN_N + scratch carry for N>=32). Geomean 0.914x (+2.5% over seed). N=128 +52.5%, N=64 +24.5%, N=32 +21.9%.
@@ -53,7 +54,7 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-e025 rejected (tl.fma no effect). Port tasks (e023, e024 to A10G) pending A10G worker. L4 Ideas: #4 (wrapper launch path) or #1b (L4 diagnosis) or #2 (instruction attribution).
+e026 rejected (maxnreg=128 regressed). Port tasks (e023, e024 to A10G) pending A10G worker. L4 Ideas: #4 (wrapper launch path) or #1b (L4 diagnosis) or #2 (instruction attribution). Register capping not viable — higher occupancy hurts this issue-bound kernel.
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.
