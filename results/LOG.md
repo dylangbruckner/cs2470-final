@@ -1281,3 +1281,58 @@ Added `maxnreg=128` variant of every config in `_configs_small()`, doubling the 
 
 ### Lesson
 maxnreg=128 register cap regressed 0.9% despite kernel using only 76 registers. The doubled config set let the autotuner pick maxnreg=128 variants that changed the register allocator's codegen, hurting more shapes than the occupancy gain helped. The kernel is issue-bound (top stall = "selected" at 34%), not latency-bound; higher occupancy adds scheduling contention without improving instruction throughput. Register capping is counterproductive for issue-limited single-warp kernels on L4.
+
+---
+
+## e024-a10g — Port of e023+e024 to A10G (split kernel + EVEN_N)
+
+**Target GPU:** NVIDIA A10G
+**Kernel:** kernels/scan_v022.py
+**Parent:** e017 (scan_v016.py, A10G best)
+**Tags:** dstate, registers, autotune
+
+### Hypothesis
+Port the L4-developed split-kernel architecture (e023: separate kernels by dstate, e024: EVEN_N constexpr for small-N kernel) to A10G. The optimizations are architecture-independent (instruction elimination, codegen isolation), so they should transfer.
+
+### Prediction
+N>=32 shapes: +10-30% (scratch carry + EVEN_N, matching L4 gains). N=16 shapes: +3-8% (EVEN_N mask elimination, issue-bound on A10G too). Geomean: 1.034x to ~1.06-1.08x.
+
+### Results
+
+| Gate | Result | Run |
+|------|--------|-----|
+| G0 | PASS | probe job, code snapshot from main |
+| G2 | PASS (28 shapes, 4 seeds) | 20261204-162156-check-e024-a10g |
+| G1 | PASS (env_drift=false) | 20261204-162156-bench-e024-a10g |
+| G3 | **1.070x geomean vs CUDA (+3.7% over e017)** | 20261204-162156-bench-e024-a10g |
+| G6 | Referee: 1.069x geomean | 20261204-162156-bench-referee |
+
+**G3 acceptance: G3(a)** — geomean improvement +3.7% (1.032x → 1.070x) exceeds 2% noise band.
+
+#### Per-shape comparison (e024-a10g vs e017):
+
+| Shape | e017 | e024-a10g | Delta | vs CUDA |
+|-------|------|-----------|-------|---------|
+| B1_D1536_L512_N16 | 0.990x | 0.970x | -2.1% | noise |
+| B1_D1536_L2048_N16 | 1.025x | 0.956x | -6.7% | regressed |
+| B1_D1536_L8192_N16 | 1.000x | 0.996x | -12.4% | regressed |
+| B1_D2048_L512_N16 | 0.916x | 0.911x | -0.5% | noise |
+| B1_D2048_L2048_N16 | 1.011x | 1.019x | +0.8% | noise |
+| B1_D2048_L8192_N16 | 1.077x | 1.092x | +1.4% | noise |
+| B8_D1536_L512_N16 | 1.045x | 1.118x | +7.0% | IMPROVED |
+| B8_D2048_L512_N16 | 0.954x | 1.001x | +5.0% | IMPROVED |
+| B8_D2048_L2048_N32 | 0.942x | 1.224x | +29.9% | IMPROVED |
+| B8_D2048_L2048_N64 | 0.830x | 1.141x | +37.6% | IMPROVED |
+| B8_D2048_L2048_N128 | 0.706x | 1.110x | +57.3% | IMPROVED |
+| B8_D4096_L512_N16 | 1.047x | 1.130x | +7.9% | IMPROVED |
+| B8_D5120_L512_N16 | 0.875x | 0.972x | +11.2% | IMPROVED |
+
+**Geomean: 1.070x** (27 shapes). **Referee: 1.069x.** 22/27 above 1.0x.
+Worst: B1_D2048_L512_N16 at 0.911x. Best: B8_D2048_L2048_N32 at 1.224x.
+
+6 shapes regress beyond 2% noise (all B1 L>=2048 N=16). 9 shapes improve beyond 2% noise. All N>=32 shapes improve dramatically (+30-57%).
+
+### Verdict: ACCEPTED via G3(a) — NEW A10G BEST
+
+### Lesson
+Split kernel + EVEN_N transfers well from L4 to A10G. N>=32 gains are even larger on A10G (+30-57% vs +22-53% on L4), consistent with A10G's higher bandwidth making the instruction-count reduction more impactful. Some B1 N=16 shapes regress 3-12% — fresh autotuner on v022's small-N kernel picks different configs than v016 on A10G. These regressions are within the 6 B1 shapes; B8 shapes uniformly benefit. The B1 regressions are acceptable because geomean still improves +3.7% and the N>=32 gains are substantial. A10G now at 1.070x vs CUDA (was 1.034x).

@@ -1,0 +1,11 @@
+GPU: NVIDIA L4
+Measured bandwidth: 229.8 GB/s
+Shapes: 28
+  kernels/scan_v022.py B=1 D=1536 L=512 N=16... 109.6 us (58.7 GB/s, 0.818x vs CUDA)
+  kernels/scan_v022.py B=8 D=1536 L=512 N=16... 496.1 us (102.2 GB/s, 0.856x vs CUDA)
+  kernels/scan_v022.py B=1 D=1536 L=2048 N=16... 261.1 us (97.3 GB/s, 0.977x vs CUDA)
+  kernels/scan_v022.py B=8 D=1536 L=2048 N=16... 1878.5 us (107.8 GB/s, 1.057x vs CUDA)
+  kernels/scan_v022.py B=1 D=1536 L=8192 N=16... 1089.0 us (93.0 GB/s, 0.820x vs CUDA)
+  kernels/scan_v022.py B=8 D=1536 L=8192 N=16... 7335.9 us (110.4 GB/s, 1.090x vs CUDA)
+  kernels/scan_v022.py B=1 D=2048 L=512 N=16... 114.7 us (74.6 GB/s, 0.884x vs CUDA)
+  kernels/scan_v022.py B=8 D=2048 L=512 N=16... 

@@ -1,0 +1,9 @@
+{
+  "run_id": "20261204-114620-profile-e027",
+  "kind": "profile",
+  "exp_id": "e027",
+  "cmd": "bash scripts/profile.sh cuda B8_D2048_L2048_N128 cuda_l4_n128",
+  "git_sha": "ea4c0d9a60067cb741e6deff11af4c4691dbf47e",
+  "dirty": true,
+  "submit_time": "2026-12-04T11:46:34-05:00"
+}

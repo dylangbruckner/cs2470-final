@@ -1,0 +1,1 @@
+bash -c "nvidia-smi dmon -s pcut -d 1 > \$RUN_DIR/smi_dmon.csv 2>&1 & SMI_PID=\$!; python -u harness/bench.py --impl kernels/scan_v022.py --kind bench --exp e027; kill \$SMI_PID 2>/dev/null; nvidia-smi -q -d POWER,CLOCK > \$RUN_DIR/smi_snapshot.txt 2>&1; echo DONE_SMI"

@@ -8,11 +8,11 @@ Phase C: Triton kernel development. Harness locked.
 - sbatch runs `exec bash worker.sh`; successor auto-chains via sbatch
 
 ## Current Best (NVIDIA A10G)
-- e017, scan_v016.py, 1.034x geomean vs CUDA (1.090x over e012, 7.02x over v000)
-- run_id: 20261203-201935-bench-e017
-- Worst shape B8_D2048_L2048_N128 at 0.706x; best B1_D5120_L8192_N16 at 1.189x
-- 21 of 28 shapes exceed 1.0x vs CUDA
-- First time geomean exceeds 1.0x vs CUDA
+- e024-a10g, scan_v022.py, 1.070x geomean vs CUDA (+3.7% over e017, 1.035x over e017)
+- run_id: 20261204-162156-bench-e024-a10g
+- Worst shape B1_D2048_L512_N16 at 0.911x; best B8_D2048_L2048_N32 at 1.224x
+- 22 of 27 shapes exceed 1.0x vs CUDA
+- N>=32 shapes all above 1.0x (N128: 1.110x, was 0.706x)
 
 ## Current Best (NVIDIA L4)
 - e024, scan_v022.py, 0.998x geomean vs CUDA (1.092x over e023, near CUDA parity)
@@ -21,17 +21,17 @@ Phase C: Triton kernel development. Harness locked.
 - 16 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-None (e026 complete)
+e027: L4 diagnosis (info). Profiling v022 and CUDA at B8_D2048_L2048_N16 and N128 on L4. nvidia-smi thermal sampling. within_CV check.
 
 ## In-Flight Runs
 None
 
 ## Last Completed
+- e024-a10g: ACCEPTED via G3(a). Port of e023+e024 to A10G. Geomean 1.070x (+3.7% over e017). N>=32 +30-57%. 22/27 above 1.0x. New A10G best. Referee: 1.069x.
 - e026: REJECTED. Register cap maxnreg=128 for higher occupancy. Geomean 0.989x (-0.9% vs best). 14/28 above 1.0x (was 16). Higher occupancy did not help; autotuner picked worse configs with register pressure change.
 - e025: REJECTED. Explicit tl.math.fma in combine/carry/y_acc. Geomean 1.001x (+0.17% over best, within noise). 3 improved, 3 regressed. Compiler already fuses a*b+c.
 - e024: ACCEPTED via G3(a). EVEN_N constexpr for small-N kernel. Geomean 0.998x (+9.2% over e023). N=16 +10.5%. 16/28 shapes above 1.0x. New L4 best, near CUDA parity.
 - e023: ACCEPTED via G3(a). Split kernel by dstate (EVEN_N + scratch carry for N>=32). Geomean 0.914x (+2.5% over seed). N=128 +52.5%, N=64 +24.5%, N=32 +21.9%.
-- e022: SEEDED. L4 lineage seeded from v016 (e017). Geomean 0.891x vs CUDA. All 5 candidates correct. ADR-020.
 
 ## Baseline Summary (NVIDIA A10G)
 - Measured bandwidth: 474.5 GB/s (spec 600)
@@ -54,7 +54,7 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-e026 rejected (maxnreg=128 regressed). Port tasks (e023, e024 to A10G) pending A10G worker. L4 Ideas: #4 (wrapper launch path) or #1b (L4 diagnosis) or #2 (instruction attribution). Register capping not viable — higher occupancy hurts this issue-bound kernel.
+e024-a10g accepted (A10G best 1.070x). A10G port complete. L4 work continues: e027 (L4 diagnosis) in progress, then Ideas #2 (instruction attribution) or #4 (wrapper launch path).
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.

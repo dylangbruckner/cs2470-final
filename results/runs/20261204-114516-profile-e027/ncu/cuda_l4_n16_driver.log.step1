@@ -1,0 +1,5 @@
+GPU: NVIDIA L4
+Shape: B=8 D=2048 L=2048 N=16
+Phase 1: warmup + autotuning (10 calls)...
+SELECTED_CONFIG: cuda (no Triton autotuning)
+emit-config: done (no NVTX call)
