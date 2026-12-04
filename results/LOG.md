@@ -1069,3 +1069,53 @@ v016 is the fastest correct candidate on L4 at 0.891x geomean vs CUDA. L4 lineag
 
 ### Lesson
 v016 is the right seed. The 14% gap to A10G performance suggests L4-specific autotuning or architecture-specific optimizations may help.
+
+---
+
+## e023 — Split kernel by dstate (EVEN_N + scratch carry for N>=32)
+
+**Target GPU:** NVIDIA L4
+**Parent:** e022 (v016, L4 seed)
+**Kernel:** scan_v021.py
+**Ideas queue:** #1 (split kernel by dstate)
+
+### Evidence
+Prior experiments e015/e018/e019 showed EVEN_N (no n_mask) helps N>=32 dramatically (+24-37% at N=128) but shifts autotuning on N=16 shapes. e020/e021 showed scratch carry helps N>=32 (+10-32%) but adds overhead to N=16 (extra arg, allocation). Both failed because they modified the single kernel.
+
+### Prediction
+Two separate @triton.jit kernels: v016-identical for dstate<32, new kernel with EVEN_N + scratch carry for dstate>=32. Zero interference with N=16 path. Expected: N=16 unchanged, N=32 ~+10%, N=64 ~+15%, N=128 ~+32%, geomean ~+1.8%.
+
+### Change
+- `_selective_scan_fwd_small`: byte-identical to v016 kernel, handles dstate < 32
+- `_selective_scan_fwd_large_n`: EVEN_N (no n_mask anywhere since dstate==BLOCK_N) + scratch-buffer carry (no sel-matrix) for dstate >= 32 (power of 2)
+- Wrapper dispatches on `dstate >= 32 and (dstate & (dstate-1)) == 0`
+- Also fixed scripts/profile_driver.py to handle multiple autotuners where only one is called per shape
+
+### Results
+
+| Shape | Seed (v016) | e023 (v021) | Delta | Verdict |
+|-------|-------------|-------------|-------|---------|
+| B8_D2048_L2048_N32 | 0.895x | **1.091x** | +21.9% | IMPROVED |
+| B8_D2048_L2048_N64 | 0.836x | **1.041x** | +24.5% | IMPROVED |
+| B8_D2048_L2048_N128 | 0.674x | **1.028x** | +52.5% | IMPROVED |
+| N=16 shapes (25 total) | various | various | -5.4% to +4.6% | mostly noise |
+
+run_id: 20261204-085349-bench-e023, env_drift: False
+
+**Geomean: 0.9141x** vs seed 0.8915x = **+2.53%** (exceeds 2% noise band)
+Shapes above 1.0x: 5/28 (up from 3/28)
+
+### G4 Profile (B8_D2048_L2048_N128)
+run_id: 20261204-090815-profile-e023
+- Config: NB=8, BLOCK_L=512, num_warps=1
+- 128 regs, 0 spills, 16.56% occupancy
+- Thread inst/elem: 21.0 (vs ~27.5 for v016 sel-matrix at N=128)
+- FSEL: 1.26 (vs ~3.52), SEL: 0.00 (vs ~1.08) — mechanism confirmed
+- SM: 73.47%, Memory SOL: 66.03%
+- L1 hit: 74.78%, L2 hit: 95.76% (scratch carry through L1 working)
+
+### Verdict: ACCEPTED via G3(a)
+Geomean improvement +2.53% exceeds 2% global noise band. New L4 best.
+
+### Lesson
+Splitting kernel by dstate eliminates the fundamental conflict of prior attempts: N>=32 optimizations (EVEN_N, scratch carry) no longer interfere with N=16 codegen. N=128 improved +52.5% (0.674x to 1.028x, now above CUDA). Some N=16 shapes show small autotuner variance (fresh function object = fresh autotune) but net geomean improves. Port to A10G queued.

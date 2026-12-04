@@ -1,0 +1,82 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index dda1265..429e8f3 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -34,6 +34,7 @@ Facts:
+ - e014: extra NB configs don't help N=128.
+ - EVEN_N (e015/e018/e019) and the scratch carry (e020/e021) give real N>=32 gains (N=32 ~+10%, N=64 ~+15%, N=128 ~+32%). Any new constexpr, argument or allocation on the N=16 path shifts autotuning or launch overhead on the B1 shapes. Keep the N=16 kernel untouched; N>=32 work goes in a separate kernel.
+ - e020: at N=16 the sel-matrix is not the costly part. Scratch made N=16 slower.
++- L4 (from e022): v016 seeds the L4 lineage at 0.8915x. L4 noise bands are single-node only. Small shapes have very wide bands, so on L4, G3(b) acceptance must come from shapes with tight bands (B8, large L).
+ 
+ Done: 0a (stability, human), 0 (NB-blocking retry = e012).
+ 
+@@ -43,6 +44,11 @@ Ideas, in order:
+    - A second @triton.jit kernel handles dstate >= 32 when dstate is a power of 2 (the wrapper asserts this; anything else goes to v016). It uses the scratch-buffer carry from v019 for NB < BLOCK_N and no N masks anywhere, since dstate == BLOCK_N. It gets its own config list, built from v016's configs valid for that N.
+    - The wrapper dispatches on dstate only, never on other shape values.
+    - Expected: N=16 unchanged; N=32 ~+10%, N=64 ~+15%, N=128 ~+32%; geomean ~+1.8%. So it should pass via G3(b).
++1b. L4 diagnosis (verdict "info"; allowed despite the no-measurement rule; one experiment, L4 only).
++   - ncu-profile v016 and cuda on L4 at B8_D2048_L2048_N16 and B8_D2048_L2048_N128: inst/elem, top stalls, opcode table.
++   - During one bench of each impl, sample nvidia-smi every 100 ms (clocks.sm, power.draw, clocks_throttle_reasons.active). Report median SM clock and how often the power cap is active.
++   - Hypothesis to test: the L4 (72 W) throttles under sustained load, and the kernel with more instructions per element loses more.
++   - Also confirm whether BASELINE.md's within_CV is the CV of the 5 trial medians (the correct definition, ADR-010) or the CV over reps. If it's over reps, recompute the L4 noise bands.
+ 2. Instruction attribution at N=16. On the leaderboard kernel at B8_D2048_L2048_N16, report executed FSEL, SEL, SHFL, FMUL, FFMA and FADD per element for each source line. Then fix the biggest source. One experiment.
+ 3. tl.fma in the combine and the y accumulation.
+ 4. Wrapper launch path, only if host_overhead.py shows the leaderboard kernel's pre-launch overhead
+diff --git a/results/STATE.md b/results/STATE.md
+index f149547..10178e8 100644
+--- a/results/STATE.md
++++ b/results/STATE.md
+@@ -21,7 +21,7 @@ Phase C: Triton kernel development. Harness locked.
+ - 3 of 28 shapes exceed 1.0x vs CUDA
+ 
+ ## Current Experiment
+-None (L4 seeding complete)
++e023: Split kernel by dstate. scan_v021.py. Target: NVIDIA L4. Gate: G0 (pre-submit).
+ 
+ ## In-Flight Runs
+ None
+diff --git a/results/agent_logs/loop_20261204-0644.log b/results/agent_logs/loop_20261204-0644.log
+index 9f8155e..e71b8c8 100644
+--- a/results/agent_logs/loop_20261204-0644.log
++++ b/results/agent_logs/loop_20261204-0644.log
+@@ -24,3 +24,13 @@ Worker job 28514: state=R
+ [2026-12-04T08:36:05-05:00] Agent exited rc=0, classify=continue
+ [2026-12-04T08:36:05-05:00] Last experiment not accepted, skipping referee
+ Results pulled to results/runs/
++[main 45041c2] loop iter 2: e022: seeded
++ 3 files changed, 21 insertions(+)
++Checkpoint complete: loop iter 2: e022: seeded
++[2026-12-04T08:36:27-05:00] Iteration 2 complete: e022: seeded
++[2026-12-04T08:36:27-05:00] --- Iteration 3/15 ---
++Worker job 28514: state=R
++[2026-12-04T08:36:48-05:00] Waiting for worker to reach state R...
++[2026-12-04T08:37:04-05:00] Worker is RUNNING
++[2026-12-04T08:37:09-05:00] GPU model: NVIDIA L4
++[2026-12-04T08:37:09-05:00] Starting agent iteration 3 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261204-083709.json)
+diff --git a/results/agent_logs/nohup.out b/results/agent_logs/nohup.out
+index 5977256..fb3d22c 100644
+--- a/results/agent_logs/nohup.out
++++ b/results/agent_logs/nohup.out
+@@ -366,3 +366,13 @@ Worker job 28514: state=R
+ [2026-12-04T08:36:05-05:00] Agent exited rc=0, classify=continue
+ [2026-12-04T08:36:05-05:00] Last experiment not accepted, skipping referee
+ Results pulled to results/runs/
++[main 45041c2] loop iter 2: e022: seeded
++ 3 files changed, 21 insertions(+)
++Checkpoint complete: loop iter 2: e022: seeded
++[2026-12-04T08:36:27-05:00] Iteration 2 complete: e022: seeded
++[2026-12-04T08:36:27-05:00] --- Iteration 3/15 ---
++Worker job 28514: state=R
++[2026-12-04T08:36:48-05:00] Waiting for worker to reach state R...
++[2026-12-04T08:37:04-05:00] Worker is RUNNING
++[2026-12-04T08:37:09-05:00] GPU model: NVIDIA L4
++[2026-12-04T08:37:09-05:00] Starting agent iteration 3 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261204-083709.json)
+diff --git a/results/experiments.jsonl b/results/experiments.jsonl
+index 14826c2..084310f 100644
+--- a/results/experiments.jsonl
++++ b/results/experiments.jsonl
+@@ -21,3 +21,4 @@
+ {"exp_id": "e020", "date": "2026-12-04", "target_gpu": "NVIDIA A10G", "parent_exp": "e017", "kernel_file": "kernels/scan_v019.py", "portability": "generic", "hypothesis": "Replace sel-matrix carry gather/scatter in NB-blocked path with global scratch buffer (L1-resident). Each program gets BLOCK_N floats of scratch; loads/stores NB-slice by pointer offset instead of [NB,BLOCK_N] one-hot sel + tl.where + tl.sum. Eliminates FSEL (3.52 inst/elem) and SEL (1.08 inst/elem) excess.", "tags": ["registers", "layout"], "params": {"scratch_buffer": "batch*dim*BLOCK_N floats global"}, "predicted_effect": "Timing: 5-10% speedup on N=16 shapes (NB-blocked path). FSEL drops from 3.52 to ~0.2, SEL from 1.08 to ~0.2. Thread inst/elem drops from 27.5 to ~23. Global ld/st increases slightly (~0.02 inst/elem). No change to v007 fallback (NB==BLOCK_N). ncu: lower SM%, lower ALU pipe util, possibly slight increase in memory traffic from scratch.", "prior_related": [], "diff_vs_prior": "No prior experiment on carry storage mechanism. e009/e014 changed NB configs but kept sel-matrix carry.", "run_ids": ["20261203-234101-check-e020", "20261203-235203-bench-e020"], "gates_passed": ["G0", "G1", "G2"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 1.0072, "geomean_vs_best": 0.9792, "worst_speedup": 0.8655, "worst_shape": "B1_D2048_L512_N16", "best_speedup": 1.137, "n128_improvement": 1.318}, "lesson": "Global scratch buffer carry eliminates FSEL/SEL for large BLOCK_N (N>=32: +10-32%) but adds load/store latency that hurts small BLOCK_N=16 (-2 to -17% on B1). Net geomean regresses 2.1%. Sel-matrix cost scales with BLOCK_N; scratch cost is constant. For N=16 the sel-matrix is cheap enough that the cure is worse than the disease.", "status": "complete"}
+ {"exp_id": "e021", "date": "2026-12-04", "target_gpu": "NVIDIA A10G", "parent_exp": "e017", "kernel_file": "kernels/scan_v020.py", "portability": "generic", "hypothesis": "Conditional scratch buffer: use scratch carry for BLOCK_N>=32 (where sel-matrix is expensive) and sel-matrix for BLOCK_N<32 (where sel-matrix is cheap). Captures e020 N>=32 gains (+10-32%) without N=16 regressions.", "tags": ["registers", "layout"], "params": {"scratch_buffer": "conditional on BLOCK_N>=32"}, "predicted_effect": "Timing: N>=32 shapes improve like e020 (N128: +32%, N64: +16%, N32: +10%). N=16 shapes identical to e017. Geomean 1.052x (~+1.9% over e017, borderline at 2% noise band). ncu: N>=32 paths show reduced FSEL/SEL, slight global ld/st increase. N=16 paths unchanged.", "prior_related": ["e020"], "diff_vs_prior": "e020 used scratch for ALL NB-blocked paths including BLOCK_N=16, causing -2 to -17% regression on N=16 shapes. e021 uses constexpr branch: scratch only when BLOCK_N>=32, sel-matrix when BLOCK_N<32. Wrapper allocates scratch only when needed.", "run_ids": ["20261204-001548-check-e021", "20261204-002615-bench-e021"], "gates_passed": ["G0", "G1", "G2"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 1.0379, "geomean_vs_best": 1.0038, "worst_speedup": 0.8582, "worst_shape": "B1_D2048_L512_N16", "best_speedup": 1.192, "shapes_above_1x": 18, "N128_speedup": 0.9297, "N64_speedup": 0.9561, "N32_speedup": 1.0333}, "lesson": "Conditional scratch buffer (BLOCK_N>=32 only) confirms scratch helps N>=32 (N128: +31.8%, N64: +15.3%, N32: +9.7%) without large N=16 regressions. But only 3/28 shapes benefit, yielding geomean +0.4% (within noise). Extra scratch_ptr parameter and zero-size allocation add ~2-4 us overhead on small N=16 shapes. Scratch buffer direction exhausted: sel-matrix cost is only significant for N>=32 (3 shapes), insufficient to move geomean.", "status": "complete"}
+ {"exp_id": "e022", "date": "2026-12-04", "target_gpu": "NVIDIA L4", "parent_exp": "e017", "kernel_file": "kernels/scan_v016.py", "portability": "generic", "hypothesis": "L4 seeding: run all A10G accepted kernels (v016, v012, v007, v004) plus v000 on L4. Pick fastest correct as L4 starting point.", "tags": ["autotune"], "params": {"seeding": true, "candidates": ["v016", "v012", "v007", "v004", "v000"]}, "predicted_effect": "Expect v016 fastest (wrapper diet benefits are architecture-independent). L4 geomean likely lower than A10G (1.034x) due to different BW/compute balance.", "prior_related": [], "diff_vs_prior": "First L4 experiment. Seeding procedure per 8.5.", "run_ids": ["20261204-073723-check-seed-l4", "20261204-073818-check-seed-l4", "20261204-073915-check-seed-l4", "20261204-074010-check-seed-l4", "20261204-074106-check-seed-l4", "20261204-081038-bench-seed-l4", "20261204-081134-bench-seed-l4", "20261204-081232-bench-seed-l4", "20261204-081328-bench-seed-l4", "20261204-081425-bench-seed-l4"], "gates_passed": ["G0", "G1", "G2", "G3"], "verdict": "seeded", "metrics": {"v016_geomean": 0.8915, "v012_geomean": 0.8454, "v007_geomean": 0.7766, "v004_geomean": 0.7689, "v000_geomean": 0.1411, "seed_winner": "v016", "geomean_speedup_vs_cuda": 0.8915, "worst_speedup": 0.6741, "best_speedup": 1.0484, "worst_shape": "B8_D2048_L2048_N128"}, "lesson": "v016 (wrapper diet + NB-blocking) fastest on L4 at 0.891x vs CUDA. All A10G optimizations transfer directionally but lower absolute speedup (A10G 1.034x vs L4 0.891x). L4 optimization lineage starts from v016.", "status": "complete"}
++{"exp_id": "e023", "date": "2026-12-04", "target_gpu": "NVIDIA L4", "parent_exp": "e022", "kernel_file": "kernels/scan_v021.py", "portability": "generic", "hypothesis": "Split kernel by dstate: v016 kernel byte-identical for dstate<32 (N=16). Second @triton.jit kernel for dstate>=32 (power of 2) combines EVEN_N (no n_mask since dstate==BLOCK_N) + scratch-buffer carry (no sel-matrix). Wrapper dispatches on dstate only. Zero interference with N=16 path.", "tags": ["dstate", "registers", "layout", "autotune"], "params": {"split_threshold": 32, "large_n_kernel": "scratch carry + no n_mask", "small_n_kernel": "v016 byte-identical"}, "predicted_effect": "N=16 shapes unchanged. N=32 ~+10%, N=64 ~+15%, N=128 ~+32% (from A10G e019+e021 data). L4 geomean: 0.891x to ~0.907x (+1.8%). Pass via G3(b) Pareto.", "prior_related": ["e015", "e018", "e019", "e020", "e021"], "diff_vs_prior": "All prior attempts modified single kernel, affecting N=16 codegen or adding overhead (scratch_ptr, allocation). This uses two separate @triton.jit kernels. N=16 kernel byte-identical to v016. N>=32 kernel combines EVEN_N + scratch carry. Zero interference.", "run_ids": [], "gates_passed": [], "verdict": null, "metrics": {}, "lesson": null, "status": "in_progress"}

@@ -1,0 +1,9 @@
+KERNEL_REGS_DEBUG: _selective_scan_fwd_small: 0 devices, 0 cache entries, no CompiledKernel with n_regs found
+GPU: NVIDIA L4
+Shape: B=8 D=2048 L=2048 N=128
+Phase 1: warmup + autotuning (10 calls)...
+SELECTED_CONFIG: kernel=_selective_scan_fwd_large_n BLOCK_L: 512, NB: 8, num_warps: 1, num_ctas: 1, num_stages: 1, num_buffers_warp_spec: 0, num_consumer_groups: 0, reg_dec_producer: 0, reg_inc_consumer: 0, maxnreg: None
+SKIPPED: _selective_scan_fwd_small (not called for this shape)
+KERNEL_REGS: kernel=_selective_scan_fwd_large_n n_regs=128 n_spills=0
+Wrote config to /shared/home/dyb587/mamba-opt/runs/20261204-090815-profile-e023/ncu/e023_config.json
+emit-config: done (no NVTX call)

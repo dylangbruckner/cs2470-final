@@ -94,8 +94,8 @@ def pin_autotuners(impl_mod, config_data):
 
     for name, autotuner in autotuners:
         if name not in config_data:
-            print(f"FATAL: autotuned kernel '{name}' not found in pin-config file", file=sys.stderr)
-            sys.exit(1)
+            print(f"SKIPPED pin: {name} (not called for this shape)")
+            continue
         pinned = dict_to_config(config_data[name])
         autotuner.configs = [pinned]
         # Clear cache so the pinned config is used fresh
@@ -200,7 +200,11 @@ def main():
         # Verify best_config matches pinned
         autotuners = find_autotuners(impl_mod)
         for name, autotuner in autotuners:
-            best = autotuner.best_config
+            if name not in config_data:
+                continue  # not called for this shape
+            best = getattr(autotuner, 'best_config', None)
+            if best is None:
+                continue  # not called for this shape
             pinned = config_data[name]
             if best.kwargs != pinned["kwargs"] or best.num_warps != pinned["num_warps"]:
                 print(f"FATAL: best_config mismatch for {name}: "
@@ -224,7 +228,10 @@ def main():
             autotuners = find_autotuners(impl_mod)
             config_data = {}
             for name, autotuner in autotuners:
-                best = autotuner.best_config
+                best = getattr(autotuner, 'best_config', None)
+                if best is None:
+                    print(f"SKIPPED: {name} (not called for this shape)")
+                    continue
                 config_data[name] = config_to_dict(best)
                 print(f"SELECTED_CONFIG: kernel={name} {best}")
 
@@ -252,7 +259,10 @@ def main():
         if impl_mod is not None:
             autotuners = find_autotuners(impl_mod)
             for name, autotuner in autotuners:
-                best = autotuner.best_config
+                best = getattr(autotuner, 'best_config', None)
+                if best is None:
+                    print(f"SKIPPED: {name} (not called for this shape)")
+                    continue
                 print(f"SELECTED_CONFIG: kernel={name} {best}")
 
             regs_info = get_kernel_regs_spills(impl_mod)

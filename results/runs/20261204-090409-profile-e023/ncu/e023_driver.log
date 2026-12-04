@@ -1,0 +1,7 @@
+==PROF== Connected to process 66455 (/shared/home/dyb587/.conda/envs/mamba-opt/bin/python3.11)
+FATAL: autotuned kernel '_selective_scan_fwd_small' not found in pin-config file
+GPU: NVIDIA L4
+Shape: B=8 D=2048 L=2048 N=128
+PINNED: _selective_scan_fwd_large_n -> BLOCK_L: 512, NB: 8, num_warps: 1, num_ctas: 1, num_stages: 1, num_buffers_warp_spec: 0, num_consumer_groups: 0, reg_dec_producer: 0, reg_inc_consumer: 0, maxnreg: None
+==PROF== Disconnected from process 66455
+==ERROR== The application returned an error code (1).
