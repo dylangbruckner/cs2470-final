@@ -1,0 +1,9 @@
+{
+  "run_id": "20261203-190512-profile-sass-v012-b8n128",
+  "kind": "profile",
+  "exp_id": "sass-v012-b8n128",
+  "cmd": "bash scripts/profile_sass.sh kernels/scan_v012.py B8_D2048_L2048_N128 sass_v012_B8N128",
+  "git_sha": "e77e54c13a83b10a7d98630d60ec6103b402394c",
+  "dirty": true,
+  "submit_time": "2026-12-03T19:05:27-05:00"
+}
