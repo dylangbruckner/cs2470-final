@@ -1,0 +1,5 @@
+GPU: NVIDIA A10G
+Impl: kernels/scan_v012.py
+
+Shape                          bench_us  kernel_us prelaunch_us     cpu_us
+----------------------------------------------------------------------------

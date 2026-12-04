@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/shared/home/dyb587/mamba-opt/runs/20261203-193112-check-host-overhead-cuda-v3/code/scripts/host_overhead.py", line 179, in <module>
+    main()
+  File "/shared/home/dyb587/mamba-opt/runs/20261203-193112-check-host-overhead-cuda-v3/code/scripts/host_overhead.py", line 158, in main
+    kernel_us = profiler_kernel_time(fn, inputs)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/mamba-opt/runs/20261203-193112-check-host-overhead-cuda-v3/code/scripts/host_overhead.py", line 96, in profiler_kernel_time
+    total_scan_us += evt.duration  # already in us
+                     ^^^^^^^^^^^^
+AttributeError: 'FunctionEvent' object has no attribute 'duration'

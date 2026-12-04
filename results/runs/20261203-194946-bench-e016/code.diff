@@ -1,0 +1,185 @@
+diff --git a/results/DECISIONS.md b/results/DECISIONS.md
+index 84badd6..533ef0c 100644
+--- a/results/DECISIONS.md
++++ b/results/DECISIONS.md
+@@ -115,7 +115,51 @@ This guarantees ncu captures exactly the config bench uses — no autotuning run
+ **v012 autotune key:** `['batch', 'dim', 'seqlen', 'dstate']` — distinguishes B and D separately, so B1 and B8 shapes with the same D/L/N get independent config choices.  
+ **Consequences:** All future profiles capture the correct config with zero ncu perturbation risk. Past profiles must be re-run. `profile_cuda_ref.sh` also updated. `summarize_ncu.py` now reports local ld/st counts, L2→L1 read bytes, DRAM read/write bytes, and DRAM/model-bytes ratio. No harness files modified.
+ 
+-## ADR-009: Autotune stability confirmed (e013)
++## ADR-015: Where v012 loses to CUDA
++**Date:** 2026-12-03  
++**Context:** v012 geomean 0.952x. Worst shapes are B1 (small grid, host overhead dominates) and N=128 (register-bound). Need to quantify the gaps to guide next experiments.  
++
++**Host overhead (bench = CUDA-event timed per call, kernel = torch.profiler selective_scan duration):**
++Pending re-measurement with fixed profiler API (torch 2.6 uses `self_device_time_total`). Previous cpu_us measurement (perf_counter, no sync) gives lower bound on host overhead: v012 ~103 us/call, CUDA ~73 us/call. The 30 us delta is Triton autotuner dispatch + `.contiguous()` ×6 + `torch.empty_like` + `.stride()` ×14.
++
++bench.py timing: `start.record() → fn(*inputs) → end.record()` — the event interval includes the entire Python wrapper (pre-launch host work + kernel launch + kernel execution). Pre-launch overhead is NOT separable from kernel time by the bench methodology alone; torch.profiler is needed.
++
++For B1_D2048_L512_N16 (worst shape, 0.660x): v012 benches at 160 us, CUDA at 105 us. Autotuner measured the kernel at 61.4 us for both NB=4 and NB=16 configs, so ~99 us of v012's bench time is host overhead. CUDA's lower total (105 us) suggests ~44 us host overhead + ~61 us kernel.
++
++**B1_D2048_L512_N16 autotuner tie:**
++5 trials: NB=16/BL=64 wins 4, NB=4/BL=512 wins 1. Both time at 61.4 us — Triton benchmarker cannot distinguish. Forced ncu profiles show NB=4 has 29.8 inst/elem (255 regs, 15.4% occ) while NB=16 has 37.1 (128 regs, 27% occ). Different tradeoffs, same wall time at 2048 programs / 1.60 waves/SM.
++
++**SASS opcode breakdown (thread inst/elem, B8_D2048_L2048, from ncu --page source):**
++
++| Group | Opcode | v012 N16 | v012 N128 | cuda N16 | cuda N128 |
++|-------|--------|---------|----------|---------|----------|
++| FFMA/FMUL/FADD | FFMA | 5.88 | 6.12 | 3.83 | 3.23 |
++|  | FMUL | 6.19 | 6.12 | 3.70 | 3.27 |
++|  | FADD | 1.25 | 1.38 | 0.25 | 0.03 |
++| MUFU | MUFU | 1.19 | 1.38 | 1.19 | 1.02 |
++| SHFL | SHFL | 2.12 | 1.12 | 0.75 | 0.75 |
++| int/addr | SHF | 2.21 | 2.52 | 0.08 | 0.07 |
++|  | IADD3 | 0.62 | 0.90 | 0.48 | 0.23 |
++| cmp/sel | FSEL | 3.52 | 1.25 | 0.25 | 0.25 |
++|  | SEL | 1.08 | 1.00 | 0.00 | 0.00 |
++|  | ISETP | 0.43 | 0.36 | 1.12 | 0.97 |
++| MOV/PRMT | PRMT | 1.09 | 1.25 | 2.19 | 2.02 |
++| special | CS2R | 0.55 | 0.50 | 0.00 | 0.00 |
++| **TOTAL** | | **27.6** | **25.0** | **17.1** | **14.3** |
++
++v012 excess over CUDA (+10.5 inst/elem at N=16):
++- **FSEL +3.3, SEL +1.1**: hypothesis: `tl.where` in associative scan and carry management compiles to conditional selects. Unverified whether Triton codegen or scan algorithm is the root cause.
++- **SHF +2.1**: hypothesis: Triton's pointer arithmetic and carry extraction mask use bit-shift instructions. CUDA uses IMAD for address computation.
++- **SHFL +1.4**: `tl.associative_scan` uses warp shuffles for the parallel prefix; CUDA uses shared memory (more LDS/STS, fewer SHFL). Tradeoff, not necessarily worse.
++- **FMUL +2.5, FFMA +2.1**: hypothesis: scan combine `a_l * a_r` and `a_r * b_l + b_r` not fused to FMA by Triton backend. CUDA hand-writes the fused form. Unverified.
++- **CS2R +0.55**: Triton reads cycle counter for autotuner timing instrumentation. Should disappear with pinned config.
++
++CUDA uses more PRMT (+1.1) for byte-permute type conversion and ISETP (+0.7) for integer loop predicates.
++
++**Decision:** These findings guide the next experiments. Host overhead (Ideas #1 small-shape fix) needs an L-split or multi-channel approach to amortize wrapper cost. N=128 regression (Ideas #2) needs register pressure reduction without the N-inner carry overhead that killed e008/e009. FMA fusion (Ideas #3) may reduce FMUL+FADD→FFMA by 2-3 inst/elem but mechanism unverified.  
++**Consequences:** Profile tooling now produces SASS opcode tables automatically (profile.sh → extract_sass_source → sass_opcodes.py). Host overhead measurement script available. ADR to be updated with torch.profiler kernel-time numbers when collected.
++
++## ADR-016: Autotune stability confirmed (e013)
+ **Date:** 2026-12-03  
+ **Context:** Red flag from e012: ncu profile on B8_D2048_L2048_N16 showed the v007 fallback config (NB=BLOCK_N), yet bench reported +10.1% over v007 on that shape. Could indicate autotuner instability inflating e012's numbers.  
+ **Investigation:** Ran v007 and v012 bench twice each in separate fresh jobs with cleared Triton caches, all on same node (gpu-dy-gpu-cr-4, A10G). Captured autotuner-chosen configs per shape via `autotune_stability.py`.  
+diff --git a/results/LOG.md b/results/LOG.md
+index f584f98..991ce81 100644
+--- a/results/LOG.md
++++ b/results/LOG.md
+@@ -602,12 +602,12 @@ Wrote `scripts/autotune_stability.py` — single-process script that clears `~/.
+ **Red flag shape B8_D2048_L2048_N16:**
+ - v007_A: 0.9850x, v007_B: 0.9920x. Config: BLOCK_L=64. Stable.
+ - v012_A: 1.0813x, v012_B: 1.0808x. Config: NB=4, BLOCK_L=512. Stable.
+-- v012 picks a real NB-blocking config (not v007 fallback). The e012 profile's v007 fallback was an ncu-perturbation artifact (ADR-007).
++- v012 picks a real NB-blocking config (not v007 fallback). The e012 profile's v007 fallback was an ncu-perturbation artifact (ADR-014).
+ 
+ **v012/v007 ratio:** 1.0759x (confirmed vs 1.0793x reported in e012).
+ 
+-### Verdict: accepted (measurement confirms e012 numbers)
+-Autotuner is stable. Per-shape speedups vary ≤1.3% across runs. No pinned config table or v013 needed. Full analysis in ADR-009.
++### Verdict: info (measurement only, no new kernel)
++Autotuner is stable. Per-shape speedups vary ≤1.3% across runs. No pinned config table or v013 needed. Full analysis in ADR-016.
+ 
+ ### Lesson
+ Triton autotuner on this kernel is highly deterministic: same configs chosen from cleared cache across independent runs. The one config flip (B8_D1536_L512: BLOCK_L 512 vs 256) produces identical timing. Profile-vs-bench config discrepancies are ncu perturbation artifacts on small shapes, not autotuner instability.
+diff --git a/results/STATE.md b/results/STATE.md
+index edede71..b5c0b0a 100644
+--- a/results/STATE.md
++++ b/results/STATE.md
+@@ -14,7 +14,7 @@ Phase C: Triton kernel development. Harness locked.
+ - 19 of 28 shapes exceed 1.0x vs CUDA
+ 
+ ## Current Experiment
+-None (e015 complete)
++e016: FMA cleanup — precompute delta_u and delta_log2e per chunk. Gate: G0
+ 
+ ## In-Flight Runs
+ None
+diff --git a/results/agent_logs/iter_20261203-065910.json b/results/agent_logs/iter_20261203-065910.json
+index 45c5c5c..80135e4 100644
+--- a/results/agent_logs/iter_20261203-065910.json
++++ b/results/agent_logs/iter_20261203-065910.json
+@@ -1 +1,2 @@
+ Warning: no stdin data received in 3s, proceeding without it. If piping from a slow command, redirect stdin explicitly: < /dev/null to skip, or wait longer.
++{"type":"result","subtype":"success","is_error":false,"duration_ms":1811,"duration_api_ms":976989,"num_turns":1,"result":"Stale. Iteration complete, all background tasks from e002 resolved long ago.","stop_reason":"end_turn","session_id":"01241619-a841-4ed1-b333-bc33f18a209d","total_cost_usd":8.0805904,"usage":{"input_tokens":3,"cache_creation_input_tokens":282,"cache_read_input_tokens":115742,"output_tokens":22,"server_tool_use":{"web_search_requests":0,"web_fetch_requests":0},"service_tier":"standard","cache_creation":{"ephemeral_1h_input_tokens":282,"ephemeral_5m_input_tokens":0},"inference_geo":"","iterations":[],"speed":"standard"},"modelUsage":{"claude-opus-4-6[1m]":{"inputTokens":142,"outputTokens":47277,"cacheReadInputTokens":10445141,"cacheCreationInputTokens":232716,"webSearchRequests":0,"costUSD":7.859680500000002,"contextWindow":1000000,"maxOutputTokens":64000},"claude-haiku-4-5-20251001":{"inputTokens":10,"outputTokens":717,"cacheReadInputTokens":83976,"cacheCreationInputTokens":93387,"webSearchRequests":0,"costUSD":0.12872635,"contextWindow":200000,"maxOutputTokens":32000},"claude-sonnet-4-6":{"inputTokens":5,"outputTokens":865,"cacheReadInputTokens":24266,"cacheCreationInputTokens":19177,"webSearchRequests":0,"costUSD":0.09218355,"contextWindow":200000,"maxOutputTokens":32000}},"permission_denials":[],"terminal_reason":"completed","fast_mode_state":"off","uuid":"e3fbffef-5be5-4605-9ab7-20bd3862f8f0"}
+diff --git a/results/agent_logs/loop_20261203-1506.log b/results/agent_logs/loop_20261203-1506.log
+index d10ccf2..9d0e3c6 100644
+--- a/results/agent_logs/loop_20261203-1506.log
++++ b/results/agent_logs/loop_20261203-1506.log
+@@ -153,3 +153,17 @@ Worker job 28109: state=R
+ [2026-12-03T19:28:14-05:00] Agent exited rc=0, classify=continue
+ [2026-12-03T19:28:14-05:00] Last experiment not accepted, skipping referee
+ Results pulled to results/runs/
++[main aba5e28] loop iter 6: e015: rejected
++ 8 files changed, 51 insertions(+), 109 deletions(-)
++ delete mode 100755 scripts/extract_sass_opcodes.sh
++ rename scripts/{ => oneoff}/autotune_stability_b1.py (100%)
++ rename scripts/{ => oneoff}/profile_b1_both.sh (100%)
++ delete mode 100644 scripts/profile_forced.sh
++Checkpoint complete: loop iter 6: e015: rejected
++[2026-12-03T19:28:33-05:00] Iteration 6 complete: e015: rejected
++[2026-12-03T19:28:33-05:00] --- Iteration 7/15 ---
++Worker job 28109: state=R
++[2026-12-03T19:28:53-05:00] Waiting for worker to reach state R...
++[2026-12-03T19:29:08-05:00] Worker is RUNNING
++[2026-12-03T19:29:13-05:00] GPU model: NVIDIA A10G
++[2026-12-03T19:29:13-05:00] Starting agent iteration 7 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-192913.json)
+diff --git a/results/agent_logs/nohup.out b/results/agent_logs/nohup.out
+index 7c6ff9e..91c9345 100644
+--- a/results/agent_logs/nohup.out
++++ b/results/agent_logs/nohup.out
+@@ -178,3 +178,17 @@ Worker job 28109: state=R
+ [2026-12-03T19:28:14-05:00] Agent exited rc=0, classify=continue
+ [2026-12-03T19:28:14-05:00] Last experiment not accepted, skipping referee
+ Results pulled to results/runs/
++[main aba5e28] loop iter 6: e015: rejected
++ 8 files changed, 51 insertions(+), 109 deletions(-)
++ delete mode 100755 scripts/extract_sass_opcodes.sh
++ rename scripts/{ => oneoff}/autotune_stability_b1.py (100%)
++ rename scripts/{ => oneoff}/profile_b1_both.sh (100%)
++ delete mode 100644 scripts/profile_forced.sh
++Checkpoint complete: loop iter 6: e015: rejected
++[2026-12-03T19:28:33-05:00] Iteration 6 complete: e015: rejected
++[2026-12-03T19:28:33-05:00] --- Iteration 7/15 ---
++Worker job 28109: state=R
++[2026-12-03T19:28:53-05:00] Waiting for worker to reach state R...
++[2026-12-03T19:29:08-05:00] Worker is RUNNING
++[2026-12-03T19:29:13-05:00] GPU model: NVIDIA A10G
++[2026-12-03T19:29:13-05:00] Starting agent iteration 7 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-192913.json)
+diff --git a/results/experiments.jsonl b/results/experiments.jsonl
+index 0ad667d..8a0b25e 100644
+--- a/results/experiments.jsonl
++++ b/results/experiments.jsonl
+@@ -11,6 +11,7 @@
+ {"exp_id": "e010", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e007", "kernel_file": "kernels/scan_v010.py", "portability": "generic", "hypothesis": "Widen autotune set: BLOCK_L in {32,64,128,256}, num_stages in {1,2,3}. num_stages>1 enables Triton software pipelining, overlapping next-chunk loads with current-chunk compute. v007 ncu long_scoreboard 20.7% suggests load latency bottleneck. Larger BLOCK_L reduces per-element loop overhead.", "tags": ["autotune", "num_stages"], "params": {"BLOCK_D": 1, "BLOCK_L": "autotune {32,64,128,256}", "BLOCK_N": "next_power_of_2(dstate)", "num_warps": 1, "num_stages": "autotune {1,2,3}"}, "predicted_effect": "Timing: 2-5% geomean over v007 if pipelining helps large-L shapes. ncu: shared memory up for pipelined configs, long_scoreboard stalls down. If pipelining unhelpful, autotuner picks num_stages=1 everywhere and result within noise of v007.", "prior_related": [], "diff_vs_prior": "No prior num_stages or BLOCK_L=256 experiments. e005 tried num_warps (rejected); this tries num_stages instead.", "run_ids": ["20261203-151437-check-e010", "20261203-153716-bench-e010"], "gates_passed": ["G0", "G1", "G2"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 0.8144, "worst_speedup": 0.1015, "best_speedup": 1.0595, "worst_shape": "B8_D2048_L2048_N128", "best_shape": "B1_D5120_L8192_N16"}, "lesson": "Wider autotune set (num_stages {1,2,3}, BLOCK_L {32,64,128,256}) regressed 7.6% vs v007 (0.814x vs 0.881x). Two causes: (1) dropping BLOCK_L=16 caused catastrophic N=128 regression (0.1015x vs 0.702x) since large-N shapes need smallest BLOCK_L to avoid register spills; (2) num_stages>1 and BLOCK_L=256 did not improve any N=16 shapes beyond noise. Triton pipelining does not help this kernel's complex loop body (associative_scan). Config set must always include BLOCK_L=16 for large-N support.", "status": "complete"}
+ {"exp_id": "e011", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e007", "kernel_file": "kernels/scan_v011.py", "portability": "generic", "hypothesis": "BLOCK_D tiling on v007 chunked-scan base for B/C load sharing. Small-L shapes load B[N,L] and C[N,L] redundantly per D-channel. With BLOCK_D in {1,2,4}, B/C loaded once per chunk and shared across D channels in an inner D-loop. BLOCK_D=1 fallback is v007 code exactly. Key diff from e002: coalesced loads now (e004+), so B/C sharing benefit is real.", "tags": ["tiling", "block_d", "autotune", "launch_config"], "params": {"BLOCK_D": "autotune {1,2,4}", "BLOCK_L": "autotune {16,32,64,128}", "BLOCK_N": "next_power_of_2(dstate)", "num_warps": 1, "num_stages": 1}, "predicted_effect": "L=512 shapes: 10-20% improvement from B/C sharing (fewer DRAM reads). Large-L shapes: BLOCK_D=1 selected, within noise of v007. Geomean: 2-5% over v007. ncu: for BLOCK_D>1 configs, DRAM read sectors down, registers up 15-50 depending on BLOCK_D. Occupancy stable at 33% for BLOCK_D<=2.", "prior_related": ["e002"], "diff_vs_prior": "e002 tried BLOCK_D on pre-chunking v000 base with 76% uncoalesced sectors; autotuner picked BLOCK_D=1 everywhere. e011 uses v007 chunked-scan base where loads are coalesced, so B/C sharing actually reduces unique DRAM traffic. Also e002 did not share B/C loads explicitly (each D did independent loads).", "run_ids": ["20261203-162153-check-e011", "20261203-164059-bench-e011"], "gates_passed": ["G0", "G1", "G2"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 0.8812, "worst_speedup": 0.6415, "best_speedup": 1.0629, "worst_shape": "B1_D2048_L512_N16", "best_shape": "B1_D5120_L8192_N16"}, "lesson": "BLOCK_D tiling for B/C load sharing on v007 chunked-scan base does not improve geomean (0.881x vs 0.881x, noise). Carries management overhead (tl.where on 2D tensor updates, repeated per-D constant loads each chunk) offsets any memory savings. Some shapes improved (B1_D1536_L8192 +14%), others regressed (B1_D2048_L8192 -6.2%). Small-shape bottleneck is not B/C redundancy.", "status": "complete"}
+ {"exp_id": "e012", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e007", "kernel_file": "kernels/scan_v012.py", "portability": "generic", "hypothesis": "NB-blocking with constexpr fallback to v007. NB=BLOCK_N path is v007 exactly. NB<BLOCK_N uses constexpr-bounded N-inner loop (sel matrices fold to constants) enabling larger BLOCK_L via smaller [NB,BLOCK_L] scan state.", "tags": ["tiling", "dstate", "autotune", "registers"], "params": {"BLOCK_L": "autotune {16,32,64,128,256,512}", "NB": "autotune {2,4,8,BLOCK_N}", "BLOCK_N": "next_power_of_2(dstate)", "num_warps": "autotune {1,2}", "num_stages": 1}, "predicted_effect": "NB=BLOCK_N within noise of v007 (0.881x). NB<BLOCK_N with larger BLOCK_L may help some shapes by reducing scan register state. Compile-time carry management via constexpr loop should fold sel operations. ncu: for NB<BLOCK_N, registers/thread down, potentially higher BLOCK_L selected.", "prior_related": ["e008", "e009"], "diff_vs_prior": "e008 used NB=1 with runtime tl.where+tl.sum carry (6.2% regression). e009 used NB={1,2,4} with runtime sel matrices (10.4% regression). e012: (1) constexpr-bounded loop so sel folds to constants, (2) NB=BLOCK_N fallback is v007 exactly, (3) all v007 configs in autotune set, (4) BLOCK_N/NB<=16 constraint limits unrolling.", "run_ids": ["20261203-170700-check-e012", "20261203-171902-bench-e012", "20261203-172524-profile-e012"], "gates_passed": ["G0", "G1", "G2", "G3", "G4", "G5"], "verdict": "accepted", "metrics": {"geomean_speedup_vs_cuda": 0.9516, "geomean_vs_best": 1.0793, "worst_speedup": 0.6603, "best_speedup": 1.1975, "worst_shape": "B1_D2048_L512_N16", "best_shape": "B1_D5120_L8192_N16", "shapes_above_1x": 19}, "lesson": "NB-blocking with constexpr fallback improved geomean 7.9% (0.881x to 0.952x). Key: autotuner picks NB<BLOCK_N with larger BLOCK_L on shapes where smaller scan state helps, falls back to v007 on others. Zero regressions because v007 configs are always available. Profile on B8_D2048_L2048_N16 shows NB=BLOCK_N selected (identical to v007); wins come from other shapes. 19 of 28 shapes now exceed CUDA.", "status": "complete"}
+-{"exp_id": "e013", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e012", "kernel_file": "kernels/scan_v012.py", "portability": "generic", "hypothesis": "Autotune stability check: measure v007 and v012 twice each in separate fresh jobs with cleared Triton cache. Check whether autotuner picks same configs and whether per-shape speedups are stable. Red flag: e012 profile on B8_D2048_L2048_N16 shows v007 fallback config yet bench reports +10.1% over v007.", "tags": ["autotune"], "params": {"measurement_only": true, "runs": "v007x2 + v012x2", "cache_cleared": true}, "predicted_effect": "If autotuner is stable: same configs chosen across runs, per-shape speedups within noise bands, e012 geomean confirmed ~0.952x. If unstable: config variance on some shapes, speedup differences beyond noise, requiring pinned config table.", "prior_related": [], "diff_vs_prior": "No prior autotune stability checks. This is measurement-only, no new kernel.", "run_ids": ["20261203-175015-bench-e013", "20261203-175113-bench-e013", "20261203-175211-bench-e013", "20261203-175309-bench-e013"], "gates_passed": ["measurement"], "verdict": "accepted", "metrics": {"v007_geomean_A": 0.8759, "v007_geomean_B": 0.8761, "v012_geomean_A": 0.9429, "v012_geomean_B": 0.9421, "v012_over_v007": 1.0759, "config_diffs_v007": 0, "config_diffs_v012": 1, "max_pershape_delta_pct": 1.26}, "lesson": "Autotuner is stable: v007 0/28 config diffs, v012 1/28 (B8_D1536_L512 BLOCK_L 512 vs 256). Per-shape speedups within 1.3%. Red flag B8_D2048_L2048_N16 resolved: v012 consistently picks NB=4 BLOCK_L=512 (not v007 fallback); profile anomaly from cache state. No v013 needed.", "status": "complete"}
++{"exp_id": "e013", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e012", "kernel_file": "kernels/scan_v012.py", "portability": "generic", "hypothesis": "Autotune stability check: measure v007 and v012 twice each in separate fresh jobs with cleared Triton cache. Check whether autotuner picks same configs and whether per-shape speedups are stable. Red flag: e012 profile on B8_D2048_L2048_N16 shows v007 fallback config yet bench reports +10.1% over v007.", "tags": ["autotune"], "params": {"measurement_only": true, "runs": "v007x2 + v012x2", "cache_cleared": true}, "predicted_effect": "If autotuner is stable: same configs chosen across runs, per-shape speedups within noise bands, e012 geomean confirmed ~0.952x. If unstable: config variance on some shapes, speedup differences beyond noise, requiring pinned config table.", "prior_related": [], "diff_vs_prior": "No prior autotune stability checks. This is measurement-only, no new kernel.", "run_ids": ["20261203-175015-bench-e013", "20261203-175113-bench-e013", "20261203-175211-bench-e013", "20261203-175309-bench-e013"], "gates_passed": ["measurement"], "verdict": "info", "metrics": {"v007_geomean_A": 0.8759, "v007_geomean_B": 0.8761, "v012_geomean_A": 0.9429, "v012_geomean_B": 0.9421, "v012_over_v007": 1.0759, "config_diffs_v007": 0, "config_diffs_v012": 1, "max_pershape_delta_pct": 1.26}, "lesson": "Autotuner is stable: v007 0/28 config diffs, v012 1/28 (B8_D1536_L512 BLOCK_L 512 vs 256). Per-shape speedups within 1.3%. Red flag B8_D2048_L2048_N16 resolved: v012 consistently picks NB=4 BLOCK_L=512 (not v007 fallback); profile anomaly was ncu artifact (ADR-014). No v013 needed.", "status": "complete"}
+ {"exp_id": "e014", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e012", "kernel_file": "kernels/scan_v013.py", "portability": "generic", "hypothesis": "Expand v012 config set for N>=64 shapes: add intermediate NB in {16,32,64} with appropriate BLOCK_L. N=128 stuck at 255 regs/16% occupancy with only NB=128 or NB=8; new configs enable ~128 regs/33% occupancy via smaller scan state. Strict superset: all v012 configs retained.", "tags": ["autotune", "registers", "dstate"], "params": {"new_configs": "NB={16,32,64} x BLOCK_L pruned by NB*BLOCK_L<=2048", "total_N128_configs": 19, "total_N16_configs": 23}, "predicted_effect": "N=128: 255 to ~128 regs, 16% to 33% occupancy, 0.700x to 0.85-1.0x. N=64: 0.822x to 0.85-0.90x. N=16: unchanged. Geomean: 0.952x to 0.96-0.98x.", "prior_related": ["e010", "e012"], "diff_vs_prior": "e010 dropped critical BLOCK_L=16 configs (catastrophic N=128 regression). e014 is strict superset of v012. New configs only where BLOCK_N>=32, with NB*BLOCK_L<=2048 budget for new intermediate NB. Kernel code identical to v012.", "run_ids": ["20261203-184642-check-e014", "20261203-185804-bench-e014"], "gates_passed": ["G0", "G1", "G2"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 0.9477, "geomean_vs_best": 0.9959, "worst_speedup": 0.656, "best_speedup": 1.1802, "worst_shape": "B1_D2048_L512_N16", "shapes_above_1x": 15, "N128_speedup": 0.7077, "N64_speedup": 0.8212}, "lesson": "Intermediate NB configs (16,32,64) for large-N shapes did not help. Autotuner still picks NB=BLOCK_N (v007 fallback) for N=128 and original NB-blocked for N=16. The N-inner carry overhead (gather/scatter per N-block per chunk) outweighs register/occupancy gains at all intermediate NB values. N=128 improvement capped by fundamental per-N-block overhead in constexpr loop, not by config availability.", "status": "complete"}
+ {"exp_id": "e015", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e012", "kernel_file": "kernels/scan_v014.py", "portability": "generic", "hypothesis": "exp2 trim + EVEN flags. Precompute A_LOG2E = A*LOG2E once per program (saves 1 FMUL per [N,L] element per chunk). Constexpr EVEN_N (dstate==BLOCK_N) eliminates all n_mask/n_valid checks. Constexpr EVEN_L (seqlen%BLOCK_L==0) eliminates remainder codegen. Targets v012 44% int/compare/select ALU pipe.", "tags": ["precision", "autotune", "registers"], "params": {"EVEN_N": "heuristic: dstate==BLOCK_N", "EVEN_L": "heuristic: seqlen%BLOCK_L==0", "A_LOG2E": "precomputed once per program"}, "predicted_effect": "Timing: 2-5% geomean over e012 (0.952x to 0.97-1.00x). EVEN_N removes ~4 ISETP+SEL ops per N-block per chunk. A_LOG2E hoisting may be minor if CSE already handles it. ncu: int/compare/select pipe utilization down (44% to ~35-40%). Thread instructions/element down. Registers stable or slightly lower.", "prior_related": ["e006"], "diff_vs_prior": "e006 precomputed A*LOG2E on pre-chunked v004 base, rejected (compiler CSE). v014 differs: (1) dstate is runtime in v012 so n_mask cannot fold — EVEN_N makes it constexpr, (2) EVEN_N/L mask elimination is entirely new, targeting int/compare/select pipe (44% in v012 vs 21-27% CUDA).", "run_ids": ["20261203-191202-check-e015", "20261203-192125-bench-e015"], "gates_passed": ["G0", "G1", "G2"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 0.9521, "geomean_vs_best": 1.0005, "worst_speedup": 0.6456, "best_speedup": 1.1037, "worst_shape": "B1_D2048_L512_N16", "shapes_above_1x": 15, "N128_speedup": 0.9560, "N64_speedup": 0.9381}, "lesson": "EVEN_N constexpr flag dramatically helps large-N shapes (N=128: +37%, N=64: +14%) by eliminating runtime n_mask checks. But EVEN heuristics change Triton codegen enough to shift autotuner choices on N=16 shapes, regressing B=1 L=8192 by 7-10%. A_LOG2E precomputation no effect (compiler CSE). Net geomean flat. Future: apply EVEN_N only for N>=32 or separate from N=16 codegen.", "status": "complete"}
++{"exp_id": "e016", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e012", "kernel_file": "kernels/scan_v015.py", "portability": "generic", "hypothesis": "FMA cleanup: precompute delta_u=delta*u and delta_log2e=delta*LOG2E once per chunk as 1D [BLOCK_L] temporaries, then broadcast into 2D ops. Eliminates (BLOCK_N-1) redundant FMULs per chunk per op across N dim. Targets +2.5 excess FMUL/elem vs CUDA.", "tags": ["fusion", "recompute"], "params": {"precomputes": "delta_u, delta_log2e per chunk", "config_set": "identical to v012"}, "predicted_effect": "Timing: 2-5% geomean over e012 (0.952x to 0.97-1.00x) if compiler was not CSE-ing across N-broadcast. FMUL count in SASS drops ~1-2/elem. Registers stable. If compiler already CSEd, result within noise of e012.", "prior_related": ["e006"], "diff_vs_prior": "e006 precomputed A*LOG2E per program (rejected, compiler CSE). e016 precomputes per-CHUNK temporaries (delta*u, delta*LOG2E) that broadcast across N dim. Different: compiler CSE may not optimize across 1D-to-2D broadcast boundary.", "run_ids": [], "gates_passed": [], "verdict": null, "metrics": {}, "lesson": null, "status": "in_progress"}
+diff --git a/scripts/host_overhead.py b/scripts/host_overhead.py
+index 131ebe7..b5492a2 100644
+--- a/scripts/host_overhead.py
++++ b/scripts/host_overhead.py
+@@ -85,7 +85,7 @@ def profiler_kernel_time(fn, inputs, n_warmup=5, n_rep=50):
+             fn(*inputs)
+             torch.cuda.synchronize()
+ 
+-    # Look at individual CUDA events, not key_averages
++    # Look at individual CUDA events; use cuda_time_total (torch 2.6+)
+     total_scan_us = 0.0
+     scan_count = 0
+     for evt in prof.events():
+@@ -93,7 +93,7 @@ def profiler_kernel_time(fn, inputs, n_warmup=5, n_rep=50):
+             name = evt.name.lower()
+             # Match selective_scan kernel; exclude fill/memset/memcpy
+             if "selective_scan" in name or "_selective_scan" in name:
+-                total_scan_us += evt.duration  # already in us
++                total_scan_us += evt.cuda_time_total
+                 scan_count += 1
+ 
+     if scan_count == 0:
+@@ -103,7 +103,7 @@ def profiler_kernel_time(fn, inputs, n_warmup=5, n_rep=50):
+                 name = evt.name.lower()
+                 if "memset" in name or "memcpy" in name or "fill" in name:
+                     continue
+-                total_scan_us += evt.duration
++                total_scan_us += evt.cuda_time_total
+                 scan_count += 1
+ 
+     if scan_count > 0:

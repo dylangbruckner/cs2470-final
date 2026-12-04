@@ -14,12 +14,13 @@ Phase C: Triton kernel development. Harness locked.
 - 19 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-None (e015 complete)
+None (e016 complete)
 
 ## In-Flight Runs
 None
 
 ## Last Completed Experiment
+- e016: rejected. FMA cleanup (precompute delta_u, delta_log2e per chunk). Geomean 0.9318x (0.979x of e012). Compiler already CSEs across N-broadcast; explicit precompute changed register allocation negatively. Manual arithmetic restructuring does not beat Triton compiler.
 - e015: rejected. exp2 trim + EVEN flags. Geomean 0.9521x (1.0005x of e012). EVEN_N hugely helps N>=32 (N=128: +37%, N=64: +14%), but EVEN heuristics change codegen enough to regress B=1 L=8192 shapes by 7-10%. A_LOG2E precompute no effect (CSE). Net flat.
 - e014: rejected. Config superset for N>=64 (NB={16,32,64}). Geomean 0.9477x (0.996x of e012). N=128 +1.2% (noise). Autotuner did not pick new intermediate NB configs — carry overhead outweighs register/occupancy gains.
 - e013: accepted (measurement only). Autotune stability confirmed. v007 0/28 config diffs, v012 1/28. Geomeans: v007 0.876x, v012 0.943x (ratio 1.076x). Red flag resolved: ncu perturbation artifact, not instability. ADR-009.
@@ -51,12 +52,12 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-e015 showed EVEN_N helps N>=32 enormously but hurts N=16 L=8192 via codegen shift. Key finding: mask elimination is valuable, but only for large-N.
+e016 confirmed: manual arithmetic restructuring (FMA precompute) does not beat Triton compiler CSE, same as e006.
 Remaining priorities on v012 base:
-1. D-blocking (Ideas #6): share B/C tile loads across D rows. Check L1 hit rate first.
-2. FMA-friendly scan combine (Ideas #5).
-3. Targeted EVEN_N for N>=32 only (keep v012 codepath for N=16) — not in ideas queue yet.
-4. Small-shape L-split across programs (Ideas #4), only if B1_L512 stays below 0.95x.
+1. Scan rewrite to cut SHFL/FSEL (Ideas #4): dump TTGIR, reshape scan operand layout.
+2. D-blocking (Ideas #6): share B/C tile loads across D rows.
+3. Targeted EVEN_N for N>=32 only (keep v012 codepath for N=16).
+4. Small-shape L-split across programs, only if B1_L512 stays below 0.95x.
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.

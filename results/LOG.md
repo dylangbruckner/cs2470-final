@@ -691,3 +691,37 @@ Stopped at G3. Geomean within noise of e012. B=1 L=8192 regressions exceed noise
 
 ### Lesson
 EVEN_N constexpr flag dramatically helps large-N shapes (N=128: +37%, N=64: +14%) by eliminating runtime n_mask/n_valid checks that are always true. However, the EVEN heuristics change Triton's code generation enough to shift autotuner config choices on N=16 shapes, causing B=1 L=8192 regressions (~10%). The exp2 A_LOG2E precomputation had no measurable effect (confirming e006's finding that Triton CSE handles this). Future approach: apply EVEN_N only to N>=32 shapes (where BLOCK_N > dstate is possible) and keep v012 code path for N=16 shapes. Or: separate the EVEN_N improvement into a targeted N>=32 optimization without touching N=16 codegen.
+
+## e016 — FMA cleanup: precompute delta_u and delta_log2e per chunk
+
+**Target GPU:** NVIDIA A10G
+**Parent:** e012 (scan_v012.py, 0.952x geomean)
+**Kernel:** kernels/scan_v015.py
+
+### Evidence
+Ideas queue #5 (FMA cleanup). Excess FMUL +2.5/elem vs CUDA in v012 SASS profile. Prior e006 tried A*LOG2E precompute per program (rejected, compiler CSE).
+
+### Prediction
+Precomputing `delta_u = delta_chunk * u_chunk` and `delta_log2e = delta_chunk * LOG2E` as 1D [BLOCK_L] temporaries once per chunk, then broadcasting into 2D [BLOCK_N, BLOCK_L] ops, should eliminate (BLOCK_N-1) redundant FMULs per chunk per op. Expected 2-5% geomean improvement if compiler not CSE-ing across N-broadcast boundary.
+
+### Change
+In both v007-fallback and NB-blocked paths: precompute `delta_u` and `delta_log2e` before N-dimension operations. Use `delta_u[None,:] * B_chunk` instead of `delta_chunk[None,:] * B_chunk * u_chunk[None,:]`, and `A_n[:,None] * delta_log2e[None,:]` instead of `A_n[:,None] * delta_chunk[None,:] * LOG2E`. Config set identical to v012.
+
+### Results (run 20261203-194946-bench-e016)
+env_drift: false
+
+| Shape | v015 vs CUDA | e012 vs CUDA | delta |
+|-------|-------------|-------------|-------|
+| Geomean (28) | 0.932x | 0.952x | **-2.1%** |
+| B1_D2048_L512_N16 | 0.660x | 0.660x | 0% |
+| B1_D5120_L8192_N16 | 1.125x | 1.198x | -6.1% |
+| B8_D2048_L2048_N128 | 0.621x | 0.660x | -6.0% |
+| B8_D2048_L8192_N16 | 1.109x | 1.109x | 0% |
+
+13/28 shapes above 1.0x (down from 19). Overall regression across most shapes.
+
+### Verdict: rejected
+Stopped at G3. Geomean 0.9318x (0.979x of e012). Regression beyond noise band.
+
+### Lesson
+Precomputing delta_u and delta_log2e per chunk does not improve performance — Triton compiler already CSEs `delta*u` and `delta*LOG2E` across N-broadcast dimensions. The explicit precompute slightly changes register allocation and instruction scheduling, causing a net 2% regression. This confirms and extends e006's finding: manual arithmetic restructuring (both per-program and per-chunk precomputes) does not beat Triton's compiler optimizations. The excess FMUL in SASS vs CUDA comes from the scan combine function and architectural differences, not from missed CSE opportunities. FMA cleanup direction exhausted.
