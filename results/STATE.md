@@ -15,21 +15,21 @@ Phase C: Triton kernel development. Harness locked.
 - First time geomean exceeds 1.0x vs CUDA
 
 ## Current Best (NVIDIA L4)
-- e023, scan_v021.py, 0.9141x geomean vs CUDA
-- run_id: 20261204-085349-bench-e023
-- Worst shape B8_D1536_L512_N16 at 0.747x; best B8_D2048_L2048_N32 at 1.091x
-- 5 of 28 shapes exceed 1.0x vs CUDA
+- e024, scan_v022.py, 0.998x geomean vs CUDA (1.092x over e023, near CUDA parity)
+- run_id: 20261204-095215-bench-e024
+- Worst shape B1_D1536_L512_N16 at 0.818x; best B8_D5120_L2048_N16 at 1.136x
+- 16 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-None (e023 complete)
+None (e024 complete)
 
 ## In-Flight Runs
 None
 
 ## Last Completed
-- e023: ACCEPTED via G3(a). Split kernel by dstate (EVEN_N + scratch carry for N>=32). Geomean 0.914x (+2.5% over seed). N=128 +52.5%, N=64 +24.5%, N=32 +21.9%. New L4 best.
+- e024: ACCEPTED via G3(a). EVEN_N constexpr for small-N kernel. Geomean 0.998x (+9.2% over e023). N=16 +10.5%. 16/28 shapes above 1.0x. New L4 best, near CUDA parity.
+- e023: ACCEPTED via G3(a). Split kernel by dstate (EVEN_N + scratch carry for N>=32). Geomean 0.914x (+2.5% over seed). N=128 +52.5%, N=64 +24.5%, N=32 +21.9%.
 - e022: SEEDED. L4 lineage seeded from v016 (e017). Geomean 0.891x vs CUDA. All 5 candidates correct. ADR-020.
-- e021: REJECTED. Conditional scratch (BLOCK_N>=32 only). Geomean 1.038x (+0.4% over e017, within noise). N>=32 improved but only 3/28 shapes benefit.
 
 ## Baseline Summary (NVIDIA A10G)
 - Measured bandwidth: 474.5 GB/s (spec 600)
@@ -52,7 +52,7 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-e023 accepted (L4 best 0.914x). Port e023 to A10G queued in PORT_QUEUE. Next: port task or Ideas queue #2 (instruction attribution at N=16).
+e024 accepted (L4 best 0.998x, near CUDA parity). Port e024 to A10G queued in PORT_QUEUE. Next: port tasks (e023, e024 to A10G) or Ideas queue #3 (tl.fma in combine).
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.

@@ -1119,3 +1119,79 @@ Geomean improvement +2.53% exceeds 2% global noise band. New L4 best.
 
 ### Lesson
 Splitting kernel by dstate eliminates the fundamental conflict of prior attempts: N>=32 optimizations (EVEN_N, scratch carry) no longer interfere with N=16 codegen. N=128 improved +52.5% (0.674x to 1.028x, now above CUDA). Some N=16 shapes show small autotuner variance (fresh function object = fresh autotune) but net geomean improves. Port to A10G queued.
+
+## e024 — EVEN_N constexpr for small-N kernel
+
+**Target GPU:** NVIDIA L4
+**Kernel:** kernels/scan_v022.py
+**Parent:** e023 (scan_v021.py)
+**Tags:** registers, autotune, dstate
+
+### Hypothesis
+Add EVEN_N constexpr to small-N kernel (_selective_scan_fwd_small). At N=16, dstate always equals BLOCK_N (16 is a power of 2), so EVEN_N=True eliminates all n_mask/n_valid runtime checks. Prior attempts (e015, e018, e019) on a single kernel regressed N=16 by codegen interaction; split-kernel from e023 isolates the change.
+
+### Prediction
+FSEL drops ~1-2 per element from eliminated n_mask masked-load selects and tl.where identity masking. N=16 shapes improve 3-8% (issue-bound). N>=32 unchanged. Geomean: 0.914x to ~0.94-0.98x.
+
+### Implementation
+- Added `EVEN_N: tl.constexpr` parameter to `_selective_scan_fwd_small`
+- Wrapper computes `EVEN_N = (dstate == BLOCK_N)` — always True for N=16
+- NB==BLOCK_N path: skip n_mask on A/B/C loads when EVEN_N
+- NB-blocked path: skip n_valid computation, masked loads, and identity tl.where when EVEN_N
+- Remainder paths: use only l_mask (no n_mask) when EVEN_N
+- Large-N kernel completely untouched
+
+### Results
+
+| Gate | Result | Run |
+|------|--------|-----|
+| G0 | PASS | Only kernels/scan_v022.py added |
+| G2 | PASS (28 shapes, 4 seeds) | 20261204-094040-check-e024 |
+| G1 | PASS (env_drift=false) | 20261204-095215-bench-e024 |
+| G3 | **0.998x geomean vs CUDA (+9.2% over e023)** | 20261204-095215-bench-e024 |
+| G4 | PASS (mechanism confirmed) | 20261204-095957-profile-e024 |
+| G5 | PASS (no gaming) | auditor subagent |
+
+**G3 acceptance: G3(a)** — geomean improvement +9.2% (0.914x → 0.998x) far exceeds 2% noise band.
+
+#### Per-shape comparison (e024 vs e023):
+
+| Shape | e024 (us) | e023 (us) | Change | vs CUDA |
+|-------|-----------|-----------|--------|---------|
+| B1_D1536_L512_N16 | 104.5 | 106.5 | +2.0% | 0.818x |
+| B8_D1536_L512_N16 | 490.5 | 549.3 | +12.0% | 0.834x |
+| B8_D1536_L2048_N16 | 1860.6 | 2042.8 | +9.8% | 1.060x |
+| B8_D2048_L2048_N16 | 2453.5 | 2860.4 | +16.6% | 1.129x |
+| B8_D2048_L8192_N16 | 9778.7 | 10958.9 | +12.1% | 1.135x |
+| B1_D4096_L8192_N16 | 2538.5 | 2795.5 | +10.1% | 1.032x |
+| B1_D5120_L8192_N16 | 3164.7 | 3572.7 | +12.9% | 1.054x |
+| B8_D2048_L2048_N32 | 4156.9 | 4282.9 | +3.0% | 1.057x |
+| B8_D2048_L2048_N64 | 7569.9 | 7575.6 | +0.1% | 1.026x |
+| B8_D2048_L2048_N128 | 14496.8 | 14125.6 | -2.6% | 1.033x |
+
+N=16 geomean: 0.993x (was 0.899x, +10.5%). N>=32: within noise (large-N kernel untouched).
+16/28 shapes above 1.0x (was 5/28).
+
+### Profile (G4): B8_D2048_L2048_N16 on L4
+
+| Metric | e024 |
+|--------|------|
+| Duration | 3.32 ms |
+| Thread inst/elem | 23.8 |
+| FSEL | 1.52/elem |
+| FMUL | 6.19/elem |
+| FFMA | 5.88/elem |
+| SHFL | 2.12/elem |
+| Registers | 76 (zero spills) |
+| Config | NB=4, BLOCK_L=512 |
+| SM% | 67.6% |
+| Mem% | 56.6% |
+| Top stall | selected 34.4% |
+
+FSEL dropped from ~3.3 excess (A10G v012 data) to 1.52 — consistent with n_mask elimination. Zero local loads/stores (no spills). Autotuner picked NB=4 with 76 regs.
+
+### Verdict: ACCEPTED via G3(a)
+Geomean improvement +9.2% (0.914x → 0.998x) far exceeds 2% noise band. New L4 best. Near parity with CUDA.
+
+### Lesson
+EVEN_N constexpr on the split-kernel architecture succeeds where single-kernel EVEN_N (e015/e018/e019) failed. The split isolates codegen changes to the small-N function only, preventing cross-N interference. The +10.5% N=16 improvement confirms the kernel is issue-bound: eliminating runtime n_mask checks directly reduces execution time. B8 shapes benefit most (+9-17%) because they have more programs competing for SM time, making per-program instruction count matter more. Port to A10G queued.
