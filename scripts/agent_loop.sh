@@ -291,6 +291,15 @@ log "=== agent_loop.sh starting: $MAX_ITERS iterations, dry_run=$DRY_RUN ==="
 for (( i=1; i<=MAX_ITERS; i++ )); do
     log "--- Iteration $i/$MAX_ITERS ---"
 
+    # 0. PAUSE gate: wait while results/PAUSE exists
+    if [ -f "$REPO_DIR/results/PAUSE" ]; then
+        log "PAUSED (results/PAUSE present)"
+        while [ -f "$REPO_DIR/results/PAUSE" ]; do
+            sleep 60
+        done
+        log "PAUSE lifted, resuming"
+    fi
+
     # 1. Preflight: reachability + touch loop_alive
     if ! wait_reachable; then
         log "ABORT: cluster unreachable beyond retry budget"
