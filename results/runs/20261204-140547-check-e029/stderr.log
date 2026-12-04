@@ -1,0 +1,51 @@
+Traceback (most recent call last):
+  File "/shared/home/dyb587/mamba-opt/runs/20261204-140547-check-e029/code/harness/check.py", line 305, in <module>
+    main()
+  File "/shared/home/dyb587/mamba-opt/runs/20261204-140547-check-e029/code/harness/check.py", line 278, in main
+    passed, details = check_one(shape, impl_fn, tolerances, seed, is_cuda)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/mamba-opt/runs/20261204-140547-check-e029/code/harness/check.py", line 145, in check_one
+    out_impl = impl_fn(*inputs)
+               ^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/mamba-opt/runs/20261204-140547-check-e029/code/kernels/scan_v026.py", line 819, in selective_scan_fn
+    _selective_scan_fwd_small[grid](
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/triton/runtime/jit.py", line 330, in <lambda>
+    return lambda *args, **kwargs: self.run(grid=grid, warmup=False, *args, **kwargs)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/triton/runtime/autotuner.py", line 186, in run
+    timings = {config: self._bench(*args, config=config, **kwargs) for config in pruned_configs}
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/triton/runtime/autotuner.py", line 186, in <dictcomp>
+    timings = {config: self._bench(*args, config=config, **kwargs) for config in pruned_configs}
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/triton/runtime/autotuner.py", line 166, in _bench
+    return self.do_bench(kernel_call, quantiles=(0.5, 0.2, 0.8))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/triton/testing.py", line 117, in do_bench
+    fn()
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/triton/runtime/autotuner.py", line 152, in kernel_call
+    self.fn.run(
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/triton/runtime/jit.py", line 623, in run
+    kernel = self.compile(
+             ^^^^^^^^^^^^^
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/triton/compiler/compiler.py", line 273, in compile
+    module = src.make_ir(options, codegen_fns, module_map, context)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/site-packages/triton/compiler/compiler.py", line 100, in make_ir
+    return ast_to_ttir(self.fn, self, context=context, options=options, codegen_fns=codegen_fns,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+triton.compiler.errors.CompilationError: at 182:12:
+        # Instead of one h_carry[BLOCK_N] with sel-matrix gather/scatter,
+        # use NUM_N_BLOCKS independent [NB]-sized carry tensors.
+        # The constexpr inner loop unrolls, so each is a distinct register tensor.
+        nb_range = tl.arange(0, NB)       # [NB]
+        A_base_ptr = A_ptr + d * stride_a_d
+        NUM_N_BLOCKS: tl.constexpr = BLOCK_N // NB
+
+        # Per-N-block carry tensors — initialized to zero
+        # Built via explicit loop (Triton JIT does not support list comprehensions)
+        carries = []
+        for _ci in range(NUM_N_BLOCKS):
+            carries.append(tl.zeros([NB], dtype=tl.float32))
+            ^
+NameError('carries is not defined')

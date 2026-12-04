@@ -1,0 +1,4 @@
+GPU: NVIDIA L4
+Checking: kernels/scan_v026.py
+Shapes: 28
+Tolerances loaded for NVIDIA L4

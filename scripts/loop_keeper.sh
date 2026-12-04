@@ -22,9 +22,9 @@ while true; do
         exit 0
     fi
 
-    if [ ! -f "$REPO_DIR/results/PAUSE" ] && ! pgrep -f "^/bin/bash ./scripts/agent_loop.sh" >/dev/null 2>&1; then
+    if [ ! -f "$REPO_DIR/results/PAUSE" ] && ! pgrep -f "scripts/agent_loop[.]sh" >/dev/null 2>&1; then
         log "No agent_loop.sh running, starting one"
-        nohup bash ./scripts/agent_loop.sh 12 >> results/agent_logs/nohup.out 2>&1 &
+        nohup ./scripts/agent_loop.sh 12 >> results/agent_logs/nohup.out 2>&1 &
         log "Started agent_loop.sh (pid=$!)"
     fi
 

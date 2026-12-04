@@ -21,7 +21,7 @@ Phase C: Triton kernel development. Harness locked.
 - 16 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-None (e028 complete)
+e029: 2D carry with row-masked gather/scatter (Idea #2 fix). scan_v026.py. Gate: G3 (bench submitted, run 20261204-142944-bench-e029).
 
 ## In-Flight Runs
 None
