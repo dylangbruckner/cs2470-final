@@ -1,0 +1,9 @@
+{
+  "run_id": "20261203-190954-profile-b1-both-configs",
+  "kind": "profile",
+  "exp_id": "b1-both-configs",
+  "cmd": "bash scripts/profile_b1_both.sh",
+  "git_sha": "431c994dfeb00bae7315bc464279feb6b3d044c1",
+  "dirty": true,
+  "submit_time": "2026-12-03T19:10:07-05:00"
+}

@@ -1,0 +1,9 @@
+{
+  "run_id": "20261203-191208-check-sass-source",
+  "kind": "check",
+  "exp_id": "sass-source",
+  "cmd": "bash scripts/extract_sass_source.sh",
+  "git_sha": "431c994dfeb00bae7315bc464279feb6b3d044c1",
+  "dirty": true,
+  "submit_time": "2026-12-03T19:12:22-05:00"
+}

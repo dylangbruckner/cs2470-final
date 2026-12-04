@@ -1,0 +1,9 @@
+{
+  "run_id": "20261203-190704-profile-sass-cuda-b8n128",
+  "kind": "profile",
+  "exp_id": "sass-cuda-b8n128",
+  "cmd": "bash scripts/profile_sass.sh cuda B8_D2048_L2048_N128 sass_cuda_B8N128",
+  "git_sha": "431c994dfeb00bae7315bc464279feb6b3d044c1",
+  "dirty": true,
+  "submit_time": "2026-12-03T19:07:17-05:00"
+}

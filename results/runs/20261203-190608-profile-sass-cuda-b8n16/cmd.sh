@@ -1,0 +1,1 @@
+bash scripts/profile_sass.sh cuda B8_D2048_L2048_N16 sass_cuda_B8N16
