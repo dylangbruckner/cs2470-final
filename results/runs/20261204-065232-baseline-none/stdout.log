@@ -1,0 +1,42 @@
+=== Self-test: chunked reference ===
+Chunking self-test: max_abs_err=0.000000e+00, output_scale=239.3956, normalized=0.000000e+00
+Chunking self-test PASSED
+PASSED
+=== Measuring copy bandwidth ===
+  Trial 1: 229.4 GB/s
+  Trial 2: 228.7 GB/s
+  Trial 3: 229.3 GB/s
+  Trial 4: 227.9 GB/s
+  Trial 5: 229.7 GB/s
+  Median: 229.25 GB/s
+=== Measuring tolerances (normalized, per-shape) ===
+  B1_D1536_L512_N16: norm=3.2835e-03 mean=1.4118e-03 tol_max=6.5671e-03 tol_mean=2.8236e-03 ulps=0.4 ref_max=299.0
+  B8_D1536_L512_N16: norm=2.4614e-03 mean=1.4097e-03 tol_max=4.9228e-03 tol_mean=2.8194e-03 ulps=0.3 ref_max=579.8
+  B1_D1536_L2048_N16: norm=2.7595e-03 mean=1.4095e-03 tol_max=5.5190e-03 tol_mean=2.8191e-03 ulps=0.4 ref_max=852.9
+  B8_D1536_L2048_N16: norm=2.8494e-03 mean=1.4100e-03 tol_max=5.6988e-03 tol_mean=2.8200e-03 ulps=0.4 ref_max=920.0
+  B1_D1536_L8192_N16: norm=3.0119e-03 mean=1.4101e-03 tol_max=6.0238e-03 tol_mean=2.8202e-03 ulps=0.4 ref_max=1188.7
+  B8_D1536_L8192_N16: norm=2.4468e-03 mean=1.4095e-03 tol_max=4.8937e-03 tol_mean=2.8190e-03 ulps=0.3 ref_max=1551.4
+  B1_D2048_L512_N16: norm=3.2835e-03 mean=1.4107e-03 tol_max=6.5671e-03 tol_mean=2.8214e-03 ulps=0.4 ref_max=299.0
+  B8_D2048_L512_N16: norm=2.7326e-03 mean=1.4094e-03 tol_max=5.4652e-03 tol_mean=2.8188e-03 ulps=0.3 ref_max=973.9
+  B1_D2048_L2048_N16: norm=3.1427e-03 mean=1.4092e-03 tol_max=6.2855e-03 tol_mean=2.8184e-03 ulps=0.4 ref_max=734.0
+  B8_D2048_L2048_N16: norm=2.9380e-03 mean=1.4093e-03 tol_max=5.8760e-03 tol_mean=2.8186e-03 ulps=0.4 ref_max=1410.6
+  B1_D2048_L8192_N16: norm=3.1361e-03 mean=1.4096e-03 tol_max=6.2722e-03 tol_mean=2.8192e-03 ulps=0.4 ref_max=1725.5
+  B8_D2048_L8192_N16: norm=3.6327e-03 mean=1.4094e-03 tol_max=7.2653e-03 tol_mean=2.8188e-03 ulps=0.5 ref_max=2072.5
+  B1_D4096_L512_N16: norm=2.7653e-03 mean=1.4101e-03 tol_max=5.5305e-03 tol_mean=2.8202e-03 ulps=0.4 ref_max=462.8
+  B8_D4096_L512_N16: norm=3.6333e-03 mean=1.4095e-03 tol_max=7.2665e-03 tol_mean=2.8190e-03 ulps=0.5 ref_max=538.5
+  B1_D4096_L2048_N16: norm=3.0497e-03 mean=1.4096e-03 tol_max=6.0994e-03 tol_mean=2.8193e-03 ulps=0.4 ref_max=1066.3
+  B8_D4096_L2048_N16: norm=2.6864e-03 mean=1.4090e-03 tol_max=5.3729e-03 tol_mean=2.8179e-03 ulps=0.3 ref_max=1368.1
+  B1_D4096_L8192_N16: norm=2.6079e-03 mean=1.4095e-03 tol_max=5.2158e-03 tol_mean=2.8190e-03 ulps=0.3 ref_max=2921.5
+  B8_D4096_L8192_N16: norm=2.8471e-03 mean=1.4091e-03 tol_max=5.6943e-03 tol_mean=2.8181e-03 ulps=0.4 ref_max=2411.9
+  B1_D5120_L512_N16: norm=2.0805e-03 mean=1.4104e-03 tol_max=4.1611e-03 tol_mean=2.8208e-03 ulps=0.3 ref_max=472.3
+  B8_D5120_L512_N16: norm=2.4134e-03 mean=1.4095e-03 tol_max=4.8268e-03 tol_mean=2.8190e-03 ulps=0.3 ref_max=510.0
+  B1_D5120_L2048_N16: norm=2.2467e-03 mean=1.4094e-03 tol_max=4.4934e-03 tol_mean=2.8188e-03 ulps=0.3 ref_max=841.5
+  B8_D5120_L2048_N16: norm=2.5391e-03 mean=1.4090e-03 tol_max=5.0782e-03 tol_mean=2.8180e-03 ulps=0.3 ref_max=982.0
+  B1_D5120_L8192_N16: norm=2.9300e-03 mean=1.4092e-03 tol_max=5.8601e-03 tol_mean=2.8183e-03 ulps=0.4 ref_max=2629.4
+  B8_D5120_L8192_N16: norm=3.2050e-03 mean=1.4090e-03 tol_max=6.4101e-03 tol_mean=2.8180e-03 ulps=0.4 ref_max=2540.1
+  B8_D2048_L2048_N16: norm=2.9380e-03 mean=1.4093e-03 tol_max=5.8760e-03 tol_mean=2.8186e-03 ulps=0.4 ref_max=1410.6
+  B8_D2048_L2048_N32: norm=3.4476e-03 mean=1.4095e-03 tol_max=6.8951e-03 tol_mean=2.8191e-03 ulps=0.4 ref_max=1554.2
+  B8_D2048_L2048_N64: norm=2.4785e-03 mean=1.4091e-03 tol_max=4.9570e-03 tol_mean=2.8182e-03 ulps=0.3 ref_max=1593.0
+  B8_D2048_L2048_N128: norm=2.6165e-03 mean=1.4093e-03 tol_max=5.2330e-03 tol_mean=2.8187e-03 ulps=0.3 ref_max=1497.9
+Wrote /shared/home/dyb587/mamba-opt/runs/20261204-065232-baseline-none/code/results/baselines/NVIDIA_L4/tolerances.json
+=== Timing CUDA kernel (all shapes) ===

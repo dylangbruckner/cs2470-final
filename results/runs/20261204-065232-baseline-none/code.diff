@@ -1,0 +1,54 @@
+diff --git a/results/STATE.md b/results/STATE.md
+index d7e949e..ccd7a07 100644
+--- a/results/STATE.md
++++ b/results/STATE.md
+@@ -15,10 +15,10 @@ Phase C: Triton kernel development. Harness locked.
+ - First time geomean exceeds 1.0x vs CUDA
+ 
+ ## Current Experiment
+-None (e021 complete)
++L4 baseline suite (Phase B) — worker landed on NVIDIA L4 for first time
+ 
+ ## In-Flight Runs
+-None
++None (submitting baseline steps)
+ 
+ ## Last Completed Experiment
+ - e021: REJECTED. Conditional scratch (BLOCK_N>=32 only). Geomean 1.038x (+0.4% over e017, within noise). N>=32 improved (N128: +31.8%, N64: +15.3%, N32: +9.7%) but only 3/28 shapes benefit. Scratch buffer direction fully exhausted.
+diff --git a/results/agent_logs/loop_20261203-1506.log b/results/agent_logs/loop_20261203-1506.log
+index 4bc021a..77f6b34 100644
+--- a/results/agent_logs/loop_20261203-1506.log
++++ b/results/agent_logs/loop_20261203-1506.log
+@@ -297,3 +297,8 @@ Worker job 28109: state=R
+ [2026-12-04T00:36:06-05:00] Agent exited rc=0, classify=continue
+ [2026-12-04T00:36:06-05:00] Last experiment not accepted, skipping referee
+ Results pulled to results/runs/
++[main 92d2602] loop iter 15: e021: rejected
++ 3 files changed, 15 insertions(+)
++Checkpoint complete: loop iter 15: e021: rejected
++[2026-12-04T00:36:26-05:00] Iteration 15 complete: e021: rejected
++[2026-12-04T00:36:26-05:00] === agent_loop.sh finished (15 iterations) ===
+diff --git a/results/agent_logs/nohup.out b/results/agent_logs/nohup.out
+index 01a9d4f..cb495d4 100644
+--- a/results/agent_logs/nohup.out
++++ b/results/agent_logs/nohup.out
+@@ -334,3 +334,19 @@ Worker job 28109: state=R
+ [2026-12-04T00:36:06-05:00] Agent exited rc=0, classify=continue
+ [2026-12-04T00:36:06-05:00] Last experiment not accepted, skipping referee
+ Results pulled to results/runs/
++[main 92d2602] loop iter 15: e021: rejected
++ 3 files changed, 15 insertions(+)
++Checkpoint complete: loop iter 15: e021: rejected
++[2026-12-04T00:36:26-05:00] Iteration 15 complete: e021: rejected
++[2026-12-04T00:36:26-05:00] === agent_loop.sh finished (15 iterations) ===
++nohup: ignoring input
++[2026-12-04T06:44:08-05:00] === agent_loop.sh starting: 15 iterations, dry_run=false ===
++[2026-12-04T06:44:08-05:00] --- Iteration 1/15 ---
++No worker job found, submitting...
++Submitted worker job 28514
++Worker job 28514: state=CF
++[2026-12-04T06:44:55-05:00] Waiting for worker to reach state R...
++[2026-12-04T06:45:11-05:00] Worker state: CF -- waiting 5 min
++[2026-12-04T06:50:29-05:00] Worker is RUNNING
++[2026-12-04T06:50:34-05:00] GPU model: NVIDIA L4
++[2026-12-04T06:50:34-05:00] Starting agent iteration 1 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261204-065034.json)

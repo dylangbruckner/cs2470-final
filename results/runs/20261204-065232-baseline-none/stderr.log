@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/shared/home/dyb587/mamba-opt/runs/20261204-065232-baseline-none/code/scripts/run_baselines.py", line 600, in <module>
+    steps[step]()
+  File "/shared/home/dyb587/mamba-opt/runs/20261204-065232-baseline-none/code/scripts/run_baselines.py", line 260, in step_cuda
+    print(f"  cuda {sk:30s} {rec['median_us']:10.1f} us  {rec['gbps']:8.1f} GB/s  {rec['pct_measured_bw']:5.1f}%  cv={rec['cv']:.4f}")
+                                                                                                                      ~~~^^^^^^
+KeyError: 'cv'

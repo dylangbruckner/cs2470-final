@@ -991,3 +991,40 @@ Geomean +0.4% over e017 (1.038x vs 1.034x), well within 2% noise band. G3 fails 
 
 ### Lesson
 Conditional scratch captures N>=32 gains cleanly but only 3/28 shapes have N>16 — insufficient to move geomean. The small N=16 regressions (2-6% on B1 L=512) come from: (1) extra scratch_ptr in kernel signature changes autotuner codegen, (2) zero-size tensor allocation adds ~2 us Python overhead per call. Scratch buffer direction is fully exhausted: e020 (all scratch, -2.1%), e021 (conditional, +0.4%), both rejected. The N>=32 improvement is real but unharvested — it requires a future experiment where something else simultaneously improves N=16 geomean enough to absorb the extra overhead. Move to instruction attribution (Ideas #3) or scan layout changes.
+
+---
+
+## L4 Baseline — NVIDIA L4 baseline suite (Phase B)
+
+**Date:** 2026-12-04
+**Run ID:** 20261204-070540-baseline-none
+**GPU:** NVIDIA L4 (sm_89, Ada)
+
+### Hardware
+- Spec bandwidth: 300 GB/s
+- Measured bandwidth: 229.85 GB/s (77% of spec)
+- SM count: 58
+- FP32 TFLOPS: 30.3
+- Roofline ridge point: AI = 131.8 FLOP/byte
+
+### CUDA Timing Summary
+All 28 shapes BW-bound. CUDA achieves 30-50% of measured bandwidth (62-116 GB/s).
+Small shapes (B1 L=512) have elevated noise (CV up to 13%).
+Large shapes (B8 L=8192) are stable (CV < 0.3%).
+
+### Noise Bands
+Single-node only (no cross-node data yet). noise_band = max(2%, 2×within_CV).
+Small-shape bands are very high: B8_D4096_L512_N16 at 28%, B1_D5120_L512_N16 at 26%.
+Large shapes: 2-3%. Geomean noise band effectively ~5-8% given shape mix.
+
+### Tolerances
+Identical methodology to A10G. Max normalized error 2.1e-3 to 3.6e-3, all within expected BF16 range.
+
+### Comparison to A10G
+- L4 measured BW is 230 GB/s vs A10G 475 GB/s (~2x ratio, matches spec ratio 300:600)
+- CUDA kernel achieves similar %BW on both GPUs (30-50%)
+- L4 has fewer SMs (58 vs 80) but newer architecture (Ada vs Ampere)
+- L4 noise bands are much wider (no cross-node data)
+
+### Next
+Need seeding experiment (§8.5) before optimization can begin on L4.

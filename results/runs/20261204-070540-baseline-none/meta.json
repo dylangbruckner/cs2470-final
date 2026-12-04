@@ -1,0 +1,9 @@
+{
+  "run_id": "20261204-070540-baseline-none",
+  "kind": "baseline",
+  "exp_id": "none",
+  "cmd": "python -u scripts/run_baselines.py selftest && python -u scripts/run_baselines.py bandwidth && python -u scripts/run_baselines.py tolerances && python -u scripts/run_baselines.py cuda && python -u scripts/run_baselines.py ref && python -u scripts/run_baselines.py compiled && python -u scripts/run_baselines.py finalize",
+  "git_sha": "b9c9a38b89d4726a4cf76a0ee62955c6511b46e8",
+  "dirty": true,
+  "submit_time": "2026-12-04T07:07:02-05:00"
+}

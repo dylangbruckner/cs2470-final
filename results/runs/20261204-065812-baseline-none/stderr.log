@@ -1,0 +1,18 @@
+Traceback (most recent call last):
+  File "/shared/home/dyb587/mamba-opt/runs/20261204-065812-baseline-none/code/scripts/run_baselines.py", line 600, in <module>
+    steps[step]()
+  File "/shared/home/dyb587/mamba-opt/runs/20261204-065812-baseline-none/code/scripts/run_baselines.py", line 310, in step_ref
+    rec = make_record("ref_fp32", s, all_times, bmin, peak_bw, note=note)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/mamba-opt/runs/20261204-065812-baseline-none/code/scripts/run_baselines.py", line 111, in make_record
+    trial_meds = per_trial_medians(all_times, n_trials)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/mamba-opt/runs/20261204-065812-baseline-none/code/scripts/run_baselines.py", line 92, in per_trial_medians
+    return [median(flat_times[t * n_rep:(t + 1) * n_rep]) for t in range(n_trials)]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/mamba-opt/runs/20261204-065812-baseline-none/code/scripts/run_baselines.py", line 92, in <listcomp>
+    return [median(flat_times[t * n_rep:(t + 1) * n_rep]) for t in range(n_trials)]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/statistics.py", line 565, in median
+    raise StatisticsError("no median for empty data")
+statistics.StatisticsError: no median for empty data

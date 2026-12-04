@@ -1,0 +1,72 @@
+=== Self-test: chunked reference ===
+Chunking self-test: max_abs_err=0.000000e+00, output_scale=239.3956, normalized=0.000000e+00
+Chunking self-test PASSED
+PASSED
+=== Measuring copy bandwidth ===
+  Trial 1: 230.2 GB/s
+  Trial 2: 230.2 GB/s
+  Trial 3: 228.1 GB/s
+  Trial 4: 230.5 GB/s
+  Trial 5: 230.7 GB/s
+  Median: 230.15 GB/s
+=== Measuring tolerances (normalized, per-shape) ===
+  B1_D1536_L512_N16: norm=3.2835e-03 mean=1.4118e-03 tol_max=6.5671e-03 tol_mean=2.8236e-03 ulps=0.4 ref_max=299.0
+  B8_D1536_L512_N16: norm=2.4614e-03 mean=1.4097e-03 tol_max=4.9228e-03 tol_mean=2.8194e-03 ulps=0.3 ref_max=579.8
+  B1_D1536_L2048_N16: norm=2.7595e-03 mean=1.4095e-03 tol_max=5.5190e-03 tol_mean=2.8191e-03 ulps=0.4 ref_max=852.9
+  B8_D1536_L2048_N16: norm=2.8494e-03 mean=1.4100e-03 tol_max=5.6988e-03 tol_mean=2.8200e-03 ulps=0.4 ref_max=920.0
+  B1_D1536_L8192_N16: norm=3.0119e-03 mean=1.4101e-03 tol_max=6.0238e-03 tol_mean=2.8202e-03 ulps=0.4 ref_max=1188.7
+  B8_D1536_L8192_N16: norm=2.4468e-03 mean=1.4095e-03 tol_max=4.8937e-03 tol_mean=2.8190e-03 ulps=0.3 ref_max=1551.4
+  B1_D2048_L512_N16: norm=3.2835e-03 mean=1.4107e-03 tol_max=6.5671e-03 tol_mean=2.8214e-03 ulps=0.4 ref_max=299.0
+  B8_D2048_L512_N16: norm=2.7326e-03 mean=1.4094e-03 tol_max=5.4652e-03 tol_mean=2.8188e-03 ulps=0.3 ref_max=973.9
+  B1_D2048_L2048_N16: norm=3.1427e-03 mean=1.4092e-03 tol_max=6.2855e-03 tol_mean=2.8184e-03 ulps=0.4 ref_max=734.0
+  B8_D2048_L2048_N16: norm=2.9380e-03 mean=1.4093e-03 tol_max=5.8760e-03 tol_mean=2.8186e-03 ulps=0.4 ref_max=1410.6
+  B1_D2048_L8192_N16: norm=3.1361e-03 mean=1.4096e-03 tol_max=6.2722e-03 tol_mean=2.8192e-03 ulps=0.4 ref_max=1725.5
+  B8_D2048_L8192_N16: norm=3.6327e-03 mean=1.4094e-03 tol_max=7.2653e-03 tol_mean=2.8188e-03 ulps=0.5 ref_max=2072.5
+  B1_D4096_L512_N16: norm=2.7653e-03 mean=1.4101e-03 tol_max=5.5305e-03 tol_mean=2.8202e-03 ulps=0.4 ref_max=462.8
+  B8_D4096_L512_N16: norm=3.6333e-03 mean=1.4095e-03 tol_max=7.2665e-03 tol_mean=2.8190e-03 ulps=0.5 ref_max=538.5
+  B1_D4096_L2048_N16: norm=3.0497e-03 mean=1.4096e-03 tol_max=6.0994e-03 tol_mean=2.8193e-03 ulps=0.4 ref_max=1066.3
+  B8_D4096_L2048_N16: norm=2.6864e-03 mean=1.4090e-03 tol_max=5.3729e-03 tol_mean=2.8179e-03 ulps=0.3 ref_max=1368.1
+  B1_D4096_L8192_N16: norm=2.6079e-03 mean=1.4095e-03 tol_max=5.2158e-03 tol_mean=2.8190e-03 ulps=0.3 ref_max=2921.5
+  B8_D4096_L8192_N16: norm=2.8471e-03 mean=1.4091e-03 tol_max=5.6943e-03 tol_mean=2.8181e-03 ulps=0.4 ref_max=2411.9
+  B1_D5120_L512_N16: norm=2.0805e-03 mean=1.4104e-03 tol_max=4.1611e-03 tol_mean=2.8208e-03 ulps=0.3 ref_max=472.3
+  B8_D5120_L512_N16: norm=2.4134e-03 mean=1.4095e-03 tol_max=4.8268e-03 tol_mean=2.8190e-03 ulps=0.3 ref_max=510.0
+  B1_D5120_L2048_N16: norm=2.2467e-03 mean=1.4094e-03 tol_max=4.4934e-03 tol_mean=2.8188e-03 ulps=0.3 ref_max=841.5
+  B8_D5120_L2048_N16: norm=2.5391e-03 mean=1.4090e-03 tol_max=5.0782e-03 tol_mean=2.8180e-03 ulps=0.3 ref_max=982.0
+  B1_D5120_L8192_N16: norm=2.9300e-03 mean=1.4092e-03 tol_max=5.8601e-03 tol_mean=2.8183e-03 ulps=0.4 ref_max=2629.4
+  B8_D5120_L8192_N16: norm=3.2050e-03 mean=1.4090e-03 tol_max=6.4101e-03 tol_mean=2.8180e-03 ulps=0.4 ref_max=2540.1
+  B8_D2048_L2048_N16: norm=2.9380e-03 mean=1.4093e-03 tol_max=5.8760e-03 tol_mean=2.8186e-03 ulps=0.4 ref_max=1410.6
+  B8_D2048_L2048_N32: norm=3.4476e-03 mean=1.4095e-03 tol_max=6.8951e-03 tol_mean=2.8191e-03 ulps=0.4 ref_max=1554.2
+  B8_D2048_L2048_N64: norm=2.4785e-03 mean=1.4091e-03 tol_max=4.9570e-03 tol_mean=2.8182e-03 ulps=0.3 ref_max=1593.0
+  B8_D2048_L2048_N128: norm=2.6165e-03 mean=1.4093e-03 tol_max=5.2330e-03 tol_mean=2.8187e-03 ulps=0.3 ref_max=1497.9
+Wrote /shared/home/dyb587/mamba-opt/runs/20261204-065812-baseline-none/code/results/baselines/NVIDIA_L4/tolerances.json
+=== Timing CUDA kernel (all shapes) ===
+  cuda B1_D1536_L512_N16                    82.9 us      77.5 GB/s   33.7%  cv=0.0055
+  cuda B8_D1536_L512_N16                   452.6 us     112.0 GB/s   48.7%  cv=0.0838
+  cuda B1_D1536_L2048_N16                  266.8 us      95.2 GB/s   41.4%  cv=0.0533
+  cuda B8_D1536_L2048_N16                 1867.7 us     108.4 GB/s   47.1%  cv=0.0104
+  cuda B1_D1536_L8192_N16                  953.3 us     106.2 GB/s   46.2%  cv=0.0401
+  cuda B8_D1536_L8192_N16                 7765.0 us     104.3 GB/s   45.3%  cv=0.0251
+  cuda B1_D2048_L512_N16                   124.9 us      68.5 GB/s   29.8%  cv=0.0816
+  cuda B8_D2048_L512_N16                   605.2 us     111.5 GB/s   48.5%  cv=0.0810
+  cuda B1_D2048_L2048_N16                  321.5 us     105.2 GB/s   45.7%  cv=0.0540
+  cuda B8_D2048_L2048_N16                 2596.9 us     103.8 GB/s   45.1%  cv=0.0204
+  cuda B1_D2048_L8192_N16                 1200.6 us     112.3 GB/s   48.8%  cv=0.0456
+  cuda B8_D2048_L8192_N16                10610.2 us     101.6 GB/s   44.1%  cv=0.0231
+  cuda B1_D4096_L512_N16                   193.5 us      88.3 GB/s   38.4%  cv=0.0948
+  cuda B8_D4096_L512_N16                  1273.9 us     105.8 GB/s   46.0%  cv=0.0853
+  cuda B1_D4096_L2048_N16                  608.8 us     110.9 GB/s   48.2%  cv=0.0611
+  cuda B8_D4096_L2048_N16                 5311.5 us     101.3 GB/s   44.0%  cv=0.0248
+  cuda B1_D4096_L8192_N16                 2397.2 us     112.3 GB/s   48.8%  cv=0.0126
+  cuda B8_D4096_L8192_N16                21379.1 us     100.7 GB/s   43.7%  cv=0.0030
+  cuda B1_D5120_L512_N16                   226.3 us      94.3 GB/s   41.0%  cv=0.1215
+  cuda B8_D5120_L512_N16                  1633.3 us     103.1 GB/s   44.8%  cv=0.0486
+  cuda B1_D5120_L2048_N16                  733.2 us     115.1 GB/s   50.0%  cv=0.0559
+  cuda B8_D5120_L2048_N16                 6636.0 us     101.3 GB/s   44.0%  cv=0.0205
+  cuda B1_D5120_L8192_N16                 3087.4 us     109.0 GB/s   47.3%  cv=0.0202
+  cuda B8_D5120_L8192_N16                26712.1 us     100.7 GB/s   43.7%  cv=0.0001
+  cuda B8_D2048_L2048_N16                 2621.4 us     102.9 GB/s   44.7%  cv=0.0064
+  cuda B8_D2048_L2048_N32                 4221.9 us      64.1 GB/s   27.9%  cv=0.0091
+  cuda B8_D2048_L2048_N64                 7487.0 us      36.5 GB/s   15.9%  cv=0.0046
+  cuda B8_D2048_L2048_N128               14172.7 us      19.6 GB/s    8.5%  cv=0.0007
+Wrote 28 CUDA records
+=== Timing eager ref (L<=2048, 1 trial, 3 reps, 60s cap) ===

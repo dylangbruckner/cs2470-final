@@ -297,3 +297,8 @@ Worker job 28109: state=R
 [2026-12-04T00:36:06-05:00] Agent exited rc=0, classify=continue
 [2026-12-04T00:36:06-05:00] Last experiment not accepted, skipping referee
 Results pulled to results/runs/
+[main 92d2602] loop iter 15: e021: rejected
+ 3 files changed, 15 insertions(+)
+Checkpoint complete: loop iter 15: e021: rejected
+[2026-12-04T00:36:26-05:00] Iteration 15 complete: e021: rejected
+[2026-12-04T00:36:26-05:00] === agent_loop.sh finished (15 iterations) ===

@@ -1,0 +1,11 @@
+{
+  "measured_bandwidth_gbps": 229.85,
+  "trials_gbps": [
+    229.35,
+    229.45,
+    229.85,
+    230.46,
+    229.85
+  ],
+  "tensor_bytes": 268435456
+}

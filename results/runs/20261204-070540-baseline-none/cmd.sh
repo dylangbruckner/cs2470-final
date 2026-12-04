@@ -1,0 +1,1 @@
+python -u scripts/run_baselines.py selftest && python -u scripts/run_baselines.py bandwidth && python -u scripts/run_baselines.py tolerances && python -u scripts/run_baselines.py cuda && python -u scripts/run_baselines.py ref && python -u scripts/run_baselines.py compiled && python -u scripts/run_baselines.py finalize

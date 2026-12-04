@@ -202,3 +202,16 @@ e019 and e021 are **not** retroactively accepted. The next experiment combines t
 **Context:** Need to cover the range of real Mamba model dimensions while keeping the benchmark tractable.  
 **Decision:** Per PLAN.md §6: d_inner ∈ {1536, 2048, 4096, 5120}, L ∈ {512, 2048, 8192}, B ∈ {1, 8}, N=16. Plus d_state sweep N ∈ {16, 32, 64, 128} at d_inner=2048, L=2048, B=8. BF16 inputs, FP32 for A and D. Total: 24 main + 4 sweep = 28 shapes.  
 **Consequences:** Covers mamba-130m (D=1536) through mamba-2.8b (D=5120), short to long sequences, single and batched. The d_state sweep tests scaling beyond the default N=16.
+
+## ADR-018: NVIDIA L4 baseline frozen (single-node)
+**Date:** 2026-12-04
+**Context:** Worker landed on NVIDIA L4 for first time (job 28514, node gpu-dy-gpu-cr-1). No L4 baseline existed. Ran full baseline suite: selftest, bandwidth, tolerances, CUDA timing, ref timing, compiled timing, finalize (run 20261204-070540-baseline-none). Two prior attempts failed due to bugs in run_baselines.py (KeyError 'cv' in CUDA print, empty-median in ref step); both fixed.
+**Decision:** Freeze L4 baseline with single-node data. Cross-node noise data deferred until a second L4 node is available. Noise bands use max(2%, 2×within_CV). Small-shape bands are very wide (up to 28%) due to high within-run CV on the L4.
+**Alternatives considered:** Wait for cross-node data before freezing (rejected: blocks all L4 work; can add node2 data later and re-freeze as v2).
+**Consequences:** L4 lineage can begin (seeding next). Noise bands are conservative for small shapes; geomean comparisons may need larger improvements to clear the band. If a second L4 node becomes available, re-run CUDA timing and update noise bands.
+
+## ADR-019: run_baselines.py bug fixes
+**Date:** 2026-12-04
+**Context:** run_baselines.py had two bugs exposed by L4 baseline run: (1) step_cuda print referenced `rec['cv']` instead of `rec['cv_of_medians']`, (2) step_ref and step_compiled called make_record with default n_trials=5 but only ran 1 trial of 3 reps, causing empty-median error.
+**Decision:** Fixed both: `rec['cv']` → `rec['cv_of_medians']`, added `n_trials=1` for ref and compiled steps.
+**Consequences:** Baselines script now works for both A10G and L4. A10G baseline was run before these bugs existed (the cv field may have worked differently in an earlier version).

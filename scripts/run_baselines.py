@@ -257,7 +257,7 @@ def step_cuda():
             all_times.extend(times)
         rec = make_record("cuda", s, all_times, bmin, peak_bw)
         records.append(rec)
-        print(f"  cuda {sk:30s} {rec['median_us']:10.1f} us  {rec['gbps']:8.1f} GB/s  {rec['pct_measured_bw']:5.1f}%  cv={rec['cv']:.4f}")
+        print(f"  cuda {sk:30s} {rec['median_us']:10.1f} us  {rec['gbps']:8.1f} GB/s  {rec['pct_measured_bw']:5.1f}%  cv={rec['cv_of_medians']:.4f}")
         del inputs
     save_records("cuda_timing.json", records)
     print(f"Wrote {len(records)} CUDA records")
@@ -307,7 +307,7 @@ def step_ref():
 
         elapsed = time.time() - t0
         note = f"timeout ({elapsed:.0f}s)" if elapsed > 60 else None
-        rec = make_record("ref_fp32", s, all_times, bmin, peak_bw, note=note)
+        rec = make_record("ref_fp32", s, all_times, bmin, peak_bw, n_trials=1, note=note)
         records.append(rec)
         med = rec.get("median_us", 0) or 0
         print(f"  ref_fp32 {sk:30s} {med:10.1f} us" + (f"  ({note})" if note else ""))
@@ -384,7 +384,7 @@ def step_compiled():
 
         elapsed = time.time() - t0
         note = f"compile_time={compile_time:.0f}s" if compile_time > 10 else None
-        rec = make_record("ref_compiled", s, all_times, bmin, peak_bw, note=note)
+        rec = make_record("ref_compiled", s, all_times, bmin, peak_bw, n_trials=1, note=note)
         records.append(rec)
         med = rec.get("median_us", 0) or 0
         print(f"  ref_compiled {sk:30s} {med:10.1f} us  (compile={compile_time:.0f}s)")
