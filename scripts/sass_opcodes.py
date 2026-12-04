@@ -1,185 +1,179 @@
 #!/usr/bin/env python3
-"""Extract per-opcode SASS instruction counts from ncu --page raw CSV.
+"""Extract per-opcode SASS instruction counts from ncu --page source CSV.
 
-Usage: python scripts/sass_opcodes.py <raw_csv> <shape> [<raw_csv2> <shape2> ...]
+Usage:
+  python scripts/sass_opcodes.py --source <source_csv> --shape <shape> [--ref <ref_csv> --ref-shape <shape>]...
+  python scripts/sass_opcodes.py --source f1.csv --shape B8_D2048_L2048_N16 --ref cuda.csv --ref-shape B8_D2048_L2048_N16
 
-Outputs a table of top opcodes as thread instructions per element, grouped by category.
+Outputs markdown table of top opcodes as thread instructions per element, grouped by category.
 """
 
 import argparse
 import csv
 import re
 import sys
+from collections import defaultdict
 
 
-CATEGORIES = {
-    "global_ld": ["LDG", "LDGSTS", "LDGDEPBAR"],
-    "global_st": ["STG", "STGSUL"],
-    "shared_ld": ["LDS"],
-    "shared_st": ["STS"],
-    "local_ld": ["LDL"],
-    "local_st": ["STL"],
-    "MUFU": ["MUFU"],
-    "FFMA": ["FFMA"],
-    "FMUL": ["FMUL"],
-    "FADD": ["FADD"],
-    "SHFL": ["SHFL"],
-    "IMAD": ["IMAD"],
-    "IADD3": ["IADD3"],
-    "LEA": ["LEA"],
-    "SHF": ["SHF"],
-    "LOP3": ["LOP3"],
-    "ISETP": ["ISETP"],
-    "FSETP": ["FSETP"],
-    "SEL": ["SEL"],
-    "FSEL": ["FSEL"],
-    "F2F": ["F2F"],
-    "I2F": ["I2F"],
-    "F2I": ["F2I"],
-    "I2I": ["I2I"],
-    "MOV": ["MOV"],
-    "PRMT": ["PRMT"],
-    "BRA": ["BRA"],
-    "EXIT": ["EXIT"],
-    "NOP": ["NOP"],
-    "BAR": ["BAR"],
-    "WARPSYNC": ["WARPSYNC"],
-    "YIELD": ["YIELD"],
-    "CS2R": ["CS2R"],
-    "S2R": ["S2R"],
-}
-
-GROUPS = {
-    "global ld/st": ["LDG", "LDGSTS", "LDGDEPBAR", "STG", "STGSUL"],
-    "shared ld/st": ["LDS", "STS"],
-    "MUFU": ["MUFU"],
-    "FFMA/FMUL/FADD": ["FFMA", "FMUL", "FADD"],
-    "SHFL": ["SHFL"],
-    "int/addr (IMAD/IADD3/LEA/SHF/LOP3)": ["IMAD", "IADD3", "LEA", "SHF", "LOP3"],
-    "cmp/sel (ISETP/FSETP/SEL/FSEL)": ["ISETP", "FSETP", "SEL", "FSEL"],
-    "conversions (F2F/I2F/F2I/I2I)": ["F2F", "I2F", "F2I", "I2I"],
-    "MOV/PRMT": ["MOV", "PRMT"],
-    "branch/ctrl": ["BRA", "EXIT", "NOP", "BAR", "WARPSYNC", "YIELD", "CS2R", "S2R"],
-}
+GROUPS = [
+    ("global ld/st", ["LDG", "STG", "LDGSTS", "LDGDEPBAR"]),
+    ("MUFU", ["MUFU"]),
+    ("FFMA/FMUL/FADD", ["FFMA", "FMUL", "FADD"]),
+    ("SHFL", ["SHFL"]),
+    ("int/addr", ["IMAD", "IADD3", "LEA", "SHF", "LOP3"]),
+    ("cmp/sel", ["ISETP", "FSETP", "SEL", "FSEL"]),
+    ("conversions", ["F2F", "I2F", "F2I", "I2I", "FRND", "F2FP", "I2FP"]),
+    ("MOV/PRMT", ["MOV", "PRMT"]),
+    ("shared ld/st", ["LDS", "STS"]),
+    ("branch/ctrl", ["BRA", "EXIT", "NOP", "BAR", "WARPSYNC", "YIELD", "BSSY", "BSYNC", "RET", "CALL"]),
+    ("special", ["S2R", "CS2R", "R2P", "P2R", "VOTE", "REDUX"]),
+]
 
 
-def parse_shape(s):
-    m = re.match(r"B(\d+)_D(\d+)_L(\d+)_N(\d+)", s)
+def parse_n_elements(shape_str):
+    m = re.match(r"B(\d+)_D(\d+)_L(\d+)_N(\d+)", shape_str)
     if not m:
         return None
     return int(m.group(1)) * int(m.group(2)) * int(m.group(3)) * int(m.group(4))
 
 
-def extract_opcodes(raw_csv_path):
-    """Extract per-opcode warp instruction counts from raw CSV."""
-    opcodes = {}
-    with open(raw_csv_path, newline="") as f:
+def parse_source_csv(path):
+    """Parse ncu --page source --csv, return {opcode: total_thread_instructions}."""
+    opcodes = defaultdict(int)
+    with open(path) as f:
         reader = csv.reader(f)
-        headers = next(reader)
-        next(reader)  # units
-        data = next(reader)
+        # Skip kernel name row
+        try:
+            next(reader)
+        except StopIteration:
+            return opcodes
+        # Header row
+        try:
+            header = next(reader)
+        except StopIteration:
+            return opcodes
 
-    prefix = "smsp__sass_inst_executed_op_"
-    suffix = ".sum"
-    for h, d in zip(headers, data):
-        h = h.strip().strip('"')
-        d = d.strip().strip('"')
-        if h.startswith(prefix) and h.endswith(suffix):
-            opcode = h[len(prefix):-len(suffix)].upper()
+        try:
+            source_col = header.index("Source")
+        except ValueError:
+            source_col = 1
+        try:
+            thread_inst_col = header.index("Thread Instructions Executed")
+        except ValueError:
+            thread_inst_col = 4
+
+        for row in reader:
+            if len(row) <= max(source_col, thread_inst_col):
+                continue
+            src = row[source_col].strip()
+            m = re.match(r'\s*(\w+)', src)
+            if not m:
+                continue
+            opcode = m.group(1).upper()
             try:
-                count = float(d)
-                if count > 0:
-                    opcodes[opcode] = count
-            except ValueError:
-                pass
+                thread_inst = int(row[thread_inst_col])
+            except (ValueError, IndexError):
+                continue
+            opcodes[opcode] += thread_inst
     return opcodes
+
+
+def build_opcode_table(profiles, top_n=20):
+    """Build markdown table lines. profiles = [(label, {opcode: inst_per_elem}), ...]"""
+    all_ops = set()
+    for _, data in profiles:
+        all_ops.update(data.keys())
+
+    labels = [p[0] for p in profiles]
+    lines = []
+    lines.append("## SASS Opcode Breakdown (thread inst / element)")
+    lines.append("")
+
+    header = f"| {'Group':<20} | {'Opcode':<8} |"
+    for lbl in labels:
+        header += f" {lbl:>14} |"
+    lines.append(header)
+    sep = f"|{'-'*22}|{'-'*10}|"
+    for _ in labels:
+        sep += f"{'-'*16}|"
+    lines.append(sep)
+
+    seen = set()
+    for group_name, group_ops in GROUPS:
+        first = True
+        for op in group_ops:
+            if op not in all_ops:
+                continue
+            gname = group_name if first else ""
+            row = f"| {gname:<20} | {op:<8} |"
+            for _, data in profiles:
+                v = data.get(op, 0)
+                row += f" {v:>14.2f} |"
+            lines.append(row)
+            seen.add(op)
+            first = False
+
+    # Remaining (top by max across profiles)
+    remaining = sorted(all_ops - seen,
+                       key=lambda op: max(p[1].get(op, 0) for p in profiles),
+                       reverse=True)
+    for op in remaining[:5]:
+        any_val = any(p[1].get(op, 0) > 0.01 for p in profiles)
+        if any_val:
+            row = f"| {'other':<20} | {op:<8} |"
+            for _, data in profiles:
+                v = data.get(op, 0)
+                row += f" {v:>14.2f} |"
+            lines.append(row)
+
+    # Total
+    lines.append(sep)
+    row = f"| {'**TOTAL**':<20} | {'':<8} |"
+    for _, data in profiles:
+        total = sum(data.values())
+        row += f" **{total:>12.1f}** |"
+    lines.append(row)
+
+    return lines
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("inputs", nargs="+",
-                        help="Pairs: <raw_csv> <shape> ...")
+    parser.add_argument("--source", required=True, help="Primary source CSV")
+    parser.add_argument("--shape", required=True, help="Shape for primary")
+    parser.add_argument("--ref", action="append", default=[], help="Reference source CSV(s)")
+    parser.add_argument("--ref-shape", action="append", default=[], help="Shape for each ref")
+    parser.add_argument("--ref-label", action="append", default=[], help="Label for each ref")
+    parser.add_argument("--output", default=None, help="Output markdown file (default: stdout)")
     args = parser.parse_args()
 
-    if len(args.inputs) % 2 != 0:
-        print("ERROR: need pairs of <raw_csv> <shape>", file=sys.stderr)
+    n_elem = parse_n_elements(args.shape)
+    if not n_elem:
+        print(f"ERROR: bad shape '{args.shape}'", file=sys.stderr)
         sys.exit(1)
 
-    profiles = []
-    for i in range(0, len(args.inputs), 2):
-        raw_csv = args.inputs[i]
-        shape_str = args.inputs[i + 1]
-        n_elements = parse_shape(shape_str)
-        if n_elements is None:
-            print(f"ERROR: bad shape '{shape_str}'", file=sys.stderr)
-            sys.exit(1)
-        opcodes = extract_opcodes(raw_csv)
-        profiles.append({
-            "label": raw_csv.split("/")[-1].replace("_raw.csv", ""),
-            "shape": shape_str,
-            "n_elements": n_elements,
-            "opcodes": opcodes,
-        })
+    opcodes = parse_source_csv(args.source)
+    per_elem = {op: count / n_elem for op, count in opcodes.items()}
+    profiles = [("this", per_elem)]
 
-    # Collect all opcodes across profiles
-    all_opcodes = set()
-    for p in profiles:
-        all_opcodes.update(p["opcodes"].keys())
+    for i, ref_csv in enumerate(args.ref):
+        ref_shape = args.ref_shape[i] if i < len(args.ref_shape) else args.shape
+        ref_label = args.ref_label[i] if i < len(args.ref_label) else f"ref{i}"
+        ref_n = parse_n_elements(ref_shape)
+        if not ref_n:
+            continue
+        ref_opcodes = parse_source_csv(ref_csv)
+        ref_per_elem = {op: count / ref_n for op, count in ref_opcodes.items()}
+        profiles.append((ref_label, ref_per_elem))
 
-    # Build grouped table
-    print("## SASS Instruction Breakdown (thread instructions per element)")
-    print()
+    table_lines = build_opcode_table(profiles)
 
-    # Header
-    labels = [p["label"] for p in profiles]
-    header = f"{'Group':<40} {'Opcode':<10}"
-    for lbl in labels:
-        header += f" {lbl:>20}"
-    print(header)
-    print("-" * len(header))
-
-    group_totals = {lbl: 0.0 for lbl in labels}
-    seen_opcodes = set()
-
-    for group_name, group_ops in GROUPS.items():
-        group_has_data = False
-        for op in group_ops:
-            # Check all case variants
-            for opc in all_opcodes:
-                if opc.upper() == op.upper():
-                    row = f"{'  ' + group_name if not group_has_data else '':<40} {opc:<10}"
-                    for p in profiles:
-                        count = p["opcodes"].get(opc, 0)
-                        thread_inst = count * 32 / p["n_elements"] if p["n_elements"] > 0 else 0
-                        row += f" {thread_inst:>20.2f}"
-                        group_totals[p["label"]] += thread_inst
-                    print(row)
-                    seen_opcodes.add(opc)
-                    group_has_data = True
-
-    # Remaining opcodes not in any group
-    remaining = all_opcodes - seen_opcodes
-    if remaining:
-        for opc in sorted(remaining):
-            any_nonzero = False
-            for p in profiles:
-                if p["opcodes"].get(opc, 0) > 0:
-                    any_nonzero = True
-            if any_nonzero:
-                row = f"{'  other':<40} {opc:<10}"
-                for p in profiles:
-                    count = p["opcodes"].get(opc, 0)
-                    thread_inst = count * 32 / p["n_elements"] if p["n_elements"] > 0 else 0
-                    row += f" {thread_inst:>20.2f}"
-                print(row)
-
-    # Totals
-    print("-" * len(header))
-    row = f"{'TOTAL':<40} {'':<10}"
-    for p in profiles:
-        total = sum(c * 32 / p["n_elements"] for c in p["opcodes"].values())
-        row += f" {total:>20.2f}"
-    print(row)
+    if args.output:
+        with open(args.output, 'w') as f:
+            f.write("\n".join(table_lines) + "\n")
+        print(f"Wrote {args.output}")
+    else:
+        print("\n".join(table_lines))
 
 
 if __name__ == "__main__":

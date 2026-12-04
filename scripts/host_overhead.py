@@ -6,10 +6,10 @@ Usage: python scripts/host_overhead.py <impl> <shapes...>
   shapes: B<B>_D<D>_L<L>_N<N> ...
 
 Reports per shape:
-  - bench-style time (CUDA events, L2 flush, sync per call)
-  - kernel time via torch.profiler (mean CUDA kernel duration)
-  - CPU wrapper time (perf_counter over 1000 calls, no sync)
-  - host overhead = bench_time - kernel_time
+  - bench_us: CUDA-event timed (same as harness/bench.py time_fn)
+  - kernel_us: GPU kernel duration via torch.profiler (selective_scan only)
+  - pre_launch_us: bench_us - kernel_us (wrapper + launch overhead)
+  - cpu_us: perf_counter over 1000 calls without sync (Python + launch, no kernel wait)
 """
 
 import argparse
@@ -65,30 +65,50 @@ def bench_style_time(fn, inputs, n_warmup=5, n_rep=50):
 
 
 def profiler_kernel_time(fn, inputs, n_warmup=5, n_rep=50):
-    """Get mean GPU kernel duration via torch.profiler."""
+    """Get mean selective_scan GPU kernel duration via torch.profiler.
+
+    Uses device_time_total (torch 2.6+). Filters to selective_scan kernel only,
+    excluding L2-flush fill and other non-scan kernels.
+    """
     for _ in range(n_warmup):
         fn(*inputs)
     torch.cuda.synchronize()
 
     with torch.profiler.profile(
-        activities=[torch.profiler.ProfilerActivity.CUDA],
+        activities=[
+            torch.profiler.ProfilerActivity.CPU,
+            torch.profiler.ProfilerActivity.CUDA,
+        ],
         record_shapes=False,
     ) as prof:
         for _ in range(n_rep):
             fn(*inputs)
             torch.cuda.synchronize()
 
-    # Sum CUDA kernel time from profiler events
-    total_cuda_us = 0.0
-    for e in prof.key_averages():
-        if e.count > 0:
-            # Try cuda_time_total (newer torch), fall back to self_cuda_time_total
-            cuda_t = getattr(e, 'cuda_time_total', None)
-            if cuda_t is None:
-                cuda_t = getattr(e, 'self_cuda_time_total', 0)
-            if cuda_t and cuda_t > 0:
-                total_cuda_us += cuda_t
-    return total_cuda_us / n_rep  # mean per call
+    # Look at individual CUDA events, not key_averages
+    total_scan_us = 0.0
+    scan_count = 0
+    for evt in prof.events():
+        if evt.device_type == torch.autograd.DeviceType.CUDA:
+            name = evt.name.lower()
+            # Match selective_scan kernel; exclude fill/memset/memcpy
+            if "selective_scan" in name or "_selective_scan" in name:
+                total_scan_us += evt.duration  # already in us
+                scan_count += 1
+
+    if scan_count == 0:
+        # Fallback: sum all CUDA kernels except obvious non-scan ones
+        for evt in prof.events():
+            if evt.device_type == torch.autograd.DeviceType.CUDA:
+                name = evt.name.lower()
+                if "memset" in name or "memcpy" in name or "fill" in name:
+                    continue
+                total_scan_us += evt.duration
+                scan_count += 1
+
+    if scan_count > 0:
+        return total_scan_us / n_rep
+    return 0.0
 
 
 def cpu_wrapper_time(fn, inputs, n_calls=1000):
@@ -127,8 +147,8 @@ def main():
     print(f"GPU: {torch.cuda.get_device_name(0)}")
     print(f"Impl: {impl_name}")
     print()
-    print(f"{'Shape':<28} {'bench_us':>10} {'kernel_us':>10} {'cpu_us':>10} {'overhead_us':>12} {'overhead%':>10}")
-    print("-" * 90)
+    print(f"{'Shape':<28} {'bench_us':>10} {'kernel_us':>10} {'prelaunch_us':>12} {'cpu_us':>10}")
+    print("-" * 76)
 
     for shape_str in args.shapes:
         B, D, L, N = parse_shape(shape_str)
@@ -136,12 +156,10 @@ def main():
 
         bench_us = bench_style_time(fn, inputs)
         kernel_us = profiler_kernel_time(fn, inputs)
+        prelaunch_us = bench_us - kernel_us
         cpu_us = cpu_wrapper_time(fn, inputs)
-        overhead_us = bench_us - kernel_us
-        overhead_pct = overhead_us / bench_us * 100 if bench_us > 0 else 0
 
-        print(f"{shape_str:<28} {bench_us:>10.1f} {kernel_us:>10.1f} {cpu_us:>10.1f} "
-              f"{overhead_us:>12.1f} {overhead_pct:>9.1f}%")
+        print(f"{shape_str:<28} {bench_us:>10.1f} {kernel_us:>10.1f} {prelaunch_us:>12.1f} {cpu_us:>10.1f}")
 
     # Print wrapper analysis for Triton impl
     if not is_cuda:

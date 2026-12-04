@@ -650,3 +650,44 @@ Stopped at G3. Geomean within noise of e012 (0.996x ratio). No target shape impr
 
 ### Lesson
 Adding intermediate NB values {16,32,64} to the config set does not improve N>=64 shapes. The autotuner still prefers NB=BLOCK_N (v007 fallback) for N=128, meaning the new NB-blocked configs with smaller scan state were slower despite lower register count. Root cause: the N-inner carry management (sel gather/scatter per N-block per chunk) adds overhead proportional to NUM_N_BLOCKS = BLOCK_N/NB. For N=128 with NB=16, that's 8 N-blocks per chunk — 8× the carry overhead vs NB=128. The register/occupancy benefit (255→~128 regs, 16%→33% occupancy) does not compensate. Improving N=128 requires a fundamentally different approach: either reducing per-N-block carry overhead (direct indexing instead of sel matrices) or restructuring the scan to avoid per-N-block processing entirely.
+
+## e015 — exp2 trim + EVEN flags (mask elimination)
+
+**Target GPU:** NVIDIA A10G
+**Parent:** e012 (scan_v012.py)
+**Kernel:** scan_v014.py
+**Tags:** precision, autotune, registers
+
+### Hypothesis
+(1) Precompute A_LOG2E = A*LOG2E once per program, saving 1 FMUL per [N,BLOCK_L] element per chunk. (2) Constexpr EVEN_N flag (dstate==BLOCK_N) eliminates all n_mask/n_valid runtime checks. (3) Constexpr EVEN_L flag (seqlen%BLOCK_L==0) eliminates remainder codegen. Targets v012's 44% int/compare/select ALU pipe.
+
+### Prediction
+2-5% geomean over e012 (0.952x to 0.97-1.00x). ISETP/SEL instructions down. Int/compare/select pipe 44% to ~35-40%.
+
+### Change
+Added `@triton.heuristics` for EVEN_N and EVEN_L constexpr flags. EVEN_N=True skips n_mask/n_valid computation and masked loads. EVEN_L=True skips remainder chunk codegen. Precomputed A_LOG2E = A*LOG2E once per program (outside L loop). In NB-blocked path, A loaded once for all N states and sliced per N-block via sel.
+
+### Results
+- **run_id (check):** 20261203-191202-check-e015 — all 28 shapes pass, exit 0
+- **run_id (bench):** 20261203-192125-bench-e015
+- **env_drift:** false
+- **Geomean:** 0.9521x vs CUDA (e012: 0.9516x, ratio 1.0005)
+
+| Shape | e012 | e015 | Delta |
+|-------|------|------|-------|
+| B8_D2048_L2048_N128 | 0.700x | 0.956x | **+36.7%** |
+| B8_D2048_L2048_N64 | 0.822x | 0.938x | +14.1% |
+| B8_D2048_L2048_N32 | 0.933x | 1.007x | +8.0% |
+| B8_D4096_L512_N16 | 0.959x | 1.095x | +14.2% |
+| B8_D5120_L512_N16 | 0.809x | 0.935x | +15.5% |
+| B1_D5120_L8192_N16 | 1.198x | 1.104x | **-7.8%** |
+| B1_D4096_L8192_N16 | 1.172x | 1.090x | -7.0% |
+| B1_D1536_L8192_N16 | 1.013x | 0.913x | **-9.9%** |
+
+15/28 shapes above 1.0x (down from 19). Mixed: N>=32 shapes improved dramatically, B=1 L=8192 shapes regressed 7-10%.
+
+### Verdict: rejected
+Stopped at G3. Geomean within noise of e012. B=1 L=8192 regressions exceed noise band.
+
+### Lesson
+EVEN_N constexpr flag dramatically helps large-N shapes (N=128: +37%, N=64: +14%) by eliminating runtime n_mask/n_valid checks that are always true. However, the EVEN heuristics change Triton's code generation enough to shift autotuner config choices on N=16 shapes, causing B=1 L=8192 regressions (~10%). The exp2 A_LOG2E precomputation had no measurable effect (confirming e006's finding that Triton CSE handles this). Future approach: apply EVEN_N only to N>=32 shapes (where BLOCK_N > dstate is possible) and keep v012 code path for N=16 shapes. Or: separate the EVEN_N improvement into a targeted N>=32 optimization without touching N=16 codegen.

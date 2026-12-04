@@ -14,12 +14,13 @@ Phase C: Triton kernel development. Harness locked.
 - 19 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-None (e014 complete)
+None (e015 complete)
 
 ## In-Flight Runs
 None
 
 ## Last Completed Experiment
+- e015: rejected. exp2 trim + EVEN flags. Geomean 0.9521x (1.0005x of e012). EVEN_N hugely helps N>=32 (N=128: +37%, N=64: +14%), but EVEN heuristics change codegen enough to regress B=1 L=8192 shapes by 7-10%. A_LOG2E precompute no effect (CSE). Net flat.
 - e014: rejected. Config superset for N>=64 (NB={16,32,64}). Geomean 0.9477x (0.996x of e012). N=128 +1.2% (noise). Autotuner did not pick new intermediate NB configs — carry overhead outweighs register/occupancy gains.
 - e013: accepted (measurement only). Autotune stability confirmed. v007 0/28 config diffs, v012 1/28. Geomeans: v007 0.876x, v012 0.943x (ratio 1.076x). Red flag resolved: ncu perturbation artifact, not instability. ADR-009.
 - e012: accepted (NEW BEST). 0.952x geomean (7.9% over v007 0.881x). NB-blocking with constexpr fallback. 19/28 shapes >1.0x vs CUDA. Zero regressions. Autotuner picks NB<BLOCK_N + larger BLOCK_L where it helps.
@@ -50,12 +51,12 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-e014 confirms config expansion alone does not help N>=64 shapes. Ideas queue #1 (config superset) done/rejected.
+e015 showed EVEN_N helps N>=32 enormously but hurts N=16 L=8192 via codegen shift. Key finding: mask elimination is valuable, but only for large-N.
 Remaining priorities on v012 base:
-1. exp2 trim (Ideas #2): precompute A*log2(e) once, use exp2(delta*A2). Removes FMUL per element. Pure instruction reduction.
-2. D-blocking (Ideas #3): share B/C tile loads across D rows. Check L1 hit rate first.
-3. Small-shape L-split across programs (Ideas #4), only if B1_L512 stays below 0.95x.
-4. FMA-friendly scan combine (Ideas #5).
+1. D-blocking (Ideas #6): share B/C tile loads across D rows. Check L1 hit rate first.
+2. FMA-friendly scan combine (Ideas #5).
+3. Targeted EVEN_N for N>=32 only (keep v012 codepath for N=16) — not in ideas queue yet.
+4. Small-shape L-split across programs (Ideas #4), only if B1_L512 stays below 0.95x.
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.
