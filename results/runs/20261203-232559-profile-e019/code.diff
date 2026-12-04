@@ -1,0 +1,58 @@
+diff --git a/results/STATE.md b/results/STATE.md
+index 76a72b2..157da5f 100644
+--- a/results/STATE.md
++++ b/results/STATE.md
+@@ -15,7 +15,7 @@ Phase C: Triton kernel development. Harness locked.
+ - First time geomean exceeds 1.0x vs CUDA
+ 
+ ## Current Experiment
+-None (e018 complete)
++e019: Targeted EVEN_N (NB>=32 only). Gate: G0 pending. Kernel: scan_v018.py.
+ 
+ ## In-Flight Runs
+ None
+diff --git a/results/agent_logs/loop_20261203-1506.log b/results/agent_logs/loop_20261203-1506.log
+index c7fcacf..7597613 100644
+--- a/results/agent_logs/loop_20261203-1506.log
++++ b/results/agent_logs/loop_20261203-1506.log
+@@ -258,3 +258,13 @@ Worker job 28109: state=R
+ [2026-12-03T23:00:06-05:00] Agent exited rc=0, classify=continue
+ [2026-12-03T23:00:06-05:00] Last experiment not accepted, skipping referee
+ Results pulled to results/runs/
++[main b7b9ff3] loop iter 12: e018: rejected
++ 3 files changed, 13 insertions(+)
++Checkpoint complete: loop iter 12: e018: rejected
++[2026-12-03T23:00:26-05:00] Iteration 12 complete: e018: rejected
++[2026-12-03T23:00:26-05:00] --- Iteration 13/15 ---
++Worker job 28109: state=R
++[2026-12-03T23:00:48-05:00] Waiting for worker to reach state R...
++[2026-12-03T23:01:03-05:00] Worker is RUNNING
++[2026-12-03T23:01:07-05:00] GPU model: NVIDIA A10G
++[2026-12-03T23:01:07-05:00] Starting agent iteration 13 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-230107.json)
+diff --git a/results/agent_logs/nohup.out b/results/agent_logs/nohup.out
+index 6a31a24..21a8535 100644
+--- a/results/agent_logs/nohup.out
++++ b/results/agent_logs/nohup.out
+@@ -295,3 +295,13 @@ Worker job 28109: state=R
+ [2026-12-03T23:00:06-05:00] Agent exited rc=0, classify=continue
+ [2026-12-03T23:00:06-05:00] Last experiment not accepted, skipping referee
+ Results pulled to results/runs/
++[main b7b9ff3] loop iter 12: e018: rejected
++ 3 files changed, 13 insertions(+)
++Checkpoint complete: loop iter 12: e018: rejected
++[2026-12-03T23:00:26-05:00] Iteration 12 complete: e018: rejected
++[2026-12-03T23:00:26-05:00] --- Iteration 13/15 ---
++Worker job 28109: state=R
++[2026-12-03T23:00:48-05:00] Waiting for worker to reach state R...
++[2026-12-03T23:01:03-05:00] Worker is RUNNING
++[2026-12-03T23:01:07-05:00] GPU model: NVIDIA A10G
++[2026-12-03T23:01:07-05:00] Starting agent iteration 13 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261203-230107.json)
+diff --git a/results/experiments.jsonl b/results/experiments.jsonl
+index de22130..469373c 100644
+--- a/results/experiments.jsonl
++++ b/results/experiments.jsonl
+@@ -17,3 +17,4 @@
+ {"exp_id": "e016", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e012", "kernel_file": "kernels/scan_v015.py", "portability": "generic", "hypothesis": "FMA cleanup: precompute delta_u=delta*u and delta_log2e=delta*LOG2E once per chunk as 1D [BLOCK_L] temporaries, then broadcast into 2D ops. Eliminates (BLOCK_N-1) redundant FMULs per chunk per op across N dim. Targets +2.5 excess FMUL/elem vs CUDA.", "tags": ["fusion", "recompute"], "params": {"precomputes": "delta_u, delta_log2e per chunk", "config_set": "identical to v012"}, "predicted_effect": "Timing: 2-5% geomean over e012 (0.952x to 0.97-1.00x) if compiler was not CSE-ing across N-broadcast. FMUL count in SASS drops ~1-2/elem. Registers stable. If compiler already CSEd, result within noise of e012.", "prior_related": ["e006"], "diff_vs_prior": "e006 precomputed A*LOG2E per program (rejected, compiler CSE). e016 precomputes per-CHUNK temporaries (delta*u, delta*LOG2E) that broadcast across N dim. Different: compiler CSE may not optimize across 1D-to-2D broadcast boundary.", "run_ids": ["20261203-193637-check-e016", "20261203-194946-bench-e016"], "gates_passed": ["G0", "G1", "G2"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 0.9318, "geomean_vs_best": 0.9792, "worst_speedup": 0.6206, "best_speedup": 1.1246, "worst_shape": "B8_D2048_L2048_N128", "shapes_above_1x": 13}, "lesson": "Precomputing delta_u and delta_log2e per chunk (FMA cleanup) regressed 2% vs e012. Compiler already CSEs these across N-broadcast. Explicit precompute changed register allocation/scheduling negatively. Same conclusion as e006: manual arithmetic restructuring does not beat Triton compiler CSE.", "status": "complete"}
+ {"exp_id": "e017", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e012", "kernel_file": "kernels/scan_v016.py", "portability": "generic", "hypothesis": "Wrapper diet: reduce host-side per-call overhead. (1) Assert contiguity instead of 6x .contiguous() calls. (2) Compute strides in-kernel from dims instead of passing 20 stride args. (3) Cache autotuner config for direct JIT launch after first call. Kernel math unchanged.", "tags": ["launch_config", "other"], "params": {"stride_args_removed": 20, "contiguous_calls_removed": 6, "config_cache": true}, "predicted_effect": "cpu_us: ~103 us to ~73 us (match CUDA). bench_us: minimal change for large shapes; small shapes (B1_L512) may improve 5-10%. ncu: unchanged (same kernel math). Geomean: slight improvement from small-shape gains.", "prior_related": [], "diff_vs_prior": "No prior wrapper/host overhead experiments. All prior experiments changed kernel math.", "run_ids": ["20261203-200716-check-e017", "20261203-201935-bench-e017", "20261203-202623-profile-e017"], "gates_passed": ["G0", "G1", "G2", "G3", "G4", "G5"], "verdict": "accepted", "metrics": {"geomean_speedup_vs_cuda": 1.034, "geomean_vs_best": 1.0896, "worst_speedup": 0.7056, "best_speedup": 1.1886, "worst_shape": "B8_D2048_L2048_N128", "best_shape": "B1_D5120_L8192_N16", "shapes_above_1x": 21}, "lesson": "Wrapper diet (in-kernel strides, contiguity assert, config cache) improved geomean 8.9% (0.947x to 1.032x) with identical kernel math. bench_us includes GPU idle time during Python dispatch; reducing 20 stride args + 6 .contiguous() calls + autotuner bypass cut dispatch overhead ~30 us. B1_L512 shapes gained 27-43%. Large shapes unchanged. First time geomean exceeds 1.0x vs CUDA.", "status": "complete"}
+ {"exp_id": "e018", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e017", "kernel_file": "kernels/scan_v017.py", "portability": "generic", "hypothesis": "Salvage e015: make EVEN_N a tunable constexpr config kwarg instead of heuristic. Autotuner picks EVEN_N=True for N>=32 (where e015 showed +8-37%) and EVEN_N=False for N=16 (where e015 regressed). No A_LOG2E precompute. Wrapper diet from v016.", "tags": ["autotune", "registers"], "params": {"EVEN_N": "constexpr config kwarg (0 or 1)", "base": "v016 (wrapper diet)"}, "predicted_effect": "Timing: 2-4% geomean over e017 (1.034x to ~1.05-1.07x). Ceiling from best-of e012/e015 + wrapper ratio = 1.071x. N>=32 shapes improve (N128: 0.706->~0.96x, N64: 0.830->~0.95x). N=16 shapes unchanged (autotuner keeps EVEN_N=0). ncu: fewer ISETP/SEL/FSEL instructions for EVEN_N=1 paths. Registers stable.", "prior_related": ["e015"], "diff_vs_prior": "e015 used @triton.heuristics to set EVEN_N globally, which shifted autotuner codegen and regressed N=16 shapes. e018 makes EVEN_N a per-config kwarg so autotuner can independently choose EVEN_N=0 for N=16 and EVEN_N=1 for N>=32. Also built on v016 wrapper diet (e017) instead of v012 strides.", "run_ids": ["20261203-222905-check-e018", "20261203-224852-bench-e018"], "gates_passed": ["G0", "G1", "G2"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 1.0465, "geomean_vs_best": 1.0143, "worst_speedup": 0.8291, "best_speedup": 1.1599, "worst_shape": "B8_D2048_L2048_N64", "best_shape": "B1_D5120_L8192_N16", "shapes_above_1x": 22, "N128_speedup": 0.8787, "N64_speedup": 0.8291, "N32_speedup": 0.9343}, "lesson": "EVEN_N as tunable constexpr helps N=128 enormously (+24.5%, 0.706->0.879x) but doubled config space causes autotuner to regress 3 B=1 N=16 large shapes by 2.4-5.3%. Geomean only +1.3% (within 2% noise). N=64 unchanged (autotuner likely kept EVEN_N=0). Future: add EVEN_N=1 only for N>=32 configs, or restrict to NB-blocked path where n_valid masks are most costly.", "status": "complete"}
++{"exp_id": "e019", "date": "2026-12-03", "target_gpu": "NVIDIA A10G", "parent_exp": "e017", "kernel_file": "kernels/scan_v018.py", "portability": "generic", "hypothesis": "Targeted EVEN_N: add EVEN_N=1 configs only for NB>=32. N=16 shapes (BLOCK_N=16, all valid NB<32) see zero extra configs, identical config space to v016. N>=32 shapes get EVEN_N=1 for their larger NB paths where mask elimination matters most.", "tags": ["autotune", "registers"], "params": {"EVEN_N": "constexpr, EVEN_N=1 only for NB>=32 configs", "base": "v016 (wrapper diet)"}, "predicted_effect": "Timing: 2-3% geomean over e017 (1.034x to ~1.05-1.06x). N>=32 shapes improve (N128: 0.706->~0.88x, N64: 0.830->~0.95x). N=16 shapes unchanged (zero new configs). ncu: fewer ISETP/SEL instructions for EVEN_N=1 paths on N>=32 shapes.", "prior_related": ["e015", "e018"], "diff_vs_prior": "e018 added EVEN_N=1 for ALL configs including NB<32, doubling N=16 config space and regressing 3 B1 N=16 shapes by 2.4-5.3%. e019 restricts EVEN_N=1 to NB>=32 only, so N=16 shapes see exactly v016 config set (with harmless EVEN_N=0).", "run_ids": [], "gates_passed": [], "verdict": "in_progress", "metrics": {}, "lesson": "", "status": "in_progress"}

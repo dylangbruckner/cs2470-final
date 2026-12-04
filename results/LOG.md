@@ -843,3 +843,61 @@ Geomean within noise. 3 shape regressions beyond 2% band.
 
 ### Lesson
 EVEN_N as constexpr dramatically helps N=128 (+24.5%, 0.706x to 0.879x) by eliminating n_valid masks in the NB-blocked inner loop. But doubling the config space (all configs duplicated with EVEN_N=0 and 1) destabilizes the autotuner on B=1 large-shape N=16 configs. N=64 did not benefit (autotuner kept EVEN_N=0 config). Future: add EVEN_N=1 only for shapes where N>=32 (not N=16 where BLOCK_N==dstate makes the mask trivially true), to avoid doubling config count on the majority of shapes. Alternatively, pin N=16 configs to EVEN_N=0 in the pruner.
+
+---
+
+## e019 — Targeted EVEN_N: NB>=32 configs only
+
+**Target GPU:** NVIDIA A10G
+**Parent:** e017 (scan_v016.py, current best)
+**Kernel:** scan_v018.py
+
+### Hypothesis
+Restrict EVEN_N=1 to NB>=32 configs only. N=16 shapes (BLOCK_N=16, all valid NB<32) see zero extra configs — identical config space to v016. N>=32 shapes get EVEN_N=1 for their larger NB paths where mask elimination matters most. Avoids the config doubling that regressed e018.
+
+### Prior related
+- e015 (rejected): EVEN_N as heuristic shifted autotuner on N=16 shapes.
+- e018 (rejected): EVEN_N as tunable for ALL configs doubled N=16 config space, regressing 3 shapes 2.4-5.3%.
+- e019 diff: EVEN_N=1 only for NB>=32. N=16 shapes have only EVEN_N=0.
+
+### Predicted effect
+N>=32 shapes improve (N=128: 0.706→~0.88x). N=16 unchanged (zero new configs). Geomean: 1.034→~1.05-1.06x.
+
+### Results
+
+| Gate | Result | Run |
+|------|--------|-----|
+| G0 | PASS | diff only kernels/ and results/ |
+| G2 | PASS (28 shapes, 4 seeds) | 20261203-230547-check-e019 |
+| G1 | PASS (env_drift=false) | 20261203-231649-bench-e019 |
+| G3 | FAIL (geomean within noise) | 20261203-231649-bench-e019 |
+| G4 | Consistent | 20261203-232559-profile-e019 |
+
+**Geomean speedup vs CUDA:** 1.039x (28 shapes)
+**vs e017 best:** +0.5% (within 2% noise band — criterion (a) fails)
+**Shapes above 1.0x:** 20/28
+**Zero regressions beyond noise band.**
+
+Key per-shape changes vs e017:
+| Shape | e017 | e019 | delta |
+|-------|------|------|-------|
+| B8_D2048_L2048_N128 | 0.706x | 0.879x | **+24.5%** |
+| B8_D2048_L2048_N64 | 0.830x | 0.830x | +0.0% |
+| B8_D2048_L2048_N32 | 0.942x | 0.937x | -0.5% |
+| B1_D2048_L512_N16 | 0.916x | 0.900x | -1.8% |
+| All other N=16 shapes | | | within 1.2% |
+
+### G4 Profile (B8_D2048_L2048_N16)
+Config selected: NB=4, BLOCK_L=256, EVEN_N=0 (as expected — N=16 never gets EVEN_N=1).
+Note: autotuner picked BLOCK_L=256 (vs 512 in e017) despite identical EVEN_N=0 — the EVEN_N constexpr's presence changes Triton compilation enough to shift autotuner. Occupancy 24.5% (vs 16.4% in e017). Thread inst/elem 29.2 (vs 27.5 in e017). Net timing unchanged.
+
+### G3 Failure Analysis
+Geomean +0.5% within 2% noise band. Only N=128 benefited substantially (+24.5%). N=32 and N=64 unchanged — autotuner picks NB-blocked paths (NB < 32) for these shapes, so EVEN_N=1 is not available. EVEN_N=1 only helps on the NB==BLOCK_N fallback path, which is used only for N=128 (NB=128=BLOCK_N).
+
+The targeting worked: zero N=16 regressions (vs 3 in e018). But the EVEN_N benefit is too narrowly distributed (1/28 shapes) to move geomean past noise.
+
+### Verdict: rejected
+Geomean within noise. N=128 improvement real but insufficient for overall acceptance.
+
+### Lesson
+Targeted EVEN_N (NB>=32 only) successfully eliminates N=16 regressions from e018 while preserving N=128 gains. But EVEN_N=1 only benefits shapes where NB==BLOCK_N (the v007 fallback path), which is only N=128 among current shapes. N=32 and N=64 autotuner picks NB-blocked paths where EVEN_N=1 is unavailable. The EVEN_N constexpr changes Triton compilation even when EVEN_N=0, shifting autotuner choices (BLOCK_L=256 vs 512 on N=16). Net: EVEN_N direction exhausted after 3 attempts (e015, e018, e019). The N=128 improvement is real but cannot be harvested without also changing the NB-blocked path or the autotuner strategy. Move to other ideas: instruction attribution (Ideas #3), scan rewrite, or D-blocking.

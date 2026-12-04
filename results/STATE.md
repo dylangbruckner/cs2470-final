@@ -15,12 +15,13 @@ Phase C: Triton kernel development. Harness locked.
 - First time geomean exceeds 1.0x vs CUDA
 
 ## Current Experiment
-None (e018 complete)
+None (e019 complete)
 
 ## In-Flight Runs
 None
 
 ## Last Completed Experiment
+- e019: REJECTED. Targeted EVEN_N (NB>=32 only). Geomean 1.039x (+0.5% over e017, within 2% noise). N=128 improved 0.706->0.879x (+24.5%). Zero regressions (N=16 unchanged). But only 1/28 shapes benefits — insufficient for geomean. EVEN_N direction exhausted (3 attempts: e015, e018, e019).
 - e018: REJECTED. Tunable EVEN_N constexpr (salvage e015). Geomean 1.047x (+1.3% over e017, within 2% noise). N=128 improved 0.706->0.879x (+24.5%) but 3 B1 N=16 large shapes regressed 2.4-5.3% from doubled config space. N=64 unchanged.
 - e017: ACCEPTED (NEW BEST). Wrapper diet: in-kernel strides, contiguity assert, config cache. Geomean 1.034x (1.090x of e012). Identical kernel math; reduced Python dispatch overhead ~30 us. B1_L512 shapes +27-43%. First time geomean > 1.0x vs CUDA.
 - e016: rejected. FMA cleanup (precompute delta_u, delta_log2e per chunk). Geomean 0.9318x (0.979x of e012). Compiler already CSEs across N-broadcast; explicit precompute changed register allocation negatively. Manual arithmetic restructuring does not beat Triton compiler.
@@ -55,12 +56,11 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-e018 rejected: EVEN_N helps N=128 hugely but config doubling destabilizes N=16 autotuner.
+e019 rejected: EVEN_N direction exhausted (3 attempts). Only N=128 benefits, insufficient for geomean.
 Remaining priorities on v016 base:
-1. Targeted EVEN_N for N>=32 only: add EVEN_N=1 configs only when dstate>16, prune EVEN_N=1 for N=16 shapes. Avoids doubling config space for majority of shapes.
-2. Scan rewrite to cut SHFL/FSEL (Ideas #3): dump TTGIR, reshape scan operand layout.
+1. Attribute excess instructions to source lines (Ideas #3): ncu source page on leaderboard kernel at B8_D2048_L2048_N16 and N128. Per-line FSEL, SEL, SHFL, FMUL, FFMA, FADD counts. Fix biggest source.
+2. Scan rewrite to cut SHFL/FSEL: reshape scan operand layout.
 3. D-blocking (Ideas #5): share B/C tile loads across D rows.
-4. Attribute excess instructions to source lines (Ideas #3).
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.
