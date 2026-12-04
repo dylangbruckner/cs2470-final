@@ -780,3 +780,66 @@ Geomean 1.034x. 8.9% improvement over e012. Zero regressions beyond noise. First
 
 ### Lesson
 Triton wrapper overhead dominates small-shape benchmark timing. Reducing kernel argument count (20 strides removed), skipping redundant .contiguous() calls, and caching autotuner config for direct JIT launch saved ~30 us per call. This is especially impactful when kernel duration is <200 us. The technique is portable to any GPU since it only changes Python-side dispatch, not kernel math. Future wrapper optimizations: pre-allocate output tensor, cache grid computation.
+
+---
+
+## e018 — Tunable EVEN_N constexpr (salvage e015)
+
+**Target GPU:** NVIDIA A10G
+**Kernel:** kernels/scan_v017.py
+**Parent:** e017 (scan_v016.py)
+**Tags:** autotune, registers
+
+### Hypothesis
+Make EVEN_N a tunable constexpr config kwarg instead of a heuristic. When EVEN_N=1 (dstate==BLOCK_N), eliminate all n_mask/n_valid checks. Autotuner picks EVEN_N per shape: True for N>=32 where e015 showed +8-37%, False for N=16 where it didn't help. No A_LOG2E precompute. Wrapper diet from v016.
+
+### Prediction
+Geomean 1.05-1.07x (ceiling 1.071x from best-of e012/e015 + wrapper ratio). N>=32 shapes improve. N=16 unchanged. ncu: fewer ISETP/SEL/FSEL for EVEN_N=1 paths.
+
+### Prior
+e015 (rejected): EVEN_N as heuristic via @triton.heuristics shifted autotuner codegen on N=16 shapes (-7 to -10%). e018 differs: EVEN_N is a per-config kwarg so autotuner picks independently per shape.
+
+### Implementation
+- Added EVEN_N (0 or 1) to every Config in _configs(). Doubled config count.
+- Pruning: EVEN_N=1 only valid when dstate==BLOCK_N.
+- Kernel: `if EVEN_N:` branches remove n_mask/n_valid from loads, deltaA/deltaBu masking.
+- Wrapper: same config cache and contiguity asserts as v016.
+
+### Results
+
+| Gate | Result | Run |
+|------|--------|-----|
+| G0 | PASS | MANIFEST OK, diff only kernels/ |
+| G2 | PASS (28 shapes, 4 seeds) | 20261203-222905-check-e018 |
+| G1 | PASS (env_drift=false) | 20261203-224852-bench-e018 |
+| G3 | FAIL | 20261203-224852-bench-e018 |
+
+**Geomean speedup vs CUDA:** 1.047x (28 shapes)
+**vs e017 best:** +1.3% (within 2% noise band — criterion (a) fails)
+**Shapes above 1.0x:** 22/28
+
+Key per-shape changes vs e017:
+| Shape | e017 | e018 | delta |
+|-------|------|------|-------|
+| B8_D2048_L2048_N128 | 0.706x | 0.879x | **+24.5%** |
+| B8_D4096_L512_N16 | 1.047x | 1.123x | +7.2% |
+| B8_D5120_L512_N16 | 0.875x | 0.946x | +8.1% |
+| B8_D2048_L512_N16 | 0.954x | 1.003x | +5.1% |
+| B8_D1536_L512_N16 | 1.045x | 1.106x | +5.8% |
+| B1_D4096_L8192_N16 | 1.181x | 1.118x | **-5.3%** |
+| B1_D5120_L2048_N16 | 1.156x | 1.122x | -2.9% |
+| B1_D5120_L8192_N16 | 1.189x | 1.160x | -2.4% |
+| B8_D2048_L2048_N64 | 0.830x | 0.829x | -0.0% |
+| B8_D2048_L2048_N32 | 0.942x | 0.934x | -0.8% |
+
+### G3 Failure Analysis
+Two issues:
+1. **Geomean +1.3% within 2% noise band.** EVEN_N helps N=128 enormously but most shapes are N=16 where EVEN_N only removes a trivial check (BLOCK_N already equals dstate).
+2. **3 B=1 N=16 large shapes regress 2.4-5.3%.** Doubled config space (every config exists as EVEN_N=0 and EVEN_N=1) causes autotuner to explore more configs and pick differently. These are autotuner measurement-noise artifacts, not fundamental regressions from EVEN_N itself.
+3. **N=64 unchanged (0.830 vs 0.829).** Autotuner likely kept same NB-blocked config. EVEN_N=1 variant may not have compiled faster for this shape.
+
+### Verdict: rejected
+Geomean within noise. 3 shape regressions beyond 2% band.
+
+### Lesson
+EVEN_N as constexpr dramatically helps N=128 (+24.5%, 0.706x to 0.879x) by eliminating n_valid masks in the NB-blocked inner loop. But doubling the config space (all configs duplicated with EVEN_N=0 and 1) destabilizes the autotuner on B=1 large-shape N=16 configs. N=64 did not benefit (autotuner kept EVEN_N=0 config). Future: add EVEN_N=1 only for shapes where N>=32 (not N=16 where BLOCK_N==dstate makes the mask trivially true), to avoid doubling config count on the majority of shapes. Alternatively, pin N=16 configs to EVEN_N=0 in the pruner.
