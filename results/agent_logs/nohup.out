@@ -1034,3 +1034,6 @@ Worker job 29619: state=R
 [2026-12-05T10:37:28-05:00] Worker is RUNNING
 [2026-12-05T10:37:35-05:00] GPU model: NVIDIA L4
 [2026-12-05T10:37:35-05:00] Starting agent iteration 4 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261205-103735.json)
+[2026-12-05T10:53:04-05:00] Agent exited rc=0, classify=continue
+[2026-12-05T10:53:04-05:00] Last experiment not accepted, skipping referee
+Results pulled to results/runs/
