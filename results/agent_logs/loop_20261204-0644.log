@@ -296,3 +296,11 @@ Worker job 29473: state=R
 [2026-12-04T19:28:18-05:00] Worker is RUNNING
 [2026-12-04T19:28:29-05:00] GPU model: NVIDIA A10G
 [2026-12-04T19:28:29-05:00] Starting agent iteration 12 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261204-192829.json)
+[2026-12-04T19:53:25-05:00] Agent exited rc=0, classify=continue
+[2026-12-04T19:53:38-05:00] REFEREE: best kernel for NVIDIA_A10G = kernels/scan_v026.py
+[2026-12-04T19:53:38-05:00] REFEREE G6: running check --best for NVIDIA A10G
+[2026-12-04T19:54:41-05:00] REFEREE check run: 20261204-195355-check-referee
+[2026-12-04T20:00:21-05:00] REFEREE G6: running bench --impl kernels/scan_v026.py for NVIDIA A10G
+[2026-12-04T20:01:22-05:00] REFEREE bench run: 20261204-200039-bench-referee
+[2026-12-04T20:05:22-05:00] REFEREE G6: PASSED
+Results pulled to results/runs/

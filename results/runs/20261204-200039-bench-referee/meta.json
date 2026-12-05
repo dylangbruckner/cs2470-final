@@ -1,0 +1,9 @@
+{
+  "run_id": "20261204-200039-bench-referee",
+  "kind": "bench",
+  "exp_id": "referee",
+  "cmd": "python -u harness/bench.py --impl kernels/scan_v026.py --kind bench --exp referee",
+  "git_sha": "454958fb377b87578536ece0a437f62e4614f5c8",
+  "dirty": true,
+  "submit_time": "2026-12-04T20:00:56-05:00"
+}
