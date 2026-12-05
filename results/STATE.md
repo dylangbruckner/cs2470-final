@@ -20,20 +20,17 @@ Phase C: Triton kernel development. Harness locked.
 - 19 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-e038: IN PROGRESS. Fuse delta+dbias FADD + delta*LOG2E FMUL into single FFMA at softplus entry (scan_v035.py). Target: -1.0 inst/elem on A10G. Gate: G0.
+None.
+(e038 paused — requires A10G worker)
 
 ## In-Flight Runs
 None
 
-## e029 Referee Attempt (blocked — wrong GPU)
-- Attempted G6 referee for e029 (L4 best). Worker got A10G (gpu-dy-gpu-cr-14).
-- check --best ran scan_v022.py (A10G leaderboard best): ALL PASSED.
-- bench scan_v026.py on A10G: geomean 1.094x, 25/27 above 1.0, worst 0.938x, best 1.250x.
-  - run_id: 20261204-192210-bench-referee-e029
-  - This beats current A10G best (e024-a10g, 1.070x) but was not a controlled e029-a10g experiment (no dedicated check, no gates). Useful A10G data point.
-- e029 L4 referee still pending. Must wait for L4 worker.
+## e029 Referee — CONFIRMED
+- L4 referee completed: check 20261205-042944, bench 20261205-043742. Geomean 1.060x (original 1.050x, within noise). G6 passed.
 
 ## Last Completed
+- e039: REJECTED. Port e034 (broadcast strength reduction, scan_v031.py) to L4. Geomean 1.063x vs best 1.050x (+0.68%, within noise). BL=512 amortization makes savings negligible.
 - e037: REJECTED. Wrapper launch path optimization (scan_v034.py), A10G. Geomean 1.1148x vs best 1.1149x (unchanged). Pre-launch Python overhead negligible vs Triton JIT dispatch.
 - e036: REJECTED. 1D scan per N-state (scan_v033.py), A10G. Geomean 1.1082x vs best 1.1149x (-0.60%). Splitting 2D scan into N×1D scans did not eliminate shared memory overhead.
 - e035: REJECTED. num_warps=2 for NB==BLOCK_N path (scan_v032.py), A10G. Geomean 1.1123x vs best 1.1149x (-0.23%). Autotuner did not prefer multi-warp configs.
@@ -72,7 +69,8 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-A10G: e037 rejected (wrapper launch path). Best still e034 (1.115x). Dead ends: scan layout rewrite (e036), maxnreg (e030), num_stages (e033), num_warps (e035), register carry for large-N (e032), branchless softplus (e031), wrapper launch path (e037). Last 5 A10G: e034 ACCEPTED, e035 rej, e036 rej, e037 rej. Remaining: Idea #1 (attribution done — CUDA SASS comparison complete, biggest excess FFMA +3.36, needs algebraic fix), Idea #3 (B1 shape check done — D1536 L8192 regressed 6.3%, action unclear). L4 ports pending (referee + e034 port).
+L4: e039 rejected (port of e034). Best still e029 (1.050x). Port queue cleared. Next: Ideas queue — Idea #1 (attribution round 2) or Idea #1b (L4 diagnosis) targeting L4.
+A10G: e038 paused. Best e034 (1.115x). Last 5 A10G: e034 ACCEPTED, e035 rej, e036 rej, e037 rej, e038 in progress.
 
 ## Attribution Data (A10G, B8_D2048_L2048_N16)
 CUDA profile: run 20261205-014129-profile-cuda-a10g-ref. Per-opcode excess vs CUDA:

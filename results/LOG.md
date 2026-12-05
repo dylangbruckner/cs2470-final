@@ -1536,6 +1536,13 @@ Replace [NB, BLOCK_N] sel-matrix one-hot pattern with [NUM_N_BLOCKS, NB] 2D carr
 
 ### Verdict: ACCEPTED via G3(a)
 
+### G6 Referee (run 20261205-043742-bench-referee-e029, L4)
+- check.py --best: PASSED (run 20261205-042944-check-referee-e029)
+- Geomean: 1.060x vs CUDA (original 1.050x, +0.9% — within L4 noise)
+- 20/28 above 1.0x (was 19). No shape regresses beyond noise band.
+- Worst: B1_D1536_L512_N16 at 0.844x, Best: B8_D2048_L2048_N16 at 1.236x
+- Verdict: CONFIRMED. e029 L4 referee passed.
+
 ### Lesson
 2D carry tensor with row-masked gather/scatter saves ~1.0 inst/elem. IPC jumps from 2.58 to 2.80, suggesting better instruction-level parallelism from simpler carry ops. FSEL reduction smaller than predicted (0.18 vs ~1.3) — compiler still uses FSEL for other purposes. FADD savings (0.28/elem) match removal of one-hot reductions. New L4 best at 1.050x.
 
@@ -1873,3 +1880,36 @@ G3 failed: geomean unchanged (0.9999x of best). No shape improved beyond noise b
 
 ### Lesson
 Wrapper Python overhead (asserts, dict construction, empty_like) is negligible vs Triton JIT dispatch and CUDA allocation overhead. The 9 us pre-launch gap vs CUDA on small shapes is in Triton's internal argument packing, not the user-visible wrapper code. Fixing it would require Triton compiler changes or directly calling the CompiledKernel.run() method (bypassing Python dispatch entirely). Ideas queue #8 is now a dead end for the wrapper-code approach.
+
+## e039 — Port e034 (broadcast strength reduction) to L4
+
+**Target GPU:** NVIDIA L4
+**Kernel:** kernels/scan_v031.py (same file as A10G e034)
+**Parent:** e029 (scan_v026.py, L4 best)
+**Source:** e034 (A10G), accepted via G3(a), 1.115x
+**Tags:** fusion, other
+
+### Hypothesis
+Port e034 broadcast strength reduction to L4. Precompute delta_sp*u before broadcast multiply with B, saving N FMUL/elem.
+
+### Prior related
+- e034: accepted on A10G (1.115x, +2.12% over e029-a10g)
+
+### Prediction
+L4 uses BL=512 (not 64 like A10G), so FMUL savings per element smaller. Predict +1-3% over L4 best (1.050x).
+
+### Results (run 20261205-045651-bench-e039)
+- Geomean: 1.063x vs CUDA (best: 1.050x, ratio 1.007x)
+- 18/28 above 1.0x (was 19)
+- Worst: B1_D1536_L512_N16 at 0.847x
+- env_drift: false
+- Per-shape vs e029: 7 improved beyond noise band, 1 regressed (B8_D1536_L2048_N16 -5.0% vs 3.3% band)
+
+### G3 verdict
+- G3(a): geomean +0.68%, below 2% noise band. FAIL.
+- G3(b): 1 shape regresses beyond per-shape band. Not Pareto-clean. FAIL.
+
+### Verdict: REJECTED
+
+### Lesson
+Broadcast strength reduction (e034) does not transfer to L4. L4 autotuner picks BL=512 where the FMUL savings from precomputing delta_sp*u is already well amortized (N/BL = 16/512 = 0.03 FMUL saved per element, negligible). On A10G with BL=64, the savings are 10x larger (16/64 = 0.25). Architecture-specific finding: BL choice determines whether this optimization matters.
