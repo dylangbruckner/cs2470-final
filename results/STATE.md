@@ -20,7 +20,7 @@ Phase C: Triton kernel development. Harness locked.
 - 19 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-e035: COMPLETE. REJECTED. num_warps=2 for NB==BLOCK_N path (scan_v032.py). Geomean 1.1123x vs best 1.1149x (-0.23%, within noise). Autotuner did not prefer num_warps=2.
+e036: COMPLETE. REJECTED. 1D scan per N-state (scan_v033.py). Geomean 1.1082x vs best 1.1149x (-0.60%, within noise). Splitting 2D scan into N×1D scans did not eliminate shared memory overhead.
 
 ## In-Flight Runs
 None
@@ -34,6 +34,7 @@ None
 - e029 L4 referee still pending. Must wait for L4 worker.
 
 ## Last Completed
+- e036: REJECTED. 1D scan per N-state (scan_v033.py), A10G. Geomean 1.1082x vs best 1.1149x (-0.60%). Splitting 2D scan into N×1D scans did not eliminate shared memory overhead.
 - e035: REJECTED. num_warps=2 for NB==BLOCK_N path (scan_v032.py), A10G. Geomean 1.1123x vs best 1.1149x (-0.23%). Autotuner did not prefer multi-warp configs.
 - e034: ACCEPTED via G3(a). Broadcast strength reduction (scan_v031.py), A10G. Geomean 1.1149x (+2.12% over e029-a10g). Autotuner shifted BL=64→BL=128. FMUL 6.25→4.31, inst/elem 34.3→28.0.
 - e033: REJECTED. Load pipelining num_stages=2 (scan_v030.py), A10G. Geomean 1.0873x vs best 1.0917x (0.9966x). Autotuner never preferred num_stages=2. Scan loop compute already hides memory latency.
@@ -70,7 +71,7 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-A10G: e035 rejected (num_warps=2). Best still e034 (1.115x). Config-space expansions exhausted for small-N kernel (e001, e030, e033, e035 all rejected). Dead ends: maxnreg, num_stages, num_warps on NB==BLOCK_N path. Remaining actionable ideas: #1 (attribution round 2 — needs per-source-line SASS on A10G), #2 (scan layout rewrite for SHFL, depends on #1), #5 (split kernel by dstate — already implemented in v031). L4 ports still pending (referee + e034 port). Ideas queue near exhaustion on A10G — most remaining ideas are L4-only or already done.
+A10G: e036 rejected (1D scan per N-state). Best still e034 (1.115x). Dead ends now include: scan layout rewrite (e036), maxnreg (e030), num_stages (e033), num_warps (e035), register carry for large-N (e032), branchless softplus (e031). Last 5 A10G experiments: e032 rejected, e033 rejected, e034 ACCEPTED, e035 rejected, e036 rejected. Remaining untried ideas for A10G: #1 (attribution round 2), #3 (A10G B1 shape check). L4 ports still pending (referee + e034 port).
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.

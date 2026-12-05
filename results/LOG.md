@@ -1810,3 +1810,33 @@ G3 failed: geomean decreased by 0.23% (within noise). Neither criterion (a) nor 
 
 ### Lesson
 Adding num_warps=2 to NB==BLOCK_N configs does not help on A10G. Unlike maxnreg (e030), which caps registers with the same thread count, num_warps=2 changes the parallelism model. Neither approach improves performance: the autotuner already found the optimal (num_warps=1, BL=128) configuration. The kernel is issue-bound (selected stall), not latency-bound, so higher occupancy doesn't help. e001's conclusion (num_warps>1 hurts for small-N scan) extends to the chunked scan despite having BL work items.
+
+## e036 — 1D scan per N-state to eliminate shared memory bank conflicts
+
+**Target GPU:** NVIDIA A10G
+**Parent:** e034 (scan_v031.py, 1.1149x)
+
+### Evidence
+e034 profile at B8_D2048_L2048_N16: 4.9-way shared memory bank conflicts (est. 10.54% speedup), 16% uncoalesced shared accesses (est. 15.92% speedup), SHFL 1.88/elem. All from 2D `tl.associative_scan` on [N=16, BL=128] axis=1 using shared memory with stride-16 bank conflicts.
+
+### Prediction
+- Replace 2D scan [N,BL] axis=1 with N independent 1D scans [BL] axis=0
+- 1D scans use warp shuffles only, no shared memory
+- Expected: SHFL 1.88 to ~0.08/elem, bank conflicts eliminated, inst/elem 28.0 to ~23-24
+- Timing: +5-15% geomean
+
+### Change
+In NB==BLOCK_N path of `_selective_scan_fwd_small`: replaced single `tl.associative_scan((deltaA, deltaBu), axis=1)` on [BLOCK_N, BLOCK_L] with a `for _n in range(BLOCK_N)` loop doing 1D `tl.associative_scan((dA, dBu), axis=0)` on [BLOCK_L]. Load B/C row-by-row per N iteration. Carry management via constexpr-indexed extraction (`n_eq = (n_idx == _n).to(tl.float32); h_n = tl.sum(h_carry * n_eq)`). Same change in remainder chunk.
+
+### Results (run 20261205-010324-bench-e036)
+- Geomean: 1.1082x vs CUDA (best was 1.1149x, ratio 0.9940x → -0.60%)
+- 26/28 shapes above 1.0x (same as e034)
+- Worst: B1_D2048_L512_N16 at 0.9449x
+- Best: B8_D4096_L512_N16 at 1.2740x
+- env_drift: false
+
+### Verdict: REJECTED
+G3 failed: geomean decreased by 0.60% (within noise). Neither criterion (a) nor (b) met. The 1D scan per N-state did not eliminate shared memory overhead as expected.
+
+### Lesson
+Splitting 2D associative_scan [N,BL] into N×1D scans [BL] does not help on A10G. Likely causes: (1) Triton may still use shared memory for 1D scans when the tensor exceeds warp size (128 > 32), (2) carry management overhead from constexpr-indexed where operations (~0.5 FSEL/elem per N) added back any instruction savings, (3) 16x code bloat from unrolled N-loop may hurt instruction cache. The autotuner picked the same configs (BL=128, NB=16), confirming no structural change in behavior. The shared memory bank conflicts may be less impactful than ncu estimates suggest for this issue-bound kernel.
