@@ -2192,3 +2192,35 @@ Geomean 1.0979x vs best 1.099x (0.999x, within noise). No Pareto improvement. D-
 
 ### Lesson
 D-blocking (BLOCK_D>1) for B/C sharing is a dead end for this scan kernel on both A10G (e002, e011) and L4 (e046). The 255 reg/thread cap forces BL<=128 when BD=2, but the kernel needs BL>=256 to amortize scan and carry overhead. The B/C memory traffic reduction (~39%) cannot compensate for the lost BL amortization. Add to dead ends.
+
+## e047 — Large-N config re-tune
+
+**Target GPU:** NVIDIA L4
+**Parent:** e040 (scan_v036.py)
+**Kernel:** scan_v042.py
+
+### Evidence
+Ideas queue item #5: expand large-N kernel config space. N>=32 shapes (3/28) already strong on L4 (1.11-1.19x). Prior e014 rejected intermediate NB on A10G, but that was before scratch carry (e029).
+
+### Prediction
+N>=32 shapes +2-5% from better configs. Geomean +0.5%.
+
+### Change
+Added NB=32 to NB-blocked path in `_configs_large()`. Added BL={256,512} to NB==BLOCK_N fallback path. No kernel logic changes — config space only.
+
+### Results
+run_id: 20261205-120448-bench-e047
+
+| Shape | e040 | e047 | Δ |
+|-------|------|------|---|
+| B8_D2048_L2048_N32 | 1.189 | 1.179 | -0.9% |
+| B8_D2048_L2048_N64 | 1.106 | 1.121 | +1.3% |
+| B8_D2048_L2048_N128 | 1.121 | 1.122 | +0.1% |
+| Geomean (28 shapes) | 1.099 | 1.098 | -0.1% |
+
+Geomean 1.0979x vs best 1.0990x (0.999x). N=16 shapes unchanged (identical kernel path). N>=32 changes all within noise. No Pareto improvement.
+
+### Verdict: REJECTED
+
+### Lesson
+Expanding large-N config space (NB=32, larger BL for NB==BLOCK_N) does not help on L4. Autotuner already selects near-optimal configs from existing set. Matches e014 finding on A10G. Config space is not the bottleneck for N>=32 performance.
