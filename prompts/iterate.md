@@ -91,3 +91,6 @@ Use per-shape noise bands from bench results when available; otherwise use the g
 - After every `remote.sh submit`, block on `./scripts/remote.sh wait <id> --timeout 540`; if it returns 124 the job is still running, so call wait again. Repeat until DONE/FAILED.
 - Stop only after the experiment has a final verdict in experiments.jsonl, STATE.md is updated, and checkpoint.sh has run — or after a gate fails and that failure is recorded.
 - If you are blocked (permission denied, a missing tool, a harness problem), write the exact blocker under Open Questions in STATE.md before stopping.
+
+
+If the other GPU's leaderboard kernel file is the same file as this GPU's leaderboard kernel, the port is a no-op: mark it completed in PORT_QUEUE.md without running anything. (The pending L4 referee for e029 still runs.)
