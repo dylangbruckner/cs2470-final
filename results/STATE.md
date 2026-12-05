@@ -20,7 +20,7 @@ Phase C: Triton kernel development. Harness locked.
 - 19 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-e037: COMPLETE. REJECTED. Wrapper launch path optimization (scan_v034.py). Geomean 1.1148x vs best 1.1149x (unchanged). Wrapper Python overhead negligible vs Triton JIT dispatch.
+e038: IN PROGRESS. Fuse delta+dbias FADD + delta*LOG2E FMUL into single FFMA at softplus entry (scan_v035.py). Target: -1.0 inst/elem on A10G. Gate: G0.
 
 ## In-Flight Runs
 None
