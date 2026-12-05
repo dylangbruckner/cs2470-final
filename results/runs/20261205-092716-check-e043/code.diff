@@ -1,0 +1,38 @@
+diff --git a/results/agent_logs/loop_20261205-0852.log b/results/agent_logs/loop_20261205-0852.log
+index e1efd44..772ee7c 100644
+--- a/results/agent_logs/loop_20261205-0852.log
++++ b/results/agent_logs/loop_20261205-0852.log
+@@ -9,3 +9,14 @@ Worker job 29619: state=R
+ [2026-12-05T08:53:48-05:00] Agent failed (rc=1), failure 1/6
+ [2026-12-05T08:53:48-05:00] Backing off 1800s
+ Results pulled to results/runs/
++[main 61a36f1] loop iter 1: agent failed (rc=1)
++ 5 files changed, 42 insertions(+)
++ create mode 100644 results/agent_logs/iter_20261205-085340.json
++ create mode 100644 results/agent_logs/loop_20261205-0852.log
++Checkpoint complete: loop iter 1: agent failed (rc=1)
++[2026-12-05T09:24:40-05:00] --- Iteration 2/12 ---
++Worker job 29619: state=R
++[2026-12-05T09:25:04-05:00] Waiting for worker to reach state R...
++[2026-12-05T09:25:24-05:00] Worker is RUNNING
++[2026-12-05T09:25:30-05:00] GPU model: NVIDIA L4
++[2026-12-05T09:25:30-05:00] Starting agent iteration 2 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261205-092530.json)
+diff --git a/results/agent_logs/nohup.out b/results/agent_logs/nohup.out
+index d826be9..e102057 100644
+--- a/results/agent_logs/nohup.out
++++ b/results/agent_logs/nohup.out
+@@ -997,3 +997,14 @@ Worker job 29619: state=R
+ [2026-12-05T08:53:48-05:00] Agent failed (rc=1), failure 1/6
+ [2026-12-05T08:53:48-05:00] Backing off 1800s
+ Results pulled to results/runs/
++[main 61a36f1] loop iter 1: agent failed (rc=1)
++ 5 files changed, 42 insertions(+)
++ create mode 100644 results/agent_logs/iter_20261205-085340.json
++ create mode 100644 results/agent_logs/loop_20261205-0852.log
++Checkpoint complete: loop iter 1: agent failed (rc=1)
++[2026-12-05T09:24:40-05:00] --- Iteration 2/12 ---
++Worker job 29619: state=R
++[2026-12-05T09:25:04-05:00] Waiting for worker to reach state R...
++[2026-12-05T09:25:24-05:00] Worker is RUNNING
++[2026-12-05T09:25:30-05:00] GPU model: NVIDIA L4
++[2026-12-05T09:25:30-05:00] Starting agent iteration 2 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261205-092530.json)

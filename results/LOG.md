@@ -2026,3 +2026,46 @@ Geomean 1.0912x vs best 1.0990x (-0.71%, within noise but not an improvement). N
 
 ### Lesson
 Scratch carry for the small-N NB-blocked path does not improve over 2D row-masked carry on L4. L1 load/store latency offsets FSEL savings from eliminating row-masked gather/scatter. NB=1 configs were not selected by the autotuner. This confirms e020's finding generalizes from sel-matrix to 2D carry: at N=16 (small BLOCK_N), register-based carry mechanisms beat scratch L1 on both A10G and L4, regardless of which register mechanism is used. The 2D carry overhead scales with NUM_N_BLOCKS but remains cheaper than the constant L1 latency cost of scratch.
+
+## e043 — FFMA fusion of delta+dbias+LOG2E
+
+**Target GPU:** NVIDIA L4
+**Kernel:** kernels/scan_v039.py
+**Parent:** e040 (scan_v036.py)
+**Tags:** fusion, precision
+
+### Hypothesis
+Fuse `delta + dbias` (FADD) and `delta * LOG2E` (FMUL) into single FFMA: `delta * LOG2E + dbias_log2e` where `dbias_log2e = dbias * LOG2E` is precomputed outside L-loop. Softplus threshold adjusted to log2 domain. Saves 1 instruction per L-element.
+
+### Prediction
+Timing: ~3-5% improvement. inst/elem 20.4 to ~19.4 (-1.0). FADD drops ~1/elem, FMUL drops ~1/elem, FFMA rises ~1/elem. Issue-bound: instruction savings = time savings. Geomean: 1.099x to ~1.13-1.15x.
+
+### Implementation
+Replaced two-step delta computation (`delta + dbias` then `delta * LOG2E`) with single `delta * LOG2E + dbias_log2e` in all kernel paths. Precomputed `dbias_log2e = dbias * LOG2E` outside L-loop.
+
+### Results
+
+| Gate | Result | Run |
+|------|--------|-----|
+| G0 | PASS | harness integrity OK |
+| G2 | PASS (28 shapes) | 20261205-092716-check-e043 |
+| G1 | PASS (env_drift=false) | 20261205-093902-bench-e043 |
+| G3 | FAIL | 20261205-093902-bench-e043 |
+
+| Metric | e043 | e040 (best) |
+|--------|------|-------------|
+| Geomean vs CUDA | 1.1001x | 1.0990x |
+| vs best | 1.0026x | — |
+| Worst shape | B1_D1536_L8192_N16 0.906x | B1_D1536_L8192_N16 0.869x |
+| Shapes above 1.0x | 22/28 | 22/28 |
+
+run_id: 20261205-093902-bench-e043
+
+12 shapes regressed beyond 2% noise band. Worst regressions: B8_D2048_L8192_N16 -11.3%, B8_D5120_L2048_N16 -7.5%, B8_D4096_L8192_N16 -6.2%. Large B8 shapes uniformly slower.
+
+### Verdict: REJECTED
+
+G3(a) FAIL: geomean improvement +0.26% (within 2% noise). G3(b) FAIL: 12 shapes regressed beyond noise band.
+
+### Lesson
+FFMA fusion of `delta+dbias` and `delta*LOG2E` does not help. The compiler likely already fuses the original two-instruction sequence, or the changed operand order disrupts autotuning. The precomputed `dbias_log2e` adds register pressure that hurts large shapes. This parallels e025 (explicit tl.fma) and e006/e016 (hand-hoisting): Triton's compiler already handles these algebraic patterns. Don't retry arithmetic restructuring unless it eliminates instructions the compiler provably cannot (like e028's cross-domain cancellation).

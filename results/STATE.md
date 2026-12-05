@@ -20,7 +20,7 @@ Phase C: Triton kernel development. Harness locked.
 - 22 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-e043: FFMA fusion of delta+dbias+LOG2E (scan_v039.py), L4. Gate: G0 next.
+None. e043 completed.
 (e038 paused — requires A10G worker)
 
 ## In-Flight Runs
@@ -30,6 +30,7 @@ None
 - L4 referee completed: check 20261205-042944, bench 20261205-043742. Geomean 1.060x (original 1.050x, within noise). G6 passed.
 
 ## Last Completed
+- e043: REJECTED. FFMA fusion of delta+dbias+LOG2E (scan_v039.py), L4. Geomean 1.1001x vs best 1.0990x (+0.26%, within noise). 12 shapes regressed beyond 2% noise band (worst -11.3%). Compiler already handles the pattern. run_id: 20261205-093902-bench-e043.
 - e042: REJECTED. Scratch carry for small-N NB-blocked path (scan_v038.py), L4. Geomean 1.0912x vs best 1.0990x (-0.71%). L1 load/store latency offsets FSEL savings. NB=1 configs not preferred. Register-based carry beats scratch at N=16 even on issue-bound L4.
 - e041: INCORRECT. tl.reduce with tuple combine does not work in Triton 3.2. Carry extraction via tl.where+tl.sum remains only viable pattern. Attribution analysis: top non-SHF excess sources are FSEL +1.38 (scan+carry), SHFL +1.22, FFMA +1.17, FADD +0.78 — all from associative_scan and carry extraction. Total gap 20.4 vs 17.1 = 3.3 inst/elem.
 - e040: ACCEPTED via G3(a). Broadcast strength reduction + boolean carry extraction (scan_v036.py), L4. Geomean 1.099x (+4.67% over e029). inst/elem 22.0 to 20.4 (-7.3%). FMUL -1.11, FFMA -0.88. Boolean tl.where triggers better compiler codegen. New L4 best.
@@ -72,12 +73,13 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-L4: e042 rejected. Best still e040 (1.099x, scan_v036.py). Port to A10G pending. Scratch carry dead end for N=16. Next: Idea #2 (scan layout rewrite — needs TTGIR dump) or Idea #9 (L4 gap fix).
+L4: e043 rejected (FFMA fusion). Best still e040 (1.099x, scan_v036.py). Port to A10G pending. FFMA fusion dead end (joins e025/e006/e016). Next: Idea #1 (attribution round 2) or Idea #2 (scan layout rewrite).
 A10G: e038 paused. Best e034 (1.115x). Last 5 A10G: e034 ACCEPTED, e035 rej, e036 rej, e037 rej, e038 in progress.
 
 ## Dead Ends (updated)
 - tl.reduce with tuple combine: silently wrong in Triton 3.2. Don't retry.
 - Scratch carry for small-N NB-blocked path (e042): L1 latency offsets FSEL savings at N=16. Register-based carry mechanisms (2D row-masked or sel-matrix) beat scratch at small BLOCK_N on both A10G (e020) and L4 (e042). Don't retry.
+- FFMA fusion of delta+dbias+LOG2E (e043): compiler already handles the pattern. 12 shapes regressed. Parallels e025/e006/e016: arithmetic restructuring the compiler already does is a dead end.
 
 ## Attribution Data (A10G, B8_D2048_L2048_N16)
 CUDA profile: run 20261205-014129-profile-cuda-a10g-ref. Per-opcode excess vs CUDA:
