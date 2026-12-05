@@ -20,7 +20,7 @@ Phase C: Triton kernel development. Harness locked.
 - 22 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-None.
+e043: FFMA fusion of delta+dbias+LOG2E (scan_v039.py), L4. Gate: G0 next.
 (e038 paused — requires A10G worker)
 
 ## In-Flight Runs
