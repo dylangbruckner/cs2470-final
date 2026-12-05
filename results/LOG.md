@@ -1993,3 +1993,36 @@ Replace FSEL+FADD-heavy carry extraction with `tl.reduce((deltaA, deltaBu), axis
 
 ### Lesson
 `tl.reduce` with tuple inputs (multi-value combine function) silently produces wrong results in Triton 3.2. It compiles without error but the reduction tree doesn't correctly propagate both components. The carry extraction via `tl.where+tl.sum` remains the only viable pattern in current Triton for extracting a specific column from a register tensor. Carry extraction accounts for ~1.1 inst/elem of the 3.3 gap vs CUDA, but cannot be optimized without lower-level primitives (e.g., warp shuffle intrinsics).
+
+## e042 — Scratch carry for small-N NB-blocked path
+
+**Target GPU:** NVIDIA L4
+**Parent:** e040 (scan_v036.py, geomean 1.099x)
+**Kernel:** scan_v038.py
+
+### Evidence
+e040 L4 attribution shows carry extraction + 2D gather/scatter costs ~1.1 inst/elem. 2D row-masked carry cost scales with NUM_N_BLOCKS, penalizing small NB values. Scratch carry (L1 load/store) has flat cost.
+
+### Prediction
+If autotuner picks NB=2: regs ~128, occupancy ~32% (2x current). Net +3-5%. If stays NB=4: carry savings ~0.3 inst/elem, net +1-2%.
+
+### Change
+Replaced 2D carry tensor `h_carry_2d [NUM_N_BLOCKS, NB]` with scratch-buffer carry via `tl.load/tl.store` in the NB-blocked path. Added NB=1 to config list. Wrapper allocates scratch for both small-N and large-N paths.
+
+### Results
+
+| Metric | e042 | e040 (best) |
+|--------|------|-------------|
+| Geomean vs CUDA | 1.0912x | 1.0990x |
+| vs best | 0.9929x | — |
+| Worst shape | B1_D1536_L512_N16 0.840x | B1_D1536_L8192_N16 0.869x |
+| Shapes above 1.0x | 23/28 | 22/28 |
+
+run_id: 20261205-075240-bench-e042
+
+### Verdict: REJECTED
+
+Geomean 1.0912x vs best 1.0990x (-0.71%, within noise but not an improvement). No acceptance via G3(a) or G3(b) since geomean decreased.
+
+### Lesson
+Scratch carry for the small-N NB-blocked path does not improve over 2D row-masked carry on L4. L1 load/store latency offsets FSEL savings from eliminating row-masked gather/scatter. NB=1 configs were not selected by the autotuner. This confirms e020's finding generalizes from sel-matrix to 2D carry: at N=16 (small BLOCK_N), register-based carry mechanisms beat scratch L1 on both A10G and L4, regardless of which register mechanism is used. The 2D carry overhead scales with NUM_N_BLOCKS but remains cheaper than the constant L1 latency cost of scratch.
