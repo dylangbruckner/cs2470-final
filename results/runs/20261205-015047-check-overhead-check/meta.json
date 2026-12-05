@@ -1,0 +1,9 @@
+{
+  "run_id": "20261205-015047-check-overhead-check",
+  "kind": "check",
+  "exp_id": "overhead-check",
+  "cmd": "python scripts/host_overhead.py kernels/scan_v031.py B1_D2048_L512_N16 B8_D2048_L2048_N16 B1_D1536_L8192_N16",
+  "git_sha": "019e01f2f36ab294fbf860d10ff47db2a8fd37ad",
+  "dirty": true,
+  "submit_time": "2026-12-05T01:51:03-05:00"
+}

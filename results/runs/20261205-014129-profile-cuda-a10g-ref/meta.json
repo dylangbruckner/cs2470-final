@@ -1,0 +1,9 @@
+{
+  "run_id": "20261205-014129-profile-cuda-a10g-ref",
+  "kind": "profile",
+  "exp_id": "cuda-a10g-ref",
+  "cmd": "bash scripts/profile.sh cuda B8_D2048_L2048_N16 cuda_a10g_n16",
+  "git_sha": "019e01f2f36ab294fbf860d10ff47db2a8fd37ad",
+  "dirty": true,
+  "submit_time": "2026-12-05T01:41:45-05:00"
+}

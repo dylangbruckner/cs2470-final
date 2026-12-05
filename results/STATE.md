@@ -20,7 +20,7 @@ Phase C: Triton kernel development. Harness locked.
 - 19 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-e036: COMPLETE. REJECTED. 1D scan per N-state (scan_v033.py). Geomean 1.1082x vs best 1.1149x (-0.60%, within noise). Splitting 2D scan into N×1D scans did not eliminate shared memory overhead.
+e037: COMPLETE. REJECTED. Wrapper launch path optimization (scan_v034.py). Geomean 1.1148x vs best 1.1149x (unchanged). Wrapper Python overhead negligible vs Triton JIT dispatch.
 
 ## In-Flight Runs
 None
@@ -34,6 +34,7 @@ None
 - e029 L4 referee still pending. Must wait for L4 worker.
 
 ## Last Completed
+- e037: REJECTED. Wrapper launch path optimization (scan_v034.py), A10G. Geomean 1.1148x vs best 1.1149x (unchanged). Pre-launch Python overhead negligible vs Triton JIT dispatch.
 - e036: REJECTED. 1D scan per N-state (scan_v033.py), A10G. Geomean 1.1082x vs best 1.1149x (-0.60%). Splitting 2D scan into N×1D scans did not eliminate shared memory overhead.
 - e035: REJECTED. num_warps=2 for NB==BLOCK_N path (scan_v032.py), A10G. Geomean 1.1123x vs best 1.1149x (-0.23%). Autotuner did not prefer multi-warp configs.
 - e034: ACCEPTED via G3(a). Broadcast strength reduction (scan_v031.py), A10G. Geomean 1.1149x (+2.12% over e029-a10g). Autotuner shifted BL=64→BL=128. FMUL 6.25→4.31, inst/elem 34.3→28.0.
@@ -71,7 +72,11 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-A10G: e036 rejected (1D scan per N-state). Best still e034 (1.115x). Dead ends now include: scan layout rewrite (e036), maxnreg (e030), num_stages (e033), num_warps (e035), register carry for large-N (e032), branchless softplus (e031). Last 5 A10G experiments: e032 rejected, e033 rejected, e034 ACCEPTED, e035 rejected, e036 rejected. Remaining untried ideas for A10G: #1 (attribution round 2), #3 (A10G B1 shape check). L4 ports still pending (referee + e034 port).
+A10G: e037 rejected (wrapper launch path). Best still e034 (1.115x). Dead ends: scan layout rewrite (e036), maxnreg (e030), num_stages (e033), num_warps (e035), register carry for large-N (e032), branchless softplus (e031), wrapper launch path (e037). Last 5 A10G: e034 ACCEPTED, e035 rej, e036 rej, e037 rej. Remaining: Idea #1 (attribution done — CUDA SASS comparison complete, biggest excess FFMA +3.36, needs algebraic fix), Idea #3 (B1 shape check done — D1536 L8192 regressed 6.3%, action unclear). L4 ports pending (referee + e034 port).
+
+## Attribution Data (A10G, B8_D2048_L2048_N16)
+CUDA profile: run 20261205-014129-profile-cuda-a10g-ref. Per-opcode excess vs CUDA:
+FFMA +3.36, SHF +2.58 (bf16), FSEL +1.72, FADD +1.37, SHFL +1.13, IADD3 +0.64, FMUL +0.61, FSETP +0.56. Total: 25.9 vs 17.1 inst/elem.
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.

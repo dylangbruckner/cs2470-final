@@ -1,0 +1,29 @@
+==PROF== Connected to process 150219 (/shared/home/dyb587/.conda/envs/mamba-opt/bin/python3.11)
+==PROF== Profiling "selective_scan_fwd_kernel": 0%....50%....100% - 43 passes
+GPU: NVIDIA A10G
+Shape: B=8 D=2048 L=2048 N=16
+Phase 1: warmup + autotuning (10 calls)...
+SELECTED_CONFIG: cuda (no Triton autotuning)
+Phase 2: profiled call inside NVTX 'profile' range...
+profile-driver: done
+==PROF== Disconnected from process 150219
+==WARNING== Failed to import the following source files:
+==WARNING==  /home/runner/work/mamba/mamba/csrc/selective_scan/selective_scan_common.h
+==WARNING==  /home/runner/work/mamba/mamba/csrc/selective_scan/selective_scan_fwd_kernel.cuh
+==WARNING==  /opt/hostedtoolcache/Python/3.11.10/x64/lib/python3.11/site-packages/torch/include/c10/util/BFloat16-inl.h
+==WARNING==  /opt/hostedtoolcache/Python/3.11.10/x64/lib/python3.11/site-packages/torch/include/c10/util/complex.h
+==WARNING==  /usr/local/cuda-12.3/include/cub/block/block_exchange.cuh
+==WARNING==  /usr/local/cuda-12.3/include/cub/block/block_load.cuh
+==WARNING==  /usr/local/cuda-12.3/include/cub/block/block_scan.cuh
+==WARNING==  /usr/local/cuda-12.3/include/cub/block/block_store.cuh
+==WARNING==  /usr/local/cuda-12.3/include/cub/block/specializations/block_scan_warp_scans.cuh
+==WARNING==  /usr/local/cuda-12.3/include/cub/detail/uninitialized_copy.cuh
+==WARNING==  /usr/local/cuda-12.3/include/cub/thread/thread_reduce.cuh
+==WARNING==  /usr/local/cuda-12.3/include/cub/thread/thread_scan.cuh
+==WARNING==  /usr/local/cuda-12.3/include/cub/util_device.cuh
+==WARNING==  /usr/local/cuda-12.3/include/cub/util_ptx.cuh
+==WARNING==  /usr/local/cuda-12.3/include/cub/warp/specializations/warp_scan_shfl.cuh
+==WARNING==  /usr/local/cuda-12.3/include/cub/warp/warp_scan.cuh
+==WARNING==  /usr/local/cuda-12.3/include/cuda_bf16.hpp
+==WARNING==  /usr/local/cuda-12.3/include/sm_30_intrinsics.hpp
+==PROF== Report: /shared/home/dyb587/mamba-opt/runs/20261205-014129-profile-cuda-a10g-ref/ncu/cuda_a10g_n16.ncu-rep

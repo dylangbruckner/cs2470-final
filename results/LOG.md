@@ -1840,3 +1840,36 @@ G3 failed: geomean decreased by 0.60% (within noise). Neither criterion (a) nor 
 
 ### Lesson
 Splitting 2D associative_scan [N,BL] into N×1D scans [BL] does not help on A10G. Likely causes: (1) Triton may still use shared memory for 1D scans when the tensor exceeds warp size (128 > 32), (2) carry management overhead from constexpr-indexed where operations (~0.5 FSEL/elem per N) added back any instruction savings, (3) 16x code bloat from unrolled N-loop may hurt instruction cache. The autotuner picked the same configs (BL=128, NB=16), confirming no structural change in behavior. The shared memory bank conflicts may be less impactful than ncu estimates suggest for this issue-bound kernel.
+
+## e037 — Wrapper launch path optimization
+
+**Target GPU:** NVIDIA A10G
+**Parent:** e034 (scan_v031.py)
+**Kernel:** scan_v034.py
+**Idea:** #8 (wrapper launch path)
+
+### Evidence
+host_overhead.py shows Triton pre-launch 59.8 us on B1_D2048_L512_N16 vs CUDA 50.8 us. The 9 us gap swings the smallest shapes from kernel-level wins (Triton 52.8 vs CUDA 54.7) to bench-level losses.
+
+CUDA SASS comparison (A10G, B8_D2048_L2048_N16, run 20261205-014129-profile-cuda-a10g-ref):
+Top instruction excess: FFMA +3.36, FSEL +1.72, FADD +1.37, SHFL +1.13, IADD3 +0.64, FMUL +0.61.
+Total: 25.9 vs CUDA 17.1 inst/elem (+8.8 excess).
+
+### Prediction
+~5-10 us pre-launch savings from removing asserts, caching shape constants, using torch.empty. No kernel-level ncu changes.
+
+### Change
+Wrapper-only: (1) removed 6 separate assert calls, (2) cached BLOCK_N/grid/EVEN_N/use_large in shape dict, (3) torch.empty instead of empty_like, (4) unified config cache.
+
+### Results (run_id: 20261205-024148-bench-e037)
+- Geomean: 1.1148x vs CUDA (best: 1.1149x, ratio 0.9999x)
+- 25/27 shapes above 1.0x
+- Worst: B1_D2048_L512_N16 at 0.936x
+- env_drift: false
+- Per-shape delta vs e034: all within ±2%, mostly ±0.5%
+
+### Verdict: REJECTED
+G3 failed: geomean unchanged (0.9999x of best). No shape improved beyond noise band.
+
+### Lesson
+Wrapper Python overhead (asserts, dict construction, empty_like) is negligible vs Triton JIT dispatch and CUDA allocation overhead. The 9 us pre-launch gap vs CUDA on small shapes is in Triton's internal argument packing, not the user-visible wrapper code. Fixing it would require Triton compiler changes or directly calling the CompiledKernel.run() method (bypassing Python dispatch entirely). Ideas queue #8 is now a dead end for the wrapper-code approach.

@@ -1,0 +1,1 @@
+python scripts/host_overhead.py kernels/scan_v031.py B1_D2048_L512_N16 B8_D2048_L2048_N16 B1_D1536_L8192_N16

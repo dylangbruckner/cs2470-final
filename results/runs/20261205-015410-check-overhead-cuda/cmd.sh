@@ -1,0 +1,1 @@
+python scripts/host_overhead.py cuda B1_D2048_L512_N16 B8_D2048_L2048_N16
