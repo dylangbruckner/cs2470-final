@@ -1,0 +1,57 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 8ea3c95..d10b64b 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -46,6 +46,7 @@ Facts:
+ Done: 0a (stability, human), 0 (NB-blocking retry = e012).
+ 
+ Ideas, in order:
++0. FIRST: e029 was interrupted by a usage limit. Finish it before anything else: reuse its kernel file and any runs that already completed (check results/runs/ for its exp id), run whatever gates are missing, and write its LOG entry. Then delete this line.
+ 1. Split the kernel by dstate (combines e019 + e021). Parent: e017 (v016).
+    - v016's kernel stays byte-identical and handles dstate < 32. No new args and no scratch allocation on that path.
+    - A second @triton.jit kernel handles dstate >= 32 when dstate is a power of 2 (the wrapper asserts this; anything else goes to v016). It uses the scratch-buffer carry from v019 for NB < BLOCK_N and no N masks anywhere, since dstate == BLOCK_N. It gets its own config list, built from v016's configs valid for that N.
+diff --git a/results/PAUSE b/results/PAUSE
+deleted file mode 100644
+index e69de29..0000000
+diff --git a/results/agent_logs/loop_20261204-0644.log b/results/agent_logs/loop_20261204-0644.log
+index 11e9cf5..c079d5c 100644
+--- a/results/agent_logs/loop_20261204-0644.log
++++ b/results/agent_logs/loop_20261204-0644.log
+@@ -260,3 +260,16 @@ Worker job 28514: state=R
+ [2026-12-04T15:13:12-05:00] Agent failed (rc=1), failure 2/6
+ [2026-12-04T15:13:12-05:00] Backing off 1800s
+ Results pulled to results/runs/
++[main 119cf90] loop iter 10: agent failed (rc=1)
++ 3 files changed, 121 insertions(+)
++ create mode 100644 results/agent_logs/iter_20261204-151304.json
++Checkpoint complete: loop iter 10: agent failed (rc=1)
++[2026-12-04T15:44:02-05:00] --- Iteration 11/15 ---
++Worker job 28514: state=R
++[2026-12-04T15:44:26-05:00] Waiting for worker to reach state R...
++[2026-12-04T15:44:42-05:00] Worker is RUNNING
++[2026-12-04T15:44:47-05:00] GPU model: NVIDIA L4
++[2026-12-04T15:44:47-05:00] Starting agent iteration 11 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261204-154447.json)
++[2026-12-04T15:44:55-05:00] Agent exited rc=1, classify=backoff
++[2026-12-04T15:44:55-05:00] Agent failed (rc=1), failure 3/6
++[2026-12-04T15:44:55-05:00] Backing off 1800s
+diff --git a/results/agent_logs/nohup.out b/results/agent_logs/nohup.out
+index 1210f78..2686311 100644
+--- a/results/agent_logs/nohup.out
++++ b/results/agent_logs/nohup.out
+@@ -650,3 +650,16 @@ Worker job 28514: state=R
+ [2026-12-04T15:13:12-05:00] Agent failed (rc=1), failure 2/6
+ [2026-12-04T15:13:12-05:00] Backing off 1800s
+ Results pulled to results/runs/
++[main 119cf90] loop iter 10: agent failed (rc=1)
++ 3 files changed, 121 insertions(+)
++ create mode 100644 results/agent_logs/iter_20261204-151304.json
++Checkpoint complete: loop iter 10: agent failed (rc=1)
++[2026-12-04T15:44:02-05:00] --- Iteration 11/15 ---
++Worker job 28514: state=R
++[2026-12-04T15:44:26-05:00] Waiting for worker to reach state R...
++[2026-12-04T15:44:42-05:00] Worker is RUNNING
++[2026-12-04T15:44:47-05:00] GPU model: NVIDIA L4
++[2026-12-04T15:44:47-05:00] Starting agent iteration 11 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261204-154447.json)
++[2026-12-04T15:44:55-05:00] Agent exited rc=1, classify=backoff
++[2026-12-04T15:44:55-05:00] Agent failed (rc=1), failure 3/6
++[2026-12-04T15:44:55-05:00] Backing off 1800s

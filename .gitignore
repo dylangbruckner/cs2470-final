@@ -17,6 +17,10 @@ __pycache__/
 dist/
 build/
 
+# Agent loop control files
+results/PAUSE
+results/STOP_LOOP
+
 # OS
 .DS_Store
 Thumbs.db

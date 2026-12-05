@@ -46,6 +46,7 @@ Facts:
 Done: 0a (stability, human), 0 (NB-blocking retry = e012).
 
 Ideas, in order:
+0. FIRST: e029 was interrupted by a usage limit. Finish it before anything else: reuse its kernel file and any runs that already completed (check results/runs/ for its exp id), run whatever gates are missing, and write its LOG entry. Then delete this line.
 1. Split the kernel by dstate (combines e019 + e021). Parent: e017 (v016).
    - v016's kernel stays byte-identical and handles dstate < 32. No new args and no scratch allocation on that path.
    - A second @triton.jit kernel handles dstate >= 32 when dstate is a power of 2 (the wrapper asserts this; anything else goes to v016). It uses the scratch-buffer carry from v019 for NB < BLOCK_N and no N masks anywhere, since dstate == BLOCK_N. It gets its own config list, built from v016's configs valid for that N.
