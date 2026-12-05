@@ -20,7 +20,7 @@ Phase C: Triton kernel development. Harness locked.
 - 19 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-e031: COMPLETE. REJECTED. Branchless softplus (scan_v028.py). Geomean 1.0918x vs best 1.091x (tied). 2 regressions beyond noise band. Triton generates equivalent instructions for branchless form.
+e032: COMPLETE. REJECTED. 2D register carry for large-N kernel (scan_v029.py). Geomean 1.0918x vs best 1.0917x (tied). Autotuner did not prefer register carry over scratch carry.
 
 ## In-Flight Runs
 None
@@ -34,6 +34,7 @@ None
 - e029 L4 referee still pending. Must wait for L4 worker.
 
 ## Last Completed
+- e032: REJECTED. 2D register carry for large-N kernel (scan_v029.py), A10G. Geomean 1.0918x vs best 1.0917x (tied). Zero shapes change beyond noise. Scratch buffer L1-resident, register carry adds 2D tensor overhead.
 - e031: REJECTED. Branchless softplus (scan_v028.py), A10G. Geomean 1.0918x vs best 1.091x (tied, +0.01%). 2 B1 L=8192 shapes regress -3%. Softplus branch not a productive target.
 - e030: REJECTED. maxnreg={128,168} on BL=512 configs, A10G. Geomean 1.087x vs best 1.091x (-0.37%). Autotuner did not prefer maxnreg variants.
 - e029-a10g: ACCEPTED via G3(a). Port of e029 (2D carry + log2 fusion) to A10G. Geomean 1.091x (+2.0% over e024-a10g). 26/28 above 1.0x. New A10G best. Mechanism: register reduction 255 to 127, occupancy doubled 16.4% to 32.3%.
@@ -66,7 +67,7 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-Both GPUs still use scan_v026.py (L4 1.050x, A10G 1.091x). e029 L4 referee still pending (needs L4 worker). e030 (maxnreg sweep) rejected, e031 (branchless softplus) rejected on A10G. Ideas #0, #1, #2, #3 done/rejected. Next for A10G: Idea #6 (attribution round 2 — different approach: target non-softplus source lines) or Idea #7 (B1 N=16 regressions) or Idea #5 (scan SHFL reduction).
+Both GPUs still use scan_v026.py (L4 1.050x, A10G 1.091x). e029 L4 referee still pending (needs L4 worker). Ideas #0-#3, #8 done/rejected. e030, e031, e032 all rejected on A10G. Next for A10G: Idea #5 (scan SHFL reduction), Idea #6 (attribution round 2), or Idea #7 (B1 N=16 regressions). Last 3 A10G experiments rejected (e030, e031, e032).
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.

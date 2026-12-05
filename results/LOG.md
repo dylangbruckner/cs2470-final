@@ -1658,3 +1658,46 @@ Replaced all 8 `tl.where` softplus sites with branchless `max(x,0) + log2(1+exp2
 
 ### Lesson
 Branchless softplus (max+log2(1+exp2(-|x|))) does not help on A10G. Triton generates equivalent or more instructions for abs+max+correction vs FSETP+FSEL. The `tl.where` on a scalar-broadcast [BLOCK_L] value is already cheap. Two B1 L=8192 shapes regressed ~3% (likely autotuner divergence). N=32 improved +6.7% (large-N kernel) but insufficient for Pareto due to N=16 regressions. Softplus branch elimination is not a productive direction. The remaining FSEL ~1.0/elem likely comes from `tl.sigmoid`, which cannot be eliminated. Focus instruction reduction on the scan combine (FMUL+FFMA per step) or the SHFL pattern instead.
+
+---
+
+## e032 — 2D register carry for large-N kernel (N=32/64)
+
+**Target GPU:** NVIDIA A10G
+**Parent:** e029-a10g (scan_v026.py)
+**Kernel:** scan_v029.py
+**Idea:** #8 (Large-N kernel: 2D register carry for N=32 and N=64)
+
+### Evidence
+e029 successfully replaced sel-matrix carry with 2D register carry in the small-N kernel, saving ~1.0 inst/elem on L4. The large-N kernel still uses scratch buffer carry for its NB<BLOCK_N path. Hypothesis: scratch buffer load/store adds latency per N-block per chunk that register carry avoids.
+
+### Prior related
+- e029 (accepted, L4): 2D register carry on small-N kernel, +4.6%
+- e029-a10g (accepted, A10G): port of e029 to A10G, +2.0%
+- e020/e021 (rejected, A10G): scratch buffer carry on unified kernel, hurt N=16
+
+### Diff vs prior
+e029 applied 2D register carry to the small-N kernel only. e032 applies the same technique to the large-N kernel for N=32/64, controlled by a constexpr `USE_REG_CARRY` config kwarg. N=128 pruned from register carry (too many registers for h_carry_2d). The autotuner picks between scratch and register carry independently per shape.
+
+### Prediction
+N=32 +2-5%, N=64 +1-3%, N=128 unchanged, N=16 unchanged. Geomean +0.2-0.5%.
+
+### Results
+
+| Shape | best (v026) | e032 (v029) | delta |
+|-------|-------------|-------------|-------|
+| B8_D2048_L2048_N32 | 1.172x | 1.176x | +0.3% |
+| B8_D2048_L2048_N64 | 1.159x | 1.157x | -0.2% |
+| B8_D2048_L2048_N128 | 1.130x | 1.130x | 0.0% |
+| Geomean (all 28) | 1.0917x | 1.0918x | +0.00% |
+
+| Gate | Result | run_id |
+|------|--------|--------|
+| G0 | PASS: only kernels/scan_v029.py added | — |
+| G1+G2 | PASS: all shapes correct, env_drift=false | 20261204-213043-check-e032 |
+| G3 | FAIL: geomean tied (+0.00%), 0 shapes beyond noise band | 20261204-214422-bench-e032 |
+
+### Verdict: REJECTED
+
+### Lesson
+USE_REG_CARRY constexpr in the large-N kernel had zero effect. The autotuner did not prefer register carry over scratch carry for N=32 or N=64. The scratch buffer is L1-resident (each program's BLOCK_N floats fit in a single cache line), so load/store latency is negligible. The 2D register carry adds h_carry_2d[NUM_N_BLOCKS, NB] tensor overhead (row-masked gather/scatter) that offsets any memory savings. Combined with e029's small-N results: register carry helps when replacing expensive sel-matrix patterns (FSEL/FADD savings), but not when replacing cheap L1 scratch access. The large-N kernel's carry mechanism is not a bottleneck.
