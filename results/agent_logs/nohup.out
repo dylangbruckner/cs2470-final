@@ -907,3 +907,23 @@ Worker job 29619: state=R
 [2026-12-05T05:06:59-05:00] Worker is RUNNING
 [2026-12-05T05:07:05-05:00] GPU model: NVIDIA L4
 [2026-12-05T05:07:05-05:00] Starting agent iteration 9 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261205-050705.json)
+[2026-12-05T06:07:52-05:00] Agent exited rc=0, classify=continue
+[2026-12-05T06:08:06-05:00] REFEREE: best kernel for NVIDIA_L4 = kernels/scan_v036.py
+[2026-12-05T06:08:06-05:00] REFEREE G6: running check --best for NVIDIA L4
+[2026-12-05T06:09:10-05:00] REFEREE check run: 20261205-060822-check-referee
+Run 20261205-060822-check-referee: RUNNING (0s elapsed)
+Run 20261205-060822-check-referee: RUNNING (68s elapsed)
+Run 20261205-060822-check-referee: RUNNING (138s elapsed)
+Run 20261205-060822-check-referee: RUNNING (222s elapsed)
+Run 20261205-060822-check-referee: RUNNING (308s elapsed)
+Run 20261205-060822-check-referee: DONE
+Results pulled to results/runs/
+[2026-12-05T06:16:09-05:00] REFEREE G6: running bench --impl kernels/scan_v036.py for NVIDIA L4
+[2026-12-05T06:17:25-05:00] REFEREE bench run: 20261205-061631-bench-referee
+Run 20261205-061631-bench-referee: RUNNING (0s elapsed)
+Run 20261205-061631-bench-referee: RUNNING (66s elapsed)
+Run 20261205-061631-bench-referee: RUNNING (140s elapsed)
+Run 20261205-061631-bench-referee: DONE
+Results pulled to results/runs/
+[2026-12-05T06:22:20-05:00] REFEREE G6: PASSED
+Results pulled to results/runs/
