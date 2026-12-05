@@ -492,7 +492,8 @@ def make_inst_per_elem():
             ax.set_ylabel("Thread instructions / element")
             ax.legend(fontsize=7, loc="upper left")
 
-    fig.suptitle("SASS Opcode Breakdown at B8_D2048_L2048_N16", fontsize=13, fontweight="bold")
+    fig.suptitle("SASS Opcode Breakdown at B8_D2048_L2048_N16 (source-attributed inst/elem)",
+                 fontsize=12, fontweight="bold")
     fig.tight_layout()
     fig.savefig(FIGURES / "inst_per_elem.png", dpi=200)
     fig.savefig(FIGURES / "inst_per_elem.pdf")
@@ -864,28 +865,60 @@ def make_numbers(exps, exp_csv_rows):
 
     # --- Instruction counts ---
     lines.append("\n## Instruction Counts (B8_D2048_L2048_N16)\n\n")
+    lines.append("Two metrics per profile. The **ncu summary** \"Thread Inst / Element\" counts all\n"
+                 "thread instructions (including prolog/epilog/scheduler overhead not attributed to\n"
+                 "source lines). The **SASS opcode sum** counts only source-attributed instructions\n"
+                 "and is used in the opcode breakdown figure. Gap is ~2 inst/elem on both Triton\n"
+                 "and CUDA, so excess ratios are consistent either way.\n\n")
+    lines.append("| GPU | Kernel | ncu summary | SASS sum | Profile run_id |\n")
+    lines.append("|-----|--------|-------------|----------|----------------|\n")
 
-    for gpu_label, our_key, cuda_key in [
-        ("A10G", "e034_a10g", "cuda_a10g"),
-        ("L4", "e040_l4", "cuda_l4"),
-    ]:
-        if our_key in SASS_PROFILES and cuda_key in SASS_PROFILES:
-            our_run, our_fname = SASS_PROFILES[our_key][0], SASS_PROFILES[our_key][1]
-            cuda_run, cuda_fname = SASS_PROFILES[cuda_key][0], SASS_PROFILES[cuda_key][1]
-            our_path = RUNS / our_run / "ncu" / our_fname
-            cuda_path = RUNS / cuda_run / "ncu" / cuda_fname
-            if our_path.exists() and cuda_path.exists():
-                our_ops = parse_sass_md(our_path)
-                cuda_ops = parse_sass_md(cuda_path)
-                our_total = sum(our_ops.values())
-                cuda_total = sum(cuda_ops.values())
-                lines.append("- **{}**: Triton {:.1f} vs CUDA {:.1f} inst/elem ({:.0f}% excess) "
-                             "(profiles: `{}`, `{}`)\n".format(
-                    gpu_label, our_total, cuda_total,
-                    (our_total / cuda_total - 1) * 100,
-                    our_run, cuda_run))
+    # Profile run -> (our_key, cuda_key, gpu_label, triton_config)
+    PROFILE_TABLE = [
+        ("A10G", "e034_a10g", "cuda_a10g", "scan_v031.py, NB=16/BL=128"),
+        ("L4", "e040_l4", "cuda_l4", "scan_v036.py, NB=4/BL=512"),
+    ]
+
+    for gpu_label, our_key, cuda_key, triton_config in PROFILE_TABLE:
+        if our_key not in SASS_PROFILES or cuda_key not in SASS_PROFILES:
+            continue
+        our_run = SASS_PROFILES[our_key][0]
+        cuda_run = SASS_PROFILES[cuda_key][0]
+
+        for label, run_dir, sass_fname, config_desc in [
+            ("Triton ({})".format(triton_config), our_run, SASS_PROFILES[our_key][1], triton_config),
+            ("CUDA", cuda_run, SASS_PROFILES[cuda_key][1], "CUDA"),
+        ]:
+            sass_path = RUNS / run_dir / "ncu" / sass_fname
+            sass_sum = ""
+            if sass_path.exists():
+                ops = parse_sass_md(sass_path)
+                sass_sum = "{:.1f}".format(sum(ops.values()))
             else:
-                missing.append("numbers: missing SASS profile for {}".format(gpu_label))
+                missing.append("numbers: missing SASS file {}".format(sass_path))
+
+            # Read ncu summary for Thread Inst / Element
+            ncu_sum = ""
+            summary_candidates = list((RUNS / run_dir / "ncu").glob("*.summary.md"))
+            for sp in summary_candidates:
+                with open(sp) as sf:
+                    for sline in sf:
+                        if "Thread Inst / Element" in sline:
+                            m = re.search(r"([\d.]+)", sline.split("|")[-2])
+                            if m:
+                                ncu_sum = m.group(1)
+                            break
+                if ncu_sum:
+                    break
+
+            lines.append("| {} | {} | {} | {} | `{}` |\n".format(
+                gpu_label, label, ncu_sum or "—", sass_sum or "—", run_dir))
+
+    lines.append("\nExcess (ncu summary): A10G 47%, L4 14%. Excess (SASS sum): A10G 52%, L4 19%.\n\n")
+    lines.append("All four profiles are post-profiler-fix (profile_driver.py + NVTX pinning),\n"
+                 "pinned to the autotuner's selected config. LOG.md and experiments.jsonl use the\n"
+                 "ncu summary metric; the inst_per_elem figure uses the SASS opcode sum. Both come\n"
+                 "from the same profile runs.\n")
 
     # --- N=128 before/after ---
     lines.append("\n## N=128 Speedup (B8_D2048_L2048_N128)\n\n")

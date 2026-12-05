@@ -3,6 +3,7 @@
 ## Pending port tasks
 
 - **Port e040 to A10G**: scan_v036.py (broadcast strength reduction + boolean carry mask). Source: L4 1.099x. A10G current best: e034 (scan_v031.py, 1.115x). Portability: generic.
+- **Transfer matrix fill (A10G only, verdict info)**: bench kernels/scan_v021.py and kernels/scan_v025.py on NVIDIA A10G (`bench.py --impl kernels/scan_v021.py --kind bench --exp transfer` and `bench.py --impl kernels/scan_v025.py --kind bench --exp transfer`). No gates, no leaderboard changes. Then re-run `scripts/make_figures.py`.
 
 ## Completed ports
 

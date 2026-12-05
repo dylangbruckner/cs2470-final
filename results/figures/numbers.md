@@ -17,8 +17,25 @@ All numbers recomputed from result.json using `speedup_vs_cuda_inrun` over 27 un
 
 ## Instruction Counts (B8_D2048_L2048_N16)
 
-- **A10G**: Triton 25.9 vs CUDA 17.1 inst/elem (52% excess) (profiles: `20261204-233755-profile-e034`, `20261205-014129-profile-cuda-a10g-ref`)
-- **L4**: Triton 20.3 vs CUDA 17.1 inst/elem (19% excess) (profiles: `20261205-060124-profile-e040`, `20261204-114516-profile-e027`)
+Two metrics per profile. The **ncu summary** "Thread Inst / Element" counts all
+thread instructions (including prolog/epilog/scheduler overhead not attributed to
+source lines). The **SASS opcode sum** counts only source-attributed instructions
+and is used in the opcode breakdown figure. Gap is ~2 inst/elem on both Triton
+and CUDA, so excess ratios are consistent either way.
+
+| GPU | Kernel | ncu summary | SASS sum | Profile run_id |
+|-----|--------|-------------|----------|----------------|
+| A10G | Triton (scan_v031.py, NB=16/BL=128) | 28.0 | 25.9 | `20261204-233755-profile-e034` |
+| A10G | CUDA | 19.1 | 17.1 | `20261205-014129-profile-cuda-a10g-ref` |
+| L4 | Triton (scan_v036.py, NB=4/BL=512) | 21.8 | 20.3 | `20261205-060124-profile-e040` |
+| L4 | CUDA | 19.1 | 17.1 | `20261204-114516-profile-e027` |
+
+Excess (ncu summary): A10G 47%, L4 14%. Excess (SASS sum): A10G 52%, L4 19%.
+
+All four profiles are post-profiler-fix (profile_driver.py + NVTX pinning),
+pinned to the autotuner's selected config. LOG.md and experiments.jsonl use the
+ncu summary metric; the inst_per_elem figure uses the SASS opcode sum. Both come
+from the same profile runs.
 
 ## N=128 Speedup (B8_D2048_L2048_N128)
 
