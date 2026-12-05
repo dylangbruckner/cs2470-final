@@ -2162,3 +2162,33 @@ L4 autotuner picks are optimal under sustained thermal load. Autotuner robustnes
 
 ### Lesson
 Multi-warp + larger BLOCK_L does not help on L4. The autotuner either does not select the new configs, or when it does, the inter-warp synchronization overhead in `tl.associative_scan` offsets the SHFL reduction from fewer chunks. Combined with e001/e005/e035/e042: all multi-warp, occupancy, and config-expansion approaches are exhausted. The 3.3 inst/elem gap vs CUDA on L4 is in Triton's scan lowering, not in the config space. Future progress requires algorithmic changes to the scan or Triton compiler improvements.
+
+## e046 — D-blocking retry (BLOCK_D=2 for B/C load sharing)
+
+**Target GPU:** NVIDIA L4  
+**Parent:** e040 (scan_v036.py)  
+**Kernel:** scan_v041.py  
+**Tags:** tiling, block_d, autotune
+
+### Evidence
+Prior: e002 (A10G pre-v007, autotuner chose BD=1), e011 (A10G v007, carry overhead offset savings, geomean neutral). Neither tested on L4.
+
+### Prediction
+If autotuner picks BD=2: 2-5% geomean gain from ~39% B/C traffic reduction. If BD=2 never picked: confirms D-blocking incompatible with register budget.
+
+### Change
+Added BLOCK_D=2 configs to small-N kernel NB-blocked path. BD=2 constrained to BL<=128 to stay within 255 reg/thread hardware cap. Each program handles 2 adjacent d-channels sharing B/C loads. Grid size halved for BD=2. BD=1 path byte-identical to v036.
+
+### Results
+
+Geomean vs CUDA: 1.0979x. vs best (1.099x): 0.999x. 22/28 above 1.0x.
+run_id: 20261205-111920-bench-e046. env_drift: false.
+
+Autotuner never selected BLOCK_D=2. All shapes used existing BD=1 configs (BL=256 or BL=512). The BL<=128 constraint makes D-blocking uncompetitive: BL=512 amortizes scan overhead better than BD=2 at BL=128 saves B/C loads.
+
+### Verdict: REJECTED
+
+Geomean 1.0979x vs best 1.099x (0.999x, within noise). No Pareto improvement. D-blocking incompatible with register budget on sm_89.
+
+### Lesson
+D-blocking (BLOCK_D>1) for B/C sharing is a dead end for this scan kernel on both A10G (e002, e011) and L4 (e046). The 255 reg/thread cap forces BL<=128 when BD=2, but the kernel needs BL>=256 to amortize scan and carry overhead. The B/C memory traffic reduction (~39%) cannot compensate for the lost BL amortization. Add to dead ends.

@@ -20,7 +20,7 @@ Phase C: Triton kernel development. Harness locked.
 - 22 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-None. e045 completed (info).
+None. e046 completed (rejected).
 (e038 paused — requires A10G worker)
 
 ## In-Flight Runs
@@ -30,6 +30,7 @@ None
 - L4 referee completed: check 20261205-042944, bench 20261205-043742. Geomean 1.060x (original 1.050x, within noise). G6 passed.
 
 ## Last Completed
+- e046: REJECTED. D-blocking retry (BLOCK_D=2 for B/C sharing), L4. Geomean 1.0979x vs best 1.099x (0.999x). Autotuner never picked BD=2: BL<=128 constraint uncompetitive with BL=512. run_id: 20261205-111920-bench-e046.
 - e045: INFO. Autotuner robustness diagnostic, L4. All 3 shapes: autotuner pick = true best (0% gap). Autotuner not a bottleneck. run_id: 20261205-104643-bench-e045.
 - e044: REJECTED. Config expansion BLOCK_L={1024,2048} + multi-warp (scan_v040.py), L4. Geomean 1.0839x vs best 1.0990x (-1.4%). 6 shapes regress >2% (worst -9.8%). Inter-warp sync offsets SHFL reduction. run_id: 20261205-102539-bench-e044.
 - e043: REJECTED. FFMA fusion of delta+dbias+LOG2E (scan_v039.py), L4. Geomean 1.1001x vs best 1.0990x (+0.26%, within noise). 12 shapes regressed beyond 2% noise band (worst -11.3%). Compiler already handles the pattern. run_id: 20261205-093902-bench-e043.
@@ -75,7 +76,7 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-L4: e045 info (autotuner robust). Best still e040 (1.099x, scan_v036.py). Port to A10G pending. Last 5 L4 non-info: e040 ACCEPTED, e041 incorrect, e042 rej, e043 rej, e044 rej. Autotuner confirmed optimal. Remaining gap (3.3 inst/elem) is in Triton's scan lowering. Next: Idea #3 (D-blocking retry) or Idea #4 (CompiledKernel launch). Check exhaustion rule.
+L4: e046 rejected (D-blocking). Best still e040 (1.099x, scan_v036.py). Port to A10G pending. Last 5 L4 non-info: e040 ACCEPTED, e041 incorrect, e042 rej, e043 rej, e044 rej, e046 rej. Check exhaustion rule: last 5 rejections after e040 accepted = 5 (e041 incorrect, e042 rej, e043 rej, e044 rej, e046 rej). Ideas #1 (A10G only), #2 (done), #3 (done/rejected). Remaining: #4 (CompiledKernel launch), #5 (large-N config re-tune), #6 (last-column extraction). Not exhausted.
 A10G: e038 paused. Best e034 (1.115x). Last 5 A10G: e034 ACCEPTED, e035 rej, e036 rej, e037 rej, e038 in progress.
 
 ## Dead Ends (updated)
@@ -83,6 +84,7 @@ A10G: e038 paused. Best e034 (1.115x). Last 5 A10G: e034 ACCEPTED, e035 rej, e03
 - Scratch carry for small-N NB-blocked path (e042): L1 latency offsets FSEL savings at N=16. Register-based carry mechanisms (2D row-masked or sel-matrix) beat scratch at small BLOCK_N on both A10G (e020) and L4 (e042). Don't retry.
 - FFMA fusion of delta+dbias+LOG2E (e043): compiler already handles the pattern. 12 shapes regressed. Parallels e025/e006/e016: arithmetic restructuring the compiler already does is a dead end.
 - Multi-warp + larger BLOCK_L config expansion (e044): inter-warp sync in tl.associative_scan offsets SHFL reduction. Autotuning destabilized on B8_D2048 shapes (-9.8%). Combined with e001/e005/e035/e042: all multi-warp, occupancy, and config-expansion approaches are dead ends for this scan kernel.
+- D-blocking BLOCK_D>1 (e002 A10G, e011 A10G, e046 L4): 255 reg/thread cap forces BL<=128 when BD=2, but kernel needs BL>=256 for scan amortization. B/C traffic savings cannot compensate. Dead end on both GPUs.
 
 ## Attribution Data (A10G, B8_D2048_L2048_N16)
 CUDA profile: run 20261205-014129-profile-cuda-a10g-ref. Per-opcode excess vs CUDA:
