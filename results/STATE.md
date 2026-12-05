@@ -20,7 +20,7 @@ Phase C: Triton kernel development. Harness locked.
 - 19 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-e034: COMPLETE. ACCEPTED via G3(a). Broadcast strength reduction (scan_v031.py). Geomean 1.1149x (+2.12% over e029-a10g). Autotuner shifted BL=64→BL=128, amplifying the FMUL savings.
+e035: COMPLETE. REJECTED. num_warps=2 for NB==BLOCK_N path (scan_v032.py). Geomean 1.1123x vs best 1.1149x (-0.23%, within noise). Autotuner did not prefer num_warps=2.
 
 ## In-Flight Runs
 None
@@ -34,6 +34,7 @@ None
 - e029 L4 referee still pending. Must wait for L4 worker.
 
 ## Last Completed
+- e035: REJECTED. num_warps=2 for NB==BLOCK_N path (scan_v032.py), A10G. Geomean 1.1123x vs best 1.1149x (-0.23%). Autotuner did not prefer multi-warp configs.
 - e034: ACCEPTED via G3(a). Broadcast strength reduction (scan_v031.py), A10G. Geomean 1.1149x (+2.12% over e029-a10g). Autotuner shifted BL=64→BL=128. FMUL 6.25→4.31, inst/elem 34.3→28.0.
 - e033: REJECTED. Load pipelining num_stages=2 (scan_v030.py), A10G. Geomean 1.0873x vs best 1.0917x (0.9966x). Autotuner never preferred num_stages=2. Scan loop compute already hides memory latency.
 - e032: REJECTED. 2D register carry for large-N kernel (scan_v029.py), A10G. Geomean 1.0918x vs best 1.0917x (tied). Zero shapes change beyond noise. Scratch buffer L1-resident, register carry adds 2D tensor overhead.
@@ -69,7 +70,7 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-A10G: e034 accepted, new best 1.115x. L4 still uses scan_v026.py (1.050x). e029 L4 referee still pending (needs L4 worker). Port e034 to L4 added to PORT_QUEUE.md. Idea #7 checked: 3 B1 L=8192 shapes regress ~5% from e017 but no fix specified. Remaining ideas: #4 (host overhead — measured, Triton wrapper already faster than CUDA, not viable), #5 (scan SHFL), #6 (partially done, e034 was the fix).
+A10G: e035 rejected (num_warps=2). Best still e034 (1.115x). Config-space expansions exhausted for small-N kernel (e001, e030, e033, e035 all rejected). Dead ends: maxnreg, num_stages, num_warps on NB==BLOCK_N path. Remaining actionable ideas: #1 (attribution round 2 — needs per-source-line SASS on A10G), #2 (scan layout rewrite for SHFL, depends on #1), #5 (split kernel by dstate — already implemented in v031). L4 ports still pending (referee + e034 port). Ideas queue near exhaustion on A10G — most remaining ideas are L4-only or already done.
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.

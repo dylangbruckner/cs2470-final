@@ -1780,3 +1780,33 @@ Geomean +2.12% over current A10G best, exceeds 2% global noise band. New A10G be
 
 ### Lesson
 Broadcast strength reduction across [1,L]*[N,L]*[1,L] is invisible to Triton's compiler but can tip the autotuner to a better config. The direct 0.5 FMUL/elem saving was amplified 4x by the BL=64→BL=128 config shift. Same class of optimization as e028 (algebraic identity the compiler can't see).
+
+## e035 — Multi-warp configs for NB==BLOCK_N path
+
+**Target GPU:** NVIDIA A10G
+**Parent:** e034 (scan_v031.py)
+**Kernel:** scan_v032.py
+
+### Evidence
+e034 profile at B8_D2048_L2048_N16: 254 regs, 16.35% occupancy, 4.9-way shared memory bank conflicts (est. 10.54% speedup), uncoalesced shared access (est. 15.92% speedup). NB==BLOCK_N configs only had num_warps=1. With num_warps=2, 64 threads handle 2 L positions each (vs 4), potentially reducing registers per thread and changing shared memory access patterns.
+
+### Prediction
+- If autotuner picks num_warps=2: occupancy doubles to ~33%, ~1-3% geomean improvement
+- If not picked: 0% change
+- ncu: reduced bank conflicts, lower regs/thread
+
+### Change
+In `_configs_small()`, added `num_warps=2` for NB==BLOCK_N configs with BL>=32 (need at least 1 element per thread across 64 threads). Kernel code unchanged.
+
+### Results (run 20261205-002835-bench-e035)
+- Geomean: 1.1123x vs CUDA (best was 1.1149x, ratio 0.9977x → -0.23%)
+- 25/28 shapes above 1.0x (was 26)
+- Worst: B1_D2048_L512_N16 at 0.9198x (was 0.9455x in e034)
+- Best: B8_D4096_L512_N16 at 1.2728x (unchanged)
+- env_drift: false
+
+### Verdict: REJECTED
+G3 failed: geomean decreased by 0.23% (within noise). Neither criterion (a) nor (b) met. Autotuner did not prefer num_warps=2 for the NB==BLOCK_N path. The register savings from more threads were likely offset by inter-warp synchronization overhead in the scan.
+
+### Lesson
+Adding num_warps=2 to NB==BLOCK_N configs does not help on A10G. Unlike maxnreg (e030), which caps registers with the same thread count, num_warps=2 changes the parallelism model. Neither approach improves performance: the autotuner already found the optimal (num_warps=1, BL=128) configuration. The kernel is issue-bound (selected stall), not latency-bound, so higher occupancy doesn't help. e001's conclusion (num_warps>1 hurts for small-N scan) extends to the chunked scan despite having BL work items.
