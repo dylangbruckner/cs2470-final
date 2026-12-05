@@ -20,7 +20,7 @@ Phase C: Triton kernel development. Harness locked.
 - 19 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-e032: COMPLETE. REJECTED. 2D register carry for large-N kernel (scan_v029.py). Geomean 1.0918x vs best 1.0917x (tied). Autotuner did not prefer register carry over scratch carry.
+e033: COMPLETE. REJECTED. Load pipelining via num_stages=2 (scan_v030.py). Geomean 1.0873x vs best 1.0917x (0.9966x). Autotuner never preferred num_stages=2. Zero shapes changed beyond noise.
 
 ## In-Flight Runs
 None
@@ -34,6 +34,7 @@ None
 - e029 L4 referee still pending. Must wait for L4 worker.
 
 ## Last Completed
+- e033: REJECTED. Load pipelining num_stages=2 (scan_v030.py), A10G. Geomean 1.0873x vs best 1.0917x (0.9966x). Autotuner never preferred num_stages=2. Scan loop compute already hides memory latency.
 - e032: REJECTED. 2D register carry for large-N kernel (scan_v029.py), A10G. Geomean 1.0918x vs best 1.0917x (tied). Zero shapes change beyond noise. Scratch buffer L1-resident, register carry adds 2D tensor overhead.
 - e031: REJECTED. Branchless softplus (scan_v028.py), A10G. Geomean 1.0918x vs best 1.091x (tied, +0.01%). 2 B1 L=8192 shapes regress -3%. Softplus branch not a productive target.
 - e030: REJECTED. maxnreg={128,168} on BL=512 configs, A10G. Geomean 1.087x vs best 1.091x (-0.37%). Autotuner did not prefer maxnreg variants.
@@ -67,7 +68,7 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-Both GPUs still use scan_v026.py (L4 1.050x, A10G 1.091x). e029 L4 referee still pending (needs L4 worker). Ideas #0-#3, #8 done/rejected. e030, e031, e032 all rejected on A10G. Next for A10G: Idea #5 (scan SHFL reduction), Idea #6 (attribution round 2), or Idea #7 (B1 N=16 regressions). Last 3 A10G experiments rejected (e030, e031, e032).
+Both GPUs still use scan_v026.py (L4 1.050x, A10G 1.091x). e029 L4 referee still pending (needs L4 worker). Ideas #0-#3, #8 done/rejected. e030, e031, e032, e033 all rejected on A10G. Last 4 A10G experiments rejected. Next rejection triggers exhaustion rule. Remaining ideas: #4 (host overhead, incomplete), #5 (scan SHFL, needs attribution), #6 (attribution round 2), #7 (B1 regressions — confirmed 3 shapes regress >3% from e017 at B1 L=8192, noise band 2%).
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.

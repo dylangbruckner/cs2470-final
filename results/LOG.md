@@ -1701,3 +1701,30 @@ N=32 +2-5%, N=64 +1-3%, N=128 unchanged, N=16 unchanged. Geomean +0.2-0.5%.
 
 ### Lesson
 USE_REG_CARRY constexpr in the large-N kernel had zero effect. The autotuner did not prefer register carry over scratch carry for N=32 or N=64. The scratch buffer is L1-resident (each program's BLOCK_N floats fit in a single cache line), so load/store latency is negligible. The 2D register carry adds h_carry_2d[NUM_N_BLOCKS, NB] tensor overhead (row-masked gather/scatter) that offsets any memory savings. Combined with e029's small-N results: register carry helps when replacing expensive sel-matrix patterns (FSEL/FADD savings), but not when replacing cheap L1 scratch access. The large-N kernel's carry mechanism is not a bottleneck.
+
+## e033 — Load pipelining via num_stages=2
+
+**Target GPU:** NVIDIA A10G
+**Parent:** e029-a10g (scan_v026.py)
+**Kernel:** scan_v030.py
+
+### Evidence
+A10G profile of scan_v026 at B8_D2048_L2048_N16 (run 20261204-194733-profile-e029-a10g): 31.8 thread inst/elem, 32.3% occupancy, top stalls: not_selected 25.9%, long_scoreboard 25.3%. The long_scoreboard suggests memory latency not fully hidden.
+
+### Prediction
+num_stages=2 enables Triton's load pipelining: prefetch next chunk's data while computing current chunk's scan. Expected 2-5% geomean improvement on memory-bound shapes.
+
+### Change
+Config-only: doubled config space by adding num_stages=2 variants to all small-N and large-N configs. Kernel math identical to scan_v026.
+
+### Results (run 20261204-223349-bench-e033)
+- Geomean: 1.0873x vs CUDA (best: 1.0917x)
+- 26/28 shapes above 1.0x
+- 0 shapes improved beyond 2% noise band
+- 0 shapes regressed beyond 2% noise band
+- Autotuner never selected num_stages=2 for any shape
+
+### Verdict: REJECTED
+
+### Lesson
+Triton load pipelining (num_stages>1) does not help this scan kernel. The scan loop body has sufficient computation (softplus + discretization + associative_scan + carry + output) to naturally overlap loads with compute at num_stages=1. The long_scoreboard stalls are from inter-chunk carry dependencies (h_carry feeds back), not from insufficient load prefetching. num_stages=2 adds shared memory and register pressure for double-buffering with no latency-hiding benefit. Dead end for the scan pattern.
