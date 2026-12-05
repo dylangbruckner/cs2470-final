@@ -1,0 +1,4 @@
+/shared/home/dyb587/mamba-opt/runs/20261204-230532-bench-e034-overhead/code/scripts/host_overhead.py:96: FutureWarning: `cuda_time_total` is deprecated. Use `device_time_total` instead.
+  total_scan_us += evt.cuda_time_total
+/shared/home/dyb587/mamba-opt/runs/20261204-230532-bench-e034-overhead/code/scripts/host_overhead.py:96: FutureWarning: `cuda_time_total` is deprecated. Use `device_time_total` instead.
+  total_scan_us += evt.cuda_time_total

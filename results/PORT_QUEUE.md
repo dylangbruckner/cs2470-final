@@ -3,6 +3,7 @@
 ## Pending port tasks
 
 - **NVIDIA L4: G6 referee for e029**. Run `check.py --best` then `bench.py --impl kernels/scan_v026.py --kind bench --exp referee-e029`. Pass: add referee run_id to e029 entry in experiments.jsonl and LOG.md. Fail: restore L4 leaderboard row to e028 (scan_v025.py, run 20261204-130154-bench-e028, 1.0103x) and mark e029 reverted.
+- **NVIDIA L4: port e034** (broadcast strength reduction). scan_v031.py. Run G0-G3+G4 on L4 against L4 best (scan_v026.py, 1.050x). Source: e034 on A10G, accepted via G3(a), 1.115x.
 
 ## Completed ports
 

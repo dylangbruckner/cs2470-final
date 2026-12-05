@@ -1,0 +1,9 @@
+{
+  "run_id": "20261204-230532-bench-e034-overhead",
+  "kind": "bench",
+  "exp_id": "e034-overhead",
+  "cmd": "python -u scripts/host_overhead.py kernels/scan_v026.py B1_D2048_L512_N16 B1_D1536_L512_N16 B1_D5120_L8192_N16 B8_D2048_L2048_N16 && python -u scripts/host_overhead.py cuda B1_D2048_L512_N16 B1_D1536_L512_N16 B1_D5120_L8192_N16 B8_D2048_L2048_N16",
+  "git_sha": "c1cbed7715c8ba2fb2269cd28694668bd626fe33",
+  "dirty": true,
+  "submit_time": "2026-12-04T23:05:50-05:00"
+}

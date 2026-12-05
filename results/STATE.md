@@ -8,9 +8,9 @@ Phase C: Triton kernel development. Harness locked.
 - sbatch runs `exec bash worker.sh`; successor auto-chains via sbatch
 
 ## Current Best (NVIDIA A10G)
-- e029-a10g, scan_v026.py, 1.091x geomean vs CUDA (+2.0% over e024-a10g)
-- run_id: 20261204-194136-bench-e029-a10g
-- Worst shape B1_D2048_L512_N16 at 0.921x; best B8_D4096_L512_N16 at 1.255x
+- e034, scan_v031.py, 1.115x geomean vs CUDA (+2.1% over e029-a10g)
+- run_id: 20261204-233148-bench-e034
+- Worst shape B1_D2048_L512_N16 at 0.946x; best B8_D4096_L512_N16 at 1.273x
 - 26 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Best (NVIDIA L4)
@@ -20,7 +20,7 @@ Phase C: Triton kernel development. Harness locked.
 - 19 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-e033: COMPLETE. REJECTED. Load pipelining via num_stages=2 (scan_v030.py). Geomean 1.0873x vs best 1.0917x (0.9966x). Autotuner never preferred num_stages=2. Zero shapes changed beyond noise.
+e034: COMPLETE. ACCEPTED via G3(a). Broadcast strength reduction (scan_v031.py). Geomean 1.1149x (+2.12% over e029-a10g). Autotuner shifted BL=64→BL=128, amplifying the FMUL savings.
 
 ## In-Flight Runs
 None
@@ -34,6 +34,7 @@ None
 - e029 L4 referee still pending. Must wait for L4 worker.
 
 ## Last Completed
+- e034: ACCEPTED via G3(a). Broadcast strength reduction (scan_v031.py), A10G. Geomean 1.1149x (+2.12% over e029-a10g). Autotuner shifted BL=64→BL=128. FMUL 6.25→4.31, inst/elem 34.3→28.0.
 - e033: REJECTED. Load pipelining num_stages=2 (scan_v030.py), A10G. Geomean 1.0873x vs best 1.0917x (0.9966x). Autotuner never preferred num_stages=2. Scan loop compute already hides memory latency.
 - e032: REJECTED. 2D register carry for large-N kernel (scan_v029.py), A10G. Geomean 1.0918x vs best 1.0917x (tied). Zero shapes change beyond noise. Scratch buffer L1-resident, register carry adds 2D tensor overhead.
 - e031: REJECTED. Branchless softplus (scan_v028.py), A10G. Geomean 1.0918x vs best 1.091x (tied, +0.01%). 2 B1 L=8192 shapes regress -3%. Softplus branch not a productive target.
@@ -68,7 +69,7 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-Both GPUs still use scan_v026.py (L4 1.050x, A10G 1.091x). e029 L4 referee still pending (needs L4 worker). Ideas #0-#3, #8 done/rejected. e030, e031, e032, e033 all rejected on A10G. Last 4 A10G experiments rejected. Next rejection triggers exhaustion rule. Remaining ideas: #4 (host overhead, incomplete), #5 (scan SHFL, needs attribution), #6 (attribution round 2), #7 (B1 regressions — confirmed 3 shapes regress >3% from e017 at B1 L=8192, noise band 2%).
+A10G: e034 accepted, new best 1.115x. L4 still uses scan_v026.py (1.050x). e029 L4 referee still pending (needs L4 worker). Port e034 to L4 added to PORT_QUEUE.md. Idea #7 checked: 3 B1 L=8192 shapes regress ~5% from e017 but no fix specified. Remaining ideas: #4 (host overhead — measured, Triton wrapper already faster than CUDA, not viable), #5 (scan SHFL), #6 (partially done, e034 was the fix).
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.

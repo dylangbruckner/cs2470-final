@@ -1,0 +1,1 @@
+python -u scripts/host_overhead.py kernels/scan_v026.py B1_D2048_L512_N16 B1_D1536_L512_N16 B1_D5120_L8192_N16 B8_D2048_L2048_N16 && python -u scripts/host_overhead.py cuda B1_D2048_L512_N16 B1_D1536_L512_N16 B1_D5120_L8192_N16 B8_D2048_L2048_N16

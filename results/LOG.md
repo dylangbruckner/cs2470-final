@@ -1728,3 +1728,55 @@ Config-only: doubled config space by adding num_stages=2 variants to all small-N
 
 ### Lesson
 Triton load pipelining (num_stages>1) does not help this scan kernel. The scan loop body has sufficient computation (softplus + discretization + associative_scan + carry + output) to naturally overlap loads with compute at num_stages=1. The long_scoreboard stalls are from inter-chunk carry dependencies (h_carry feeds back), not from insufficient load prefetching. num_stages=2 adds shared memory and register pressure for double-buffering with no latency-hiding benefit. Dead end for the scan pattern.
+
+## e034 — Broadcast strength reduction on deltaBu
+
+**Target GPU:** NVIDIA A10G
+**Parent:** e029-a10g (scan_v026.py)
+**Kernel:** scan_v031.py
+**Ideas queue:** #6 (attribution round 2, A10G)
+
+### Evidence
+A10G profile of v026 at B8_D2048_L2048_N16 (run 20261204-194733-profile-e029-a10g):
+- 34.3 thread inst/elem vs CUDA 19.1 (80% excess)
+- FMUL 6.25/elem, FFMA 7.75/elem — 40.8% of total instructions
+- Config: NB=16, BL=64, 127 regs, 32.3% occupancy
+
+deltaBu computation: `delta_sp[None,:] * B_chunk * u_chunk[None,:]` does two [N,BL] broadcast multiplies. `delta_sp` and `u_chunk` are both [BL] vectors — their product can be precomputed as a [BL] element-wise multiply, reducing to one [N,BL] broadcast. The compiler preserves broadcast evaluation order and cannot perform this associativity-based strength reduction.
+
+### Prediction
+- FMUL/elem drops from 6.25 to ~5.75 (-0.5)
+- +1-2% geomean from instruction reduction
+
+### Change
+In all 8 deltaBu computation sites (both kernels, main + remainder):
+```python
+# Before: deltaBu = delta_sp[None, :] * B_chunk * u_chunk[None, :]
+# After:
+sp_u = delta_sp * u_chunk  # [BL] element-wise: saves one [N,BL] FMUL
+deltaBu = sp_u[None, :] * B_chunk
+```
+
+### Results (run 20261204-233148-bench-e034)
+- Geomean: 1.1149x vs CUDA (best was 1.0917x, ratio 1.0212x)
+- 26/28 shapes above 1.0x
+- 14 shapes improved beyond 2% noise band
+- 2 shapes regressed beyond 2% noise band (B1_D2048_L2048 -2.7%, B1_D2048_L8192 -2.3%)
+- env_drift: false
+
+### Profile (run 20261204-233755-profile-e034, B8_D2048_L2048_N16)
+- **Autotuner shifted config: BL=64 → BL=128** (NB=16 unchanged)
+- Registers: 127 → 254, Occupancy: 32.3% → 16.4%
+- FMUL: 6.25 → 4.31/elem (-31%)
+- Total inst/elem: 34.3 → 28.0 (-18.4%)
+- Duration: 1.76 ms → 1.74 ms (-1.1% at this shape)
+- Top stall: selected 33.3% (was not_selected 25.9%)
+
+### Mechanism
+Direct: strength reduction saves 0.5 FMUL/elem at BL=64. Indirect: fewer FMULs in the instruction mix made BL=128 competitive — the autotuner switched, gaining better scan amortization (8/128 = 0.0625 combines/elem vs 6/64 = 0.09375). Net 18.4% fewer instructions. The kernel shifted from latency-limited (not_selected) to issue-limited (selected).
+
+### Verdict: ACCEPTED via G3(a)
+Geomean +2.12% over current A10G best, exceeds 2% global noise band. New A10G best.
+
+### Lesson
+Broadcast strength reduction across [1,L]*[N,L]*[1,L] is invisible to Triton's compiler but can tip the autotuner to a better config. The direct 0.5 FMUL/elem saving was amplified 4x by the BL=64→BL=128 config shift. Same class of optimization as e028 (algebraic identity the compiler can't see).
