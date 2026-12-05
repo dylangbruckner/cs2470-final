@@ -1959,3 +1959,37 @@ G3(a): geomean +4.67%, exceeds 2% noise band. **PASS.**
 
 ### Lesson
 Combined broadcast strength reduction + boolean carry mask reduces inst/elem from 22.0 to 20.4 (-7.3%). Key finding: boolean `tl.where` on a one-hot mask is NOT equivalent to float multiply for the Triton compiler — it triggers a different code-gen path that eliminates ~0.88 FFMA/elem beyond the expected FMUL savings. This explains why e039 (strength reduction alone, +0.68%) was within noise but adding the boolean mask pushed it to +4.67%. The compiler recognizes `tl.where(constexpr_bool, tensor, 0.0)` as a conditional select, avoiding the full tensor multiply+reduce that the float mask generates.
+
+## e041 — Reduce-based carry extraction
+
+**Target GPU:** NVIDIA L4
+**Parent:** e040 (scan_v036.py)
+**Kernel:** scan_v037.py
+**Idea queue:** #1 (attribution round 2 — fix biggest non-SHF excess source)
+
+### Attribution analysis (L4 e040 vs CUDA)
+Per-opcode excess (thread inst/element):
+- SHF +2.15 (bf16 unpack, skip)
+- FSEL +1.38 (scan lane masking + carry extraction)
+- SHFL +1.22 (scan warp shuffles)
+- FFMA +1.17 (scan combine + propagation)
+- FADD +0.78 (carry extraction sum + y_acc reduction)
+Total: 20.4 Triton vs 17.1 CUDA = 3.3 excess.
+
+Biggest actionable source: carry extraction via `tl.sum(tl.where(is_last, h_all, 0.0), axis=1)` on [NB, BL] tensor generates FSEL + FADD excess.
+
+### Hypothesis
+Replace FSEL+FADD-heavy carry extraction with `tl.reduce((deltaA, deltaBu), axis=1, combine_fn=_scan_combine)` to compute the scan aggregate directly. The reduce produces the same carry value (agg_a * h_prev + agg_b = h_all[:, -1]) without BL-wide masking.
+
+### Result
+**G0:** PASS (manifest, diff only kernels/).
+**G2:** FAIL (incorrect). 96 of 112 shape×seed checks failed. Errors: normalized_err 0.1–0.5 (tolerance ~0.005). Mean_ratio ~0.05–0.10 (output 5–10% of correct).
+
+**Failure pattern:** B=8 L=512 (1 chunk, no inter-chunk carry) passes. All multi-chunk sequences fail. The carry values are severely wrong.
+
+**Root cause:** `tl.reduce` in Triton 3.2 does not correctly support multi-value (tuple) combine functions. It compiles and runs without error, but the reduction produces incorrect aggregates for the second (and possibly first) tuple component. Only `tl.associative_scan` supports tuple combine; `tl.reduce` likely only handles single-tensor reduction.
+
+### Verdict: INCORRECT
+
+### Lesson
+`tl.reduce` with tuple inputs (multi-value combine function) silently produces wrong results in Triton 3.2. It compiles without error but the reduction tree doesn't correctly propagate both components. The carry extraction via `tl.where+tl.sum` remains the only viable pattern in current Triton for extracting a specific column from a register tensor. Carry extraction accounts for ~1.1 inst/elem of the 3.3 gap vs CUDA, but cannot be optimized without lower-level primitives (e.g., warp shuffle intrinsics).

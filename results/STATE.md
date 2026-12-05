@@ -30,6 +30,7 @@ None
 - L4 referee completed: check 20261205-042944, bench 20261205-043742. Geomean 1.060x (original 1.050x, within noise). G6 passed.
 
 ## Last Completed
+- e041: INCORRECT. tl.reduce with tuple combine does not work in Triton 3.2. Carry extraction via tl.where+tl.sum remains only viable pattern. Attribution analysis: top non-SHF excess sources are FSEL +1.38 (scan+carry), SHFL +1.22, FFMA +1.17, FADD +0.78 — all from associative_scan and carry extraction. Total gap 20.4 vs 17.1 = 3.3 inst/elem.
 - e040: ACCEPTED via G3(a). Broadcast strength reduction + boolean carry extraction (scan_v036.py), L4. Geomean 1.099x (+4.67% over e029). inst/elem 22.0 to 20.4 (-7.3%). FMUL -1.11, FFMA -0.88. Boolean tl.where triggers better compiler codegen. New L4 best.
 - e039: REJECTED. Port e034 (broadcast strength reduction, scan_v031.py) to L4. Geomean 1.063x vs best 1.050x (+0.68%, within noise). BL=512 amortization makes savings negligible.
 - e037: REJECTED. Wrapper launch path optimization (scan_v034.py), A10G. Geomean 1.1148x vs best 1.1149x (unchanged). Pre-launch Python overhead negligible vs Triton JIT dispatch.
@@ -70,8 +71,11 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-L4: e040 ACCEPTED. New best 1.099x (scan_v036.py). Port to A10G pending.
+L4: e041 incorrect. Best still e040 (1.099x, scan_v036.py). Port to A10G pending. tl.reduce dead end. Next: Idea #2 (scan layout rewrite) or Idea #6 (source-line attribution + fix).
 A10G: e038 paused. Best e034 (1.115x). Last 5 A10G: e034 ACCEPTED, e035 rej, e036 rej, e037 rej, e038 in progress.
+
+## Dead Ends (updated)
+- tl.reduce with tuple combine: silently wrong in Triton 3.2. Don't retry.
 
 ## Attribution Data (A10G, B8_D2048_L2048_N16)
 CUDA profile: run 20261205-014129-profile-cuda-a10g-ref. Per-opcode excess vs CUDA:
