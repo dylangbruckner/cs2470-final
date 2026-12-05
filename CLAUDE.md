@@ -64,6 +64,9 @@ Ideas, in order:
    - Dump the TTGIR of the small-N kernel and log the scan operand's sizePerThread/threadsPerWarp.
    - Then put a long contiguous L run in each thread: scan in-thread, scan the per-lane aggregates, apply the prefix with one FFMA.
    - Small-N kernel only; keep a constexpr fallback to v022's code.
+6. Attribution round 2 (the e028/e029 pattern worked twice). Per-source-line SASS counts (FFMA, FMUL, FSEL, SHFL, FADD per element) for the leaderboard kernel at B8_D2048_L2048_N16 on the current GPU. Target the biggest remaining source that is not the bf16 unpack. Current gap at L4: v026 22.0 vs CUDA 17.1 inst/elem. One experiment: diagnosis + fix.
+7. A10G only: B1 N=16 regressions. On A10G, B1_D1536_L2048/L8192 and other B1 L>=2048 shapes got slower from e017 (v016) to e024-a10g, by up to 12%. Compare the autotuner's selected configs per shape for v016 vs the current best. If v016's winning configs are missing from the small-N kernel's config list, add them (strict superset). Accept per G3.
+8. Large-N kernel: try e029's 2D register carry for N=32 and N=64. Make carry mode a constexpr config kwarg in the large-N kernel only, keeping scratch carry for N=128. The small-N kernel stays untouched.
 
 If pre-launch is still above CUDA's ~55 us after the basics, skip Triton's per-call argument processing: cache the CompiledKernel per shape after the first call and launch it directly (compiled[grid](*runtime_args)), with the original kernel.fn path kept as a fallback. Re-run check.py on every shape after this change.
 ## Environment
