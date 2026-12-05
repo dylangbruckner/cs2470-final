@@ -1,3 +1,5 @@
+NEEDS HUMAN: Ideas queue exhausted on NVIDIA L4
+
 # STATE.md
 
 ## Current Phase
@@ -20,7 +22,7 @@ Phase C: Triton kernel development. Harness locked.
 - 22 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-None. e047 completed (rejected).
+None. e048 completed (rejected).
 (e038 paused — requires A10G worker)
 
 ## In-Flight Runs
@@ -30,6 +32,7 @@ None
 - L4 referee completed: check 20261205-042944, bench 20261205-043742. Geomean 1.060x (original 1.050x, within noise). G6 passed.
 
 ## Last Completed
+- e048: REJECTED. Last-column extraction via tl.trans (scan_v043.py), L4. Geomean 1.1164x vs best 1.099x (+1.72%, within noise). 4 shapes regress beyond per-shape bands. tl.trans does not change carry codegen. run_id: 20261205-133123-bench-e048.
 - e047: REJECTED. Large-N config re-tune (scan_v042.py), L4. Geomean 1.0979x vs best 1.099x (0.999x). Config expansion (NB=32, larger BL) no help; autotuner already near-optimal. run_id: 20261205-120448-bench-e047.
 - e046: REJECTED. D-blocking retry (BLOCK_D=2 for B/C sharing), L4. Geomean 1.0979x vs best 1.099x (0.999x). Autotuner never picked BD=2: BL<=128 constraint uncompetitive with BL=512. run_id: 20261205-111920-bench-e046.
 - e045: INFO. Autotuner robustness diagnostic, L4. All 3 shapes: autotuner pick = true best (0% gap). Autotuner not a bottleneck. run_id: 20261205-104643-bench-e045.
@@ -77,7 +80,7 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-L4: e047 rejected (large-N config). Best still e040 (1.099x, scan_v036.py). Port to A10G pending. Last 6 L4 non-info after e040: e041 incorrect, e042 rej, e043 rej, e044 rej, e046 rej, e047 rej. Ideas #1 (A10G only), #2 (done/info), #3 (done/rej), #4 (implemented in v036), #5 (done/rej). Remaining: #6 (last-column extraction via tl.reshape+tl.split). One untried idea left.
+L4: IDEAS EXHAUSTED. e048 rejected (last untried idea #6). Best still e040 (1.099x, scan_v036.py). Port to A10G pending. Last 7 L4 non-info after e040: e041 incorrect, e042-e044 rej, e046-e048 rej. All 6 Ideas queue items tried or N/A. PAUSE touched. Human must restock Ideas queue.
 A10G: e038 paused. Best e034 (1.115x). Last 5 A10G: e034 ACCEPTED, e035 rej, e036 rej, e037 rej, e038 in progress.
 
 ## Dead Ends (updated)

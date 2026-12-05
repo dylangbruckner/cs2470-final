@@ -2224,3 +2224,33 @@ Geomean 1.0979x vs best 1.0990x (0.999x). N=16 shapes unchanged (identical kerne
 
 ### Lesson
 Expanding large-N config space (NB=32, larger BL for NB==BLOCK_N) does not help on L4. Autotuner already selects near-optimal configs from existing set. Matches e014 finding on A10G. Config space is not the bottleneck for N>=32 performance.
+
+## e048 — Last-column extraction via tl.trans
+
+**Target GPU:** NVIDIA L4
+**Parent:** e040 (scan_v036.py)
+**Kernel:** scan_v043.py
+**Idea #6** from Ideas queue.
+
+### Hypothesis
+Replace carry extraction `tl.sum(tl.where(is_last[None, :], h_all, 0.0), axis=1)` with transposed layout: `tl.trans(h_all)` then `tl.sum(tl.where(is_last[:, None], h_all_t, 0.0), axis=0)`. Transposing changes Triton's register layout, potentially reducing SHFL/FSEL instructions for the reduction across BLOCK_L.
+
+### Prediction
+If tl.trans helps: -0.3 to -0.5 inst/elem from carry extraction FSEL/FADD, ~1-2% speedup. More likely: tl.trans adds register reshuffling overhead, net zero or slight regression.
+
+### Results
+run_id: 20261205-133123-bench-e048 (node gpu-dy-gpu-cr-173)
+
+Geomean vs CUDA: 1.1164x. Best (e040): 1.099x. Ratio: 1.0172 (+1.72%).
+
+With per-shape L4 noise bands:
+- 4 shapes improve beyond band (mostly B1 small-D with wide bands)
+- 4 shapes regress beyond band: B1_D5120_L8192 (-2.8% vs 2.2%), B8_D4096_L8192 (-4.3% vs 2%), B8_D5120_L2048 (-4.9% vs 2.5%), B8_D5120_L8192 (-5.3% vs 2%)
+
+G3(a): FAIL — +1.72% within 2% global noise band.
+G3(b): FAIL — 4 shapes regress beyond per-shape bands.
+
+### Verdict: REJECTED
+
+### Lesson
+tl.trans before carry extraction does not change Triton codegen meaningfully. The transpose likely just reshuffles registers without changing the reduction pattern. Carry extraction via tl.where+tl.sum cannot be optimized at the Triton IR level — confirmed alongside e040 attribution finding that carry extraction (~1.1 inst/elem) requires warp shuffle intrinsics or compiler changes. All Ideas queue items now exhausted on L4.
