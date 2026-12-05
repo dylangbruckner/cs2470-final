@@ -1,0 +1,58 @@
+diff --git a/results/STATE.md b/results/STATE.md
+index 6ac9a24..4a99d20 100644
+--- a/results/STATE.md
++++ b/results/STATE.md
+@@ -20,7 +20,7 @@ Phase C: Triton kernel development. Harness locked.
+ - 22 of 28 shapes exceed 1.0x vs CUDA
+ 
+ ## Current Experiment
+-None. e044 completed.
++e045: Autotuner robustness diagnostic on L4. scan_v036.py (unchanged). Diagnostic script times all valid configs on 3 shapes after 30s sustained warmup.
+ (e038 paused — requires A10G worker)
+ 
+ ## In-Flight Runs
+diff --git a/results/agent_logs/loop_20261205-0852.log b/results/agent_logs/loop_20261205-0852.log
+index 4d7b582..e76f7ef 100644
+--- a/results/agent_logs/loop_20261205-0852.log
++++ b/results/agent_logs/loop_20261205-0852.log
+@@ -36,3 +36,13 @@ Worker job 29619: state=R
+ [2026-12-05T10:36:01-05:00] Agent exited rc=0, classify=continue
+ [2026-12-05T10:36:01-05:00] Last experiment not accepted, skipping referee
+ Results pulled to results/runs/
++[main 404f15a] loop iter 3: e044: rejected
++ 3 files changed, 13 insertions(+)
++Checkpoint complete: loop iter 3: e044: rejected
++[2026-12-05T10:36:37-05:00] Iteration 3 complete: e044: rejected
++[2026-12-05T10:36:37-05:00] --- Iteration 4/12 ---
++Worker job 29619: state=R
++[2026-12-05T10:37:09-05:00] Waiting for worker to reach state R...
++[2026-12-05T10:37:28-05:00] Worker is RUNNING
++[2026-12-05T10:37:35-05:00] GPU model: NVIDIA L4
++[2026-12-05T10:37:35-05:00] Starting agent iteration 4 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261205-103735.json)
+diff --git a/results/agent_logs/nohup.out b/results/agent_logs/nohup.out
+index c8a4909..d202018 100644
+--- a/results/agent_logs/nohup.out
++++ b/results/agent_logs/nohup.out
+@@ -1024,3 +1024,13 @@ Worker job 29619: state=R
+ [2026-12-05T10:36:01-05:00] Agent exited rc=0, classify=continue
+ [2026-12-05T10:36:01-05:00] Last experiment not accepted, skipping referee
+ Results pulled to results/runs/
++[main 404f15a] loop iter 3: e044: rejected
++ 3 files changed, 13 insertions(+)
++Checkpoint complete: loop iter 3: e044: rejected
++[2026-12-05T10:36:37-05:00] Iteration 3 complete: e044: rejected
++[2026-12-05T10:36:37-05:00] --- Iteration 4/12 ---
++Worker job 29619: state=R
++[2026-12-05T10:37:09-05:00] Waiting for worker to reach state R...
++[2026-12-05T10:37:28-05:00] Worker is RUNNING
++[2026-12-05T10:37:35-05:00] GPU model: NVIDIA L4
++[2026-12-05T10:37:35-05:00] Starting agent iteration 4 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261205-103735.json)
+diff --git a/results/experiments.jsonl b/results/experiments.jsonl
+index 7f0db11..3a46cdd 100644
+--- a/results/experiments.jsonl
++++ b/results/experiments.jsonl
+@@ -45,3 +45,4 @@
+ {"exp_id": "e042", "date": "2026-12-05", "target_gpu": "NVIDIA L4", "parent_exp": "e040", "kernel_file": "kernels/scan_v038.py", "portability": "generic", "hypothesis": "Replace 2D row-masked carry (cost scales with NUM_N_BLOCKS) with scratch-buffer carry (flat cost) in small-N NB-blocked path. Removes carry penalty for small NB, potentially enabling autotuner to pick NB=2 (regs ~128, occupancy ~32%) over NB=4 (regs 255, occupancy 16.5%). Also add NB=1 configs. L4 issue-bound + power-throttled profile benefits from occupancy.", "tags": ["registers", "layout", "autotune"], "params": {"change": "scratch_carry_small_n", "added_configs": "NB=1 with BL=[256,512]"}, "predicted_effect": "If autotuner picks NB=2: regs ~128, occupancy ~32% (2x current). inst/elem may rise slightly (8 vs 4 inner iters) but IPC improves. Net +3-5%. If stays NB=4: carry savings ~0.3 inst/elem, net +1-2%. ncu: register count drop + occupancy increase.", "prior_related": ["e020", "e021", "e029", "e040"], "diff_vs_prior": "e020 tested scratch vs sel-matrix on A10G; this tests scratch vs 2D carry on L4. 2D carry overhead scales with NUM_N_BLOCKS, penalizing small NB. Key mechanism: enabling NB=2 at BL=512. L4 issue-bound profile benefits more from occupancy.", "run_ids": ["20261205-074030-check-e042", "20261205-075240-bench-e042"], "gates_passed": ["G0", "G1", "G2"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 1.0912, "geomean_vs_best": 0.9929, "worst_speedup": 0.84, "best_speedup": 1.2558, "worst_shape": "B1_D1536_L512_N16", "shapes_above_1x": 23, "total_shapes": 28}, "lesson": "Scratch carry for small-N NB-blocked path does not improve over 2D row-masked carry on L4. Geomean 1.0912x vs best 1.0990x (-0.71%). L1 load/store latency offsets FSEL savings from eliminating row-masked gather/scatter. NB=1 configs not selected by autotuner. Confirms e020 finding: at N=16, register-based carry mechanisms beat scratch even on issue-bound L4.", "status": "complete"}
+ {"exp_id": "e043", "date": "2026-12-05", "target_gpu": "NVIDIA L4", "parent_exp": "e040", "kernel_file": "kernels/scan_v039.py", "portability": "generic", "hypothesis": "Fuse delta+dbias (FADD) and delta*LOG2E (FMUL) into one FFMA: delta*LOG2E + dbias_log2e. Precompute dbias_log2e outside L-loop. Adjust softplus threshold to log2 domain (delta_log2e <= 20.0*LOG2E). Saves 1 instruction per L-element.", "tags": ["fusion", "precision"], "params": {"change": "FADD+FMUL to FFMA at softplus entry"}, "predicted_effect": "Timing: ~3-5% improvement. ncu: inst/elem 20.4 to ~19.4 (-1.0). FADD drops ~1/elem, FMUL drops ~1/elem, FFMA rises ~1/elem. Issue-bound: instruction savings = time savings. Geomean: 1.099x to ~1.13-1.15x.", "prior_related": ["e038", "e028"], "diff_vs_prior": "e038 is same idea on A10G (in_progress/paused, NB=16/BL=128). e028 was log2-domain fusion (different: eliminated LN2*LOG2E round-trip, not bias fusion). This targets L4 with NB=4/BL=512.", "run_ids": ["20261205-092716-check-e043", "20261205-093902-bench-e043"], "gates_passed": ["G0", "G1", "G2"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 1.1001, "geomean_vs_best": 1.0026, "worst_speedup": 0.9064, "worst_shape": "B1_D1536_L8192_N16", "shapes_regressed_beyond_noise": 12}, "lesson": "FFMA fusion of delta+dbias and delta*LOG2E does not help. Compiler already handles the pattern. 12 shapes regressed (worst -11.3%). Parallels e025 (explicit fma) and e006/e016 (hand-hoisting): do not retry arithmetic restructuring unless cross-domain cancellation.", "status": "complete"}
+ {"exp_id": "e044", "date": "2026-12-05", "target_gpu": "NVIDIA L4", "parent_exp": "e040", "kernel_file": "kernels/scan_v040.py", "portability": "generic", "hypothesis": "Extend autotune config space with BLOCK_L={1024,2048} paired with num_warps={4,8}. Larger BLOCK_L reduces chunk count per L and total scan invocations. Prior multi-warp experiments (e001/e005/e035) kept BLOCK_L constant; this explores a region only reachable with multi-warp.", "tags": ["autotune", "num_warps", "chunk_L"], "params": {"new_configs": "NB={2,4,8} x BL={1024,2048} x nw={4,8}", "small_N_and_large_N": true}, "predicted_effect": "If autotuner selects larger BLOCK_L configs: fewer chunks reduces carry management overhead and total SHFL count. For L=2048 N=16 on L4: NB=4 BL=2048 nw=8 gives 1 chunk vs current 4 chunks. SHFL per thread drops ~75% (160 vs 640). Expected geomean improvement 1-3% if selected. If not selected: no change, rejected.", "prior_related": ["e001", "e005", "e035", "e042"], "diff_vs_prior": "e001/e005/e035 added warps at same BLOCK_L \u2014 no new config territory. e042 added NB=1 at same BLOCK_L. This extends BLOCK_L to 1024/2048, unreachable with 1 warp. Fewer chunks = genuinely different operating point.", "run_ids": ["20261205-101101-check-e044", "20261205-102539-bench-e044"], "gates_passed": ["G0", "G1", "G2"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 1.0839, "worst_speedup": 0.866, "best_speedup": 1.2685, "worst_shape": "B1_D1536_L8192_N16"}, "lesson": "Multi-warp + larger BLOCK_L (1024/2048) does not help on L4. Expanded config space disrupts autotuning (B8_D2048 shapes regress -9.8%). Inter-warp sync in tl.associative_scan offsets SHFL reduction from fewer chunks. All multi-warp and config-expansion approaches exhausted (e001/e005/e035/e042/e044).", "status": "complete"}
++{"exp_id": "e045", "date": "2026-12-05", "target_gpu": "NVIDIA L4", "parent_exp": "e040", "kernel_file": "kernels/scan_v036.py", "portability": "gpu_specific", "hypothesis": "L4 autotuner may pick suboptimal configs due to insufficient warmup under thermal throttling (median SM clock 59% of boost). Diagnostic: time all valid small-N configs on 3 shapes after 30s sustained warmup. Report autotuner pick vs true best.", "tags": ["autotune"], "params": {"diag_shapes": ["B1_D2048_L512_N16", "B1_D1536_L8192_N16", "B8_D2048_L2048_N16"], "warmup_seconds": 30, "n_rep": 100}, "predicted_effect": "Diagnostic only, no kernel change. If autotuner picks match true best within 2%: verdict info. If >2% off on any shape: proceed to Idea 2b (raise autotuner warmup/rep).", "prior_related": [], "diff_vs_prior": "No prior autotuner robustness diagnostic.", "run_ids": [], "gates_passed": [], "verdict": "in_progress", "metrics": {}, "lesson": "", "status": "in_progress"}

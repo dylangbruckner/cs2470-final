@@ -1,0 +1,637 @@
+{
+  "gpu_model": "NVIDIA L4",
+  "impl": "kernels/scan_v036.py",
+  "shapes": [
+    {
+      "shape": "B1_D2048_L512_N16",
+      "autotuner_pick": {
+        "BLOCK_L": 256,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "autotuner_pick_time_us": 100.35,
+      "true_best": {
+        "BLOCK_L": 256,
+        "NB": 4,
+        "num_warps": 1,
+        "median_us": 100.35
+      },
+      "gap_pct": 0.0,
+      "top5": [
+        {
+          "BLOCK_L": 256,
+          "NB": 4,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 100.35
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 8,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 103.36
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 4,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 104.91
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 2,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 105.38
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 2,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 106.5
+        }
+      ],
+      "all_configs": [
+        {
+          "BLOCK_L": 256,
+          "NB": 4,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 100.35
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 8,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 103.36
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 4,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 104.91
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 2,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 105.38
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 2,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 106.5
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 8,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 110.59
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 16,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 113.6
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 4,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 114.69
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 8,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 114.69
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 2,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 114.7
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 4,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 119.78
+        },
+        {
+          "BLOCK_L": 64,
+          "NB": 16,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 120.88
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 2,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 126.91
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 8,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 136.19
+        },
+        {
+          "BLOCK_L": 32,
+          "NB": 16,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 142.34
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 8,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 157.62
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 8,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 158.72
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 4,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 194.56
+        },
+        {
+          "BLOCK_L": 16,
+          "NB": 16,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 199.68
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 4,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 206.85
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 2,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 240.64
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 2,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 296.96
+        }
+      ]
+    },
+    {
+      "shape": "B1_D1536_L8192_N16",
+      "autotuner_pick": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "autotuner_pick_time_us": 928.77,
+      "true_best": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "median_us": 928.77
+      },
+      "gap_pct": 0.0,
+      "top5": [
+        {
+          "BLOCK_L": 512,
+          "NB": 4,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 928.77
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 2,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 999.42
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 2,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 1038.34
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 8,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 1054.72
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 4,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 1077.23
+        }
+      ],
+      "all_configs": [
+        {
+          "BLOCK_L": 512,
+          "NB": 4,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 928.77
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 2,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 999.42
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 2,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 1038.34
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 8,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 1054.72
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 4,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 1077.23
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 8,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 1100.24
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 8,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 1111.06
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 16,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 1117.7
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 2,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 1153.47
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 4,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 1159.17
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 8,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 1185.79
+        },
+        {
+          "BLOCK_L": 64,
+          "NB": 16,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 1269.76
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 4,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 1332.22
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 2,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 1436.16
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 8,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 1699.86
+        },
+        {
+          "BLOCK_L": 32,
+          "NB": 16,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 1713.68
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 8,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 1801.22
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 4,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 2192.42
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 4,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 2441.2
+        },
+        {
+          "BLOCK_L": 16,
+          "NB": 16,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 2615.3
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 2,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 2885.63
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 2,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 3227.65
+        }
+      ]
+    },
+    {
+      "shape": "B8_D2048_L2048_N16",
+      "autotuner_pick": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "num_stages": 1
+      },
+      "autotuner_pick_time_us": 2260.46,
+      "true_best": {
+        "BLOCK_L": 512,
+        "NB": 4,
+        "num_warps": 1,
+        "median_us": 2260.46
+      },
+      "gap_pct": 0.0,
+      "top5": [
+        {
+          "BLOCK_L": 512,
+          "NB": 4,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 2260.46
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 8,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 2353.15
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 2,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 2465.28
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 4,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 2523.14
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 2,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 2532.86
+        }
+      ],
+      "all_configs": [
+        {
+          "BLOCK_L": 512,
+          "NB": 4,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 2260.46
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 8,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 2353.15
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 2,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 2465.28
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 4,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 2523.14
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 2,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 2532.86
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 8,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 2685.95
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 2,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 2689.02
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 16,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 2738.18
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 8,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 2757.63
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 8,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 2775.01
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 4,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 2937.86
+        },
+        {
+          "BLOCK_L": 512,
+          "NB": 4,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 2974.72
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 2,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 3241.47
+        },
+        {
+          "BLOCK_L": 64,
+          "NB": 16,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 3303.94
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 8,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 4279.3
+        },
+        {
+          "BLOCK_L": 32,
+          "NB": 16,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 4535.81
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 8,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 4725.76
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 4,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 5501.95
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 4,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 6183.42
+        },
+        {
+          "BLOCK_L": 16,
+          "NB": 16,
+          "num_warps": 1,
+          "num_stages": 1,
+          "median_us": 6977.54
+        },
+        {
+          "BLOCK_L": 128,
+          "NB": 2,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 7338.5
+        },
+        {
+          "BLOCK_L": 256,
+          "NB": 2,
+          "num_warps": 2,
+          "num_stages": 1,
+          "median_us": 8128.51
+        }
+      ]
+    }
+  ],
+  "any_suboptimal": false
+}

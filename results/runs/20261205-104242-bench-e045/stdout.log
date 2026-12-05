@@ -1,0 +1,6 @@
+GPU: NVIDIA L4
+Impl: kernels/scan_v036.py
+Sustained warmup for 30s ...
+Warmup done: 11700 calls in 30.1s
+
+=== B1_D2048_L512_N16 ===

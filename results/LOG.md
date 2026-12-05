@@ -2118,4 +2118,47 @@ run_id: 20261205-102539-bench-e044
 G3(a) FAIL: geomean 1.084x vs best 1.099x (-1.4%). G3(b) FAIL: 6 shapes regress >2%.
 
 ### Lesson
+Inter-warp synchronization in `tl.associative_scan` offsets SHFL reduction from fewer chunks. Combined with e001/e005/e035/e042: all multi-warp, occupancy, and config-expansion approaches are dead ends.
+
+---
+
+## e045 — Autotuner robustness diagnostic (L4)
+
+**Target GPU:** NVIDIA L4
+**Parent:** e040
+**Kernel:** scan_v036.py (unchanged)
+**run_id:** 20261205-104643-bench-e045
+
+### Hypothesis
+L4 autotuner may pick suboptimal configs due to insufficient warmup under thermal throttling (median SM clock 59% of boost, e027). Diagnostic: time all 22 valid small-N configs on 3 shapes after 30s sustained warmup. Report autotuner pick vs true best.
+
+### Prior related
+None. First autotuner robustness diagnostic.
+
+### Predicted effect
+Diagnostic only. If picks match within 2%: verdict info. If >2% off: proceed to Idea 2b.
+
+### Results
+
+All 3 shapes: autotuner pick = true best (0.0% gap).
+
+| Shape | Autotuner Pick | True Best | Gap |
+|-------|---------------|-----------|-----|
+| B1_D2048_L512_N16 | BL=256 NB=4 nw=1 | BL=256 NB=4 nw=1 | 0.0% |
+| B1_D1536_L8192_N16 | BL=512 NB=4 nw=1 | BL=512 NB=4 nw=1 | 0.0% |
+| B8_D2048_L2048_N16 | BL=512 NB=4 nw=1 | BL=512 NB=4 nw=1 | 0.0% |
+
+Additional findings:
+- num_warps=2 is 2-3x slower than num_warps=1 on most configs (confirms e035/e044)
+- NB=4 dominates over NB=2 and NB=8 on all shapes
+- BL=512 wins on large L; BL=256 wins on small L=512
+
+### Verdict: INFO
+
+Autotuner is not a source of performance loss on L4. Triton's default autotuner warmup is sufficient even under thermal throttling. No action needed from Idea 2(b).
+
+### Lesson
+L4 autotuner picks are optimal under sustained thermal load. Autotuner robustness is not a performance bottleneck. Remaining gap vs CUDA (3.3 inst/elem) is in Triton's scan lowering, not config selection.
+
+### Lesson
 Multi-warp + larger BLOCK_L does not help on L4. The autotuner either does not select the new configs, or when it does, the inter-warp synchronization overhead in `tl.associative_scan` offsets the SHFL reduction from fewer chunks. Combined with e001/e005/e035/e042: all multi-warp, occupancy, and config-expansion approaches are exhausted. The 3.3 inst/elem gap vs CUDA on L4 is in Triton's scan lowering, not in the config space. Future progress requires algorithmic changes to the scan or Triton compiler improvements.

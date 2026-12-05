@@ -1,0 +1,15 @@
+Traceback (most recent call last):
+  File "/shared/home/dyb587/mamba-opt/runs/20261205-104242-bench-e045/code/scripts/autotune_diag_e045.py", line 314, in <module>
+    main()
+  File "/shared/home/dyb587/mamba-opt/runs/20261205-104242-bench-e045/code/scripts/autotune_diag_e045.py", line 206, in main
+    pick = get_autotuner_pick(autotuned_kernel, shape)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/shared/home/dyb587/mamba-opt/runs/20261205-104242-bench-e045/code/scripts/autotune_diag_e045.py", line 125, in get_autotuner_pick
+    shutil.rmtree(triton_cache)
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/shutil.py", line 752, in rmtree
+    _rmtree_safe_fd(fd, path, onerror)
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/shutil.py", line 683, in _rmtree_safe_fd
+    onerror(os.rmdir, fullname, sys.exc_info())
+  File "/shared/home/dyb587/.conda/envs/mamba-opt/lib/python3.11/shutil.py", line 681, in _rmtree_safe_fd
+    os.rmdir(entry.name, dir_fd=topfd)
+OSError: [Errno 39] Directory not empty: 'HFuNMfFYL2KLHWVFMRw2kPOMVB7t-s0VfZS6cLyn9Jc'

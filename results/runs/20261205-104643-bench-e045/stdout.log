@@ -1,0 +1,108 @@
+GPU: NVIDIA L4
+Impl: kernels/scan_v036.py
+Sustained warmup for 30s ...
+Warmup done: 11100 calls in 30.1s
+
+=== B1_D2048_L512_N16 ===
+Autotuner pick: {'BLOCK_L': 256, 'NB': 4, 'num_warps': 1, 'num_stages': 1}
+Sustained warmup for 10s ...
+Warmup done: 4600 calls in 10.0s
+Testing 22 configs ...
+  BL=  16 NB= 16 nw=1 ns=1:   199.68 us
+  BL=  32 NB= 16 nw=1 ns=1:   142.34 us
+  BL=  64 NB= 16 nw=1 ns=1:   120.88 us
+  BL= 128 NB= 16 nw=1 ns=1:   113.60 us
+  BL= 128 NB=  2 nw=1 ns=1:   126.91 us
+  BL= 128 NB=  2 nw=2 ns=1:   240.64 us
+  BL= 256 NB=  2 nw=1 ns=1:   105.38 us
+  BL= 256 NB=  2 nw=2 ns=1:   296.96 us
+  BL= 512 NB=  2 nw=1 ns=1:   106.50 us
+  BL= 512 NB=  2 nw=2 ns=1:   114.70 us
+  BL= 128 NB=  4 nw=1 ns=1:   114.69 us
+  BL= 128 NB=  4 nw=2 ns=1:   206.85 us
+  BL= 256 NB=  4 nw=1 ns=1:   100.35 us <-- PICK
+  BL= 256 NB=  4 nw=2 ns=1:   194.56 us
+  BL= 512 NB=  4 nw=1 ns=1:   104.91 us
+  BL= 512 NB=  4 nw=2 ns=1:   119.78 us
+  BL= 128 NB=  8 nw=1 ns=1:   110.59 us
+  BL= 128 NB=  8 nw=2 ns=1:   158.72 us
+  BL= 256 NB=  8 nw=1 ns=1:   103.36 us
+  BL= 256 NB=  8 nw=2 ns=1:   157.62 us
+  BL= 512 NB=  8 nw=1 ns=1:   136.19 us
+  BL= 512 NB=  8 nw=2 ns=1:   114.69 us
+
+  True best: BL=256 NB=4 nw=1 -> 100.35 us
+  Pick time: 100.35 us (gap: 0.0%)
+
+=== B1_D1536_L8192_N16 ===
+Autotuner pick: {'BLOCK_L': 512, 'NB': 4, 'num_warps': 1, 'num_stages': 1}
+Sustained warmup for 10s ...
+Warmup done: 4600 calls in 10.1s
+Testing 22 configs ...
+  BL=  16 NB= 16 nw=1 ns=1:  2615.30 us
+  BL=  32 NB= 16 nw=1 ns=1:  1713.68 us
+  BL=  64 NB= 16 nw=1 ns=1:  1269.76 us
+  BL= 128 NB= 16 nw=1 ns=1:  1117.70 us
+  BL= 128 NB=  2 nw=1 ns=1:  1436.16 us
+  BL= 128 NB=  2 nw=2 ns=1:  2885.63 us
+  BL= 256 NB=  2 nw=1 ns=1:  1038.34 us
+  BL= 256 NB=  2 nw=2 ns=1:  3227.65 us
+  BL= 512 NB=  2 nw=1 ns=1:   999.42 us
+  BL= 512 NB=  2 nw=2 ns=1:  1153.47 us
+  BL= 128 NB=  4 nw=1 ns=1:  1332.22 us
+  BL= 128 NB=  4 nw=2 ns=1:  2441.20 us
+  BL= 256 NB=  4 nw=1 ns=1:  1077.23 us
+  BL= 256 NB=  4 nw=2 ns=1:  2192.42 us
+  BL= 512 NB=  4 nw=1 ns=1:   928.77 us <-- PICK
+  BL= 512 NB=  4 nw=2 ns=1:  1159.17 us
+  BL= 128 NB=  8 nw=1 ns=1:  1185.79 us
+  BL= 128 NB=  8 nw=2 ns=1:  1801.22 us
+  BL= 256 NB=  8 nw=1 ns=1:  1111.06 us
+  BL= 256 NB=  8 nw=2 ns=1:  1699.86 us
+  BL= 512 NB=  8 nw=1 ns=1:  1100.24 us
+  BL= 512 NB=  8 nw=2 ns=1:  1054.72 us
+
+  True best: BL=512 NB=4 nw=1 -> 928.77 us
+  Pick time: 928.77 us (gap: 0.0%)
+
+=== B8_D2048_L2048_N16 ===
+Autotuner pick: {'BLOCK_L': 512, 'NB': 4, 'num_warps': 1, 'num_stages': 1}
+Sustained warmup for 10s ...
+Warmup done: 4600 calls in 10.1s
+Testing 22 configs ...
+  BL=  16 NB= 16 nw=1 ns=1:  6977.54 us
+  BL=  32 NB= 16 nw=1 ns=1:  4535.81 us
+  BL=  64 NB= 16 nw=1 ns=1:  3303.94 us
+  BL= 128 NB= 16 nw=1 ns=1:  2738.18 us
+  BL= 128 NB=  2 nw=1 ns=1:  3241.47 us
+  BL= 128 NB=  2 nw=2 ns=1:  7338.50 us
+  BL= 256 NB=  2 nw=1 ns=1:  2532.86 us
+  BL= 256 NB=  2 nw=2 ns=1:  8128.51 us
+  BL= 512 NB=  2 nw=1 ns=1:  2465.28 us
+  BL= 512 NB=  2 nw=2 ns=1:  2689.02 us
+  BL= 128 NB=  4 nw=1 ns=1:  2937.86 us
+  BL= 128 NB=  4 nw=2 ns=1:  6183.42 us
+  BL= 256 NB=  4 nw=1 ns=1:  2523.14 us
+  BL= 256 NB=  4 nw=2 ns=1:  5501.95 us
+  BL= 512 NB=  4 nw=1 ns=1:  2260.46 us <-- PICK
+  BL= 512 NB=  4 nw=2 ns=1:  2974.72 us
+  BL= 128 NB=  8 nw=1 ns=1:  2775.01 us
+  BL= 128 NB=  8 nw=2 ns=1:  4725.76 us
+  BL= 256 NB=  8 nw=1 ns=1:  2353.15 us
+  BL= 256 NB=  8 nw=2 ns=1:  4279.30 us
+  BL= 512 NB=  8 nw=1 ns=1:  2757.63 us
+  BL= 512 NB=  8 nw=2 ns=1:  2685.95 us
+
+  True best: BL=512 NB=4 nw=1 -> 2260.46 us
+  Pick time: 2260.46 us (gap: 0.0%)
+
+============================================================
+SUMMARY
+============================================================
+  B1_D2048_L512_N16: pick gap = +0.0% [OK]
+  B1_D1536_L8192_N16: pick gap = +0.0% [OK]
+  B8_D2048_L2048_N16: pick gap = +0.0% [OK]
+
+Any suboptimal: False
+
+Results written to /shared/home/dyb587/mamba-opt/runs/20261205-104643-bench-e045/autotune_diag.json

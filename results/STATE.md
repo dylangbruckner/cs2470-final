@@ -20,7 +20,7 @@ Phase C: Triton kernel development. Harness locked.
 - 22 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-None. e044 completed.
+None. e045 completed (info).
 (e038 paused — requires A10G worker)
 
 ## In-Flight Runs
@@ -30,6 +30,7 @@ None
 - L4 referee completed: check 20261205-042944, bench 20261205-043742. Geomean 1.060x (original 1.050x, within noise). G6 passed.
 
 ## Last Completed
+- e045: INFO. Autotuner robustness diagnostic, L4. All 3 shapes: autotuner pick = true best (0% gap). Autotuner not a bottleneck. run_id: 20261205-104643-bench-e045.
 - e044: REJECTED. Config expansion BLOCK_L={1024,2048} + multi-warp (scan_v040.py), L4. Geomean 1.0839x vs best 1.0990x (-1.4%). 6 shapes regress >2% (worst -9.8%). Inter-warp sync offsets SHFL reduction. run_id: 20261205-102539-bench-e044.
 - e043: REJECTED. FFMA fusion of delta+dbias+LOG2E (scan_v039.py), L4. Geomean 1.1001x vs best 1.0990x (+0.26%, within noise). 12 shapes regressed beyond 2% noise band (worst -11.3%). Compiler already handles the pattern. run_id: 20261205-093902-bench-e043.
 - e042: REJECTED. Scratch carry for small-N NB-blocked path (scan_v038.py), L4. Geomean 1.0912x vs best 1.0990x (-0.71%). L1 load/store latency offsets FSEL savings. NB=1 configs not preferred. Register-based carry beats scratch at N=16 even on issue-bound L4.
@@ -74,7 +75,7 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-L4: e044 rejected (multi-warp config expansion). Best still e040 (1.099x, scan_v036.py). Port to A10G pending. Last 5 L4: e040 ACCEPTED, e041 incorrect, e042 rej, e043 rej, e044 rej. All config/occupancy approaches exhausted. Remaining gap (3.3 inst/elem vs CUDA) is in Triton's scan lowering. Next: Idea #2 (scan layout rewrite — only viable path left) or write "NEEDS HUMAN" if Idea #2 also fails.
+L4: e045 info (autotuner robust). Best still e040 (1.099x, scan_v036.py). Port to A10G pending. Last 5 L4 non-info: e040 ACCEPTED, e041 incorrect, e042 rej, e043 rej, e044 rej. Autotuner confirmed optimal. Remaining gap (3.3 inst/elem) is in Triton's scan lowering. Next: Idea #3 (D-blocking retry) or Idea #4 (CompiledKernel launch). Check exhaustion rule.
 A10G: e038 paused. Best e034 (1.115x). Last 5 A10G: e034 ACCEPTED, e035 rej, e036 rej, e037 rej, e038 in progress.
 
 ## Dead Ends (updated)
