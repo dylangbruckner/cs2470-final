@@ -1585,3 +1585,33 @@ Instruction count rose due to different config path, but register reduction enab
 
 ### Lesson
 Port succeeds with different mechanism: on A10G, autotuner exploits the lower register pressure from v026 to pick a config (NB=16/BL=64, 127 regs) that doubles occupancy vs v022 (255 regs). L4 saw instruction reduction at same occupancy; A10G sees occupancy gain with more instructions. Both produce wall-time speedup. 5 B8 shapes regress 2-4% from autotuner divergence. New A10G best at 1.091x.
+
+## e030 — maxnreg sweep for BL=512 small-N configs
+
+**Target GPU:** NVIDIA A10G
+**Kernel:** kernels/scan_v027.py
+**Parent:** e029-a10g (scan_v026.py)
+**Tags:** registers, autotune, launch_config
+
+### Hypothesis
+On A10G, autotuner picks NB=16/BL=64 (127 regs, 32.3% occ, 31.8 inst/elem) over BL=512 (255 regs, 16.5% occ, 22.0 inst/elem). Adding maxnreg={128, 168} to BL=512 configs should raise occupancy to ~33% while keeping ~22 inst/elem. Same occupancy but 30% fewer instructions.
+
+### Prior
+e026 (maxnreg=128 on L4): rejected, issue-bound. Diff: A10G is latency-bound (long_scoreboard 25.3%); maxnreg only on BL=512; v026 kernel.
+
+### Prediction
+N=16 shapes +5-10% from fewer instructions at comparable occupancy. Geomean 1.091x to ~1.12-1.15x.
+
+### Results
+
+| Gate | Result | Run |
+|------|--------|-----|
+| G0 | PASS | Only kernels/ and results/ changed |
+| G2 | PASS (28 shapes, 4 seeds) | 20261204-201338-check-e030 |
+| G1 | PASS (env_drift=false) | 20261204-202653-bench-e030 |
+| G3 | FAIL: geomean 1.087x vs best 1.091x (-0.37%) | 20261204-202653-bench-e030 |
+
+### Verdict: REJECTED
+
+### Lesson
+maxnreg={128,168} on BL=512 did not help on A10G. Autotuner did not prefer maxnreg variants over NB=16/BL=64 (which already has 33% occupancy at 127 regs). The BL=512 path's instruction savings (~22 vs ~32 inst/elem) are offset by its higher per-element memory traffic or different IPC characteristics. Combined with e026 (L4 rejection), register capping is counterproductive for this kernel on both architectures. Remove from ideas queue.
