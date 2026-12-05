@@ -2,7 +2,7 @@
 
 ## Pending port tasks
 
-(no pending tasks)
+- **Port e040 to A10G**: scan_v036.py (broadcast strength reduction + boolean carry mask). Source: L4 1.099x. A10G current best: e034 (scan_v031.py, 1.115x). Portability: generic.
 
 ## Completed ports
 

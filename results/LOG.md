@@ -1913,3 +1913,49 @@ L4 uses BL=512 (not 64 like A10G), so FMUL savings per element smaller. Predict 
 
 ### Lesson
 Broadcast strength reduction (e034) does not transfer to L4. L4 autotuner picks BL=512 where the FMUL savings from precomputing delta_sp*u is already well amortized (N/BL = 16/512 = 0.03 FMUL saved per element, negligible). On A10G with BL=64, the savings are 10x larger (16/64 = 0.25). Architecture-specific finding: BL choice determines whether this optimization matters.
+
+## e040 — Broadcast strength reduction + boolean carry extraction (L4)
+
+**Target GPU:** NVIDIA L4
+**Parent:** e029 (scan_v026.py, 1.050x)
+**Kernel:** scan_v036.py
+**Hypothesis:** Two combined changes: (1) precompute sp_u = delta_sp * u_chunk to eliminate one broadcast FMUL, (2) replace float-mask carry extraction `tl.sum(h_all * last_mask_float, axis=1)` with boolean-mask `tl.sum(tl.where(is_last_bool, h_all, 0.0), axis=1)` to help compiler recognize one-hot pattern.
+
+### Attribution analysis
+Per-opcode excess vs CUDA at B8_D2048_L2048_N16 (run 20261204-143627-profile-e029):
+- FFMA: +2.05 (5.88 vs 3.83)
+- FMUL: +1.60 (5.30 vs 3.70)
+- SHFL: +1.22 (1.97 vs 0.75)
+- FSEL: +1.20 (1.45 vs 0.25)
+- SHF: +2.13 (bf16 unpack, skip)
+
+Main excess from associative scan overhead (combine function 2 ops vs CUDA's 1 FFMA sequential recurrence) and carry extraction via mask*sum.
+
+### Predicted effect
+FMUL -0.9/elem from strength reduction. Potentially additional savings from boolean mask compiler optimization. Total: 21.0 to 19.1 inst/elem.
+
+### Results (run 20261205-055413-bench-e040)
+- Geomean: **1.099x** vs CUDA (best was 1.050x, ratio **1.047x** = +4.67%)
+- 22/28 shapes above 1.0x (was 19)
+- Worst: B1_D1536_L8192_N16 at 0.869x
+- Best: B8_D5120_L2048_N16 at 1.270x
+- env_drift: false
+
+### Profile (run 20261205-060124-profile-e040, B8_D2048_L2048_N16)
+- inst/elem: **20.4** (was 22.0, **-7.3%**)
+- FMUL: 4.19 (was 5.30, **-1.11**)
+- FFMA: 5.00 (was 5.88, **-0.88**)
+- FSEL: 1.63 (was 1.45, +0.18)
+- SHFL: 1.97 (unchanged)
+- Compiled regs: 74 (was 78), zero spills
+- SM Throughput: 62.74% (was 69.22%)
+- IPC: 2.545 (was 2.801)
+- SOL bottleneck changed from "compute" to "balanced"
+
+### G3 verdict
+G3(a): geomean +4.67%, exceeds 2% noise band. **PASS.**
+
+### Verdict: ACCEPTED via G3(a). New L4 best.
+
+### Lesson
+Combined broadcast strength reduction + boolean carry mask reduces inst/elem from 22.0 to 20.4 (-7.3%). Key finding: boolean `tl.where` on a one-hot mask is NOT equivalent to float multiply for the Triton compiler — it triggers a different code-gen path that eliminates ~0.88 FFMA/elem beyond the expected FMUL savings. This explains why e039 (strength reduction alone, +0.68%) was within noise but adding the boolean mask pushed it to +4.67%. The compiler recognizes `tl.where(constexpr_bool, tensor, 0.0)` as a conditional select, avoiding the full tensor multiply+reduce that the float mask generates.
