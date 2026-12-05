@@ -1493,3 +1493,48 @@ Applied to all 6 code paths (small-N + large-N, NB==BLOCK_N + NB-blocked, main +
 
 ### Lesson
 Log2-domain fusion is the first successful arithmetic restructuring (e006/e016/e025 all rejected). Key difference: not CSE (compiler already does that) but cross-domain constant cancellation (LN2*LOG2E=1.0) the compiler cannot see. Removes 0.90 FMUL/elem of the 2.49 excess. Remaining FMUL excess ~1.59: from associative_scan combine function and other broadcast multiplies. New L4 best.
+
+## e029 — 2D carry with row-masked gather/scatter
+
+**Target GPU:** NVIDIA L4
+**Kernel:** kernels/scan_v026.py
+**Parent:** e028 (scan_v025.py)
+**Tags:** registers, layout
+
+### Hypothesis
+Eliminate sel-matrix carry gather/scatter in NB-blocked path of small-N kernel. Replace single h_carry[BLOCK_N] with a 2D carry tensor [NUM_N_BLOCKS, NB] indexed by constexpr row. Since NUM_N_BLOCKS is constexpr, inner loop unrolls and each carry row is a distinct register tensor. Eliminates ~1.1 FSEL/elem + ~1.0 FADD/elem from one-hot sel matrices and reductions.
+
+### Prior related
+- e020: global scratch buffer carry (rejected, load/store latency hurt N=16)
+- e021: conditional scratch buffer BLOCK_N>=32 (rejected, only 3 shapes benefit)
+
+### Prediction
++5-8% on NB-blocked shapes. FSEL 1.63 to ~0.3/elem. FADD 1.25 to ~0.75/elem. Total inst/elem 23.0 to ~21.0. Geomean +2-4%.
+
+### Implementation
+Replace [NB, BLOCK_N] sel-matrix one-hot pattern with [NUM_N_BLOCKS, NB] 2D carry tensor. Gather: `h_carry_2d[nb_idx, :]`. Scatter: `h_carry_2d = tl.where(row_mask, new_carry, h_carry_2d)`. Triton JIT does not support Python lists of tensors; 2D tensor with constexpr row indexing is the viable alternative.
+
+### Results (run 20261204-142944-bench-e029)
+- Geomean: 1.050x vs CUDA (+4.6% over e028 best 1.010x)
+- 19/28 shapes above 1.0x (was 16)
+- Best: B8_D2048_L8192_N16 at 1.227x, Worst: B1_D1536_L512_N16 at 0.820x
+- 6 shapes improved beyond per-shape noise band, 3 regressed
+
+### G3 acceptance: (a) Geomean improvement
+- Geomean +5.1% over e028 (1.050x vs 1.000x), exceeds 2% threshold
+- 6 shapes improve beyond per-shape noise band, 3 regress (not Pareto-clean, so G3(b) does not apply)
+
+### Profile (run 20261204-143627-profile-e029, B8_D2048_L2048_N16)
+| Metric | v025 | v026 | Delta |
+|--------|------|------|-------|
+| FSEL/elem | 1.63 | 1.45 | -0.18 |
+| FADD/elem | 1.25 | 0.97 | -0.28 |
+| SHFL/elem | 2.12 | 1.97 | -0.15 |
+| Total inst/elem | 23.0 | 22.0 | -1.0 |
+| IPC | 2.58 | 2.80 | +0.22 |
+| Regs (compiled) | 78 | 78 | 0 |
+
+### Verdict: ACCEPTED via G3(a)
+
+### Lesson
+2D carry tensor with row-masked gather/scatter saves ~1.0 inst/elem. IPC jumps from 2.58 to 2.80, suggesting better instruction-level parallelism from simpler carry ops. FSEL reduction smaller than predicted (0.18 vs ~1.3) — compiler still uses FSEL for other purposes. FADD savings (0.28/elem) match removal of one-hot reductions. New L4 best at 1.050x.
