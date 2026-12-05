@@ -1881,6 +1881,17 @@ G3 failed: geomean unchanged (0.9999x of best). No shape improved beyond noise b
 ### Lesson
 Wrapper Python overhead (asserts, dict construction, empty_like) is negligible vs Triton JIT dispatch and CUDA allocation overhead. The 9 us pre-launch gap vs CUDA on small shapes is in Triton's internal argument packing, not the user-visible wrapper code. Fixing it would require Triton compiler changes or directly calling the CompiledKernel.run() method (bypassing Python dispatch entirely). Ideas queue #8 is now a dead end for the wrapper-code approach.
 
+## e038 — FFMA fusion of delta+dbias+LOG2E (A10G)
+
+**Target GPU:** NVIDIA A10G
+**Kernel:** kernels/scan_v035.py
+**Parent:** e034
+
+### Verdict: ABANDONED (superseded by e043)
+Session cut off before any gates ran. Same hypothesis tested as e043 on L4, which showed the compiler already handles this fusion pattern.
+
+---
+
 ## e039 — Port e034 (broadcast strength reduction) to L4
 
 **Target GPU:** NVIDIA L4
