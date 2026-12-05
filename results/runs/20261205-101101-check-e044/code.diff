@@ -1,0 +1,58 @@
+diff --git a/results/STATE.md b/results/STATE.md
+index 9c9c15e..1362fbb 100644
+--- a/results/STATE.md
++++ b/results/STATE.md
+@@ -20,7 +20,7 @@ Phase C: Triton kernel development. Harness locked.
+ - 22 of 28 shapes exceed 1.0x vs CUDA
+ 
+ ## Current Experiment
+-None. e043 completed.
++e044 — config expansion (BLOCK_L=1024/2048 + multi-warp), L4, scan_v040.py. Gate: G0.
+ (e038 paused — requires A10G worker)
+ 
+ ## In-Flight Runs
+diff --git a/results/agent_logs/loop_20261205-0852.log b/results/agent_logs/loop_20261205-0852.log
+index 6c53e3b..07b7e80 100644
+--- a/results/agent_logs/loop_20261205-0852.log
++++ b/results/agent_logs/loop_20261205-0852.log
+@@ -23,3 +23,13 @@ Worker job 29619: state=R
+ [2026-12-05T09:49:56-05:00] Agent exited rc=0, classify=continue
+ [2026-12-05T09:49:56-05:00] Last experiment not accepted, skipping referee
+ Results pulled to results/runs/
++[main a6f8ecd] loop iter 2: e043: rejected
++ 3 files changed, 26 insertions(+)
++Checkpoint complete: loop iter 2: e043: rejected
++[2026-12-05T09:50:40-05:00] Iteration 2 complete: e043: rejected
++[2026-12-05T09:50:40-05:00] --- Iteration 3/12 ---
++Worker job 29619: state=R
++[2026-12-05T09:51:07-05:00] Waiting for worker to reach state R...
++[2026-12-05T09:51:26-05:00] Worker is RUNNING
++[2026-12-05T09:51:33-05:00] GPU model: NVIDIA L4
++[2026-12-05T09:51:33-05:00] Starting agent iteration 3 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261205-095133.json)
+diff --git a/results/agent_logs/nohup.out b/results/agent_logs/nohup.out
+index 9e7da3f..7f796d1 100644
+--- a/results/agent_logs/nohup.out
++++ b/results/agent_logs/nohup.out
+@@ -1011,3 +1011,13 @@ Worker job 29619: state=R
+ [2026-12-05T09:49:56-05:00] Agent exited rc=0, classify=continue
+ [2026-12-05T09:49:56-05:00] Last experiment not accepted, skipping referee
+ Results pulled to results/runs/
++[main a6f8ecd] loop iter 2: e043: rejected
++ 3 files changed, 26 insertions(+)
++Checkpoint complete: loop iter 2: e043: rejected
++[2026-12-05T09:50:40-05:00] Iteration 2 complete: e043: rejected
++[2026-12-05T09:50:40-05:00] --- Iteration 3/12 ---
++Worker job 29619: state=R
++[2026-12-05T09:51:07-05:00] Waiting for worker to reach state R...
++[2026-12-05T09:51:26-05:00] Worker is RUNNING
++[2026-12-05T09:51:33-05:00] GPU model: NVIDIA L4
++[2026-12-05T09:51:33-05:00] Starting agent iteration 3 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261205-095133.json)
+diff --git a/results/experiments.jsonl b/results/experiments.jsonl
+index f3e3a0a..e1fbd8c 100644
+--- a/results/experiments.jsonl
++++ b/results/experiments.jsonl
+@@ -44,3 +44,4 @@
+ {"exp_id": "e041", "date": "2026-12-05", "target_gpu": "NVIDIA L4", "parent_exp": "e040", "kernel_file": "kernels/scan_v037.py", "portability": "generic", "hypothesis": "Replace FSEL+FADD-heavy carry extraction (tl.where+tl.sum on [NB,BL]) with tl.reduce-based aggregate computation. The reduce computes the scan total aggregate directly from (deltaA, deltaBu), avoiding BL-wide FSEL masking and FADD reduction. Also shortens critical path: carry does not depend on h_all.", "tags": ["other", "registers"], "params": {"change": "tl.reduce carry extraction replaces tl.where+tl.sum"}, "predicted_effect": "Best case (compiler reuses scan aggregate): FSEL -0.5/elem, FADD -0.3/elem, net -0.5 to -1.0 inst/elem, timing +1-3%. Neutral case: same inst count but shorter critical path. Worst case: compiler recomputes reduce tree. If tl.reduce does not support tuple combine, compilation fails at G2.", "prior_related": ["e040"], "diff_vs_prior": "e040 changed extraction from float-mask to boolean tl.where. This eliminates extraction entirely via tl.reduce.", "run_ids": ["20261205-064930-check-e041"], "gates_passed": ["G0"], "verdict": "incorrect", "metrics": null, "lesson": "tl.reduce with the scan combine function produces wrong carry values on multi-chunk sequences (single-chunk passes because carry is unused). Likely cause: tl.reduce uses a tree/butterfly reduction that can swap operands, but the linear-recurrence combine (a2*a1, a2*b1+b2) is associative, not commutative. Swapping (a,b) pairs changes the result. tl.associative_scan preserves left-to-right order and works correctly. Not confirmed as a Triton bug — the combine violates tl.reduce's implicit commutativity requirement.", "status": "complete"}
+ {"exp_id": "e042", "date": "2026-12-05", "target_gpu": "NVIDIA L4", "parent_exp": "e040", "kernel_file": "kernels/scan_v038.py", "portability": "generic", "hypothesis": "Replace 2D row-masked carry (cost scales with NUM_N_BLOCKS) with scratch-buffer carry (flat cost) in small-N NB-blocked path. Removes carry penalty for small NB, potentially enabling autotuner to pick NB=2 (regs ~128, occupancy ~32%) over NB=4 (regs 255, occupancy 16.5%). Also add NB=1 configs. L4 issue-bound + power-throttled profile benefits from occupancy.", "tags": ["registers", "layout", "autotune"], "params": {"change": "scratch_carry_small_n", "added_configs": "NB=1 with BL=[256,512]"}, "predicted_effect": "If autotuner picks NB=2: regs ~128, occupancy ~32% (2x current). inst/elem may rise slightly (8 vs 4 inner iters) but IPC improves. Net +3-5%. If stays NB=4: carry savings ~0.3 inst/elem, net +1-2%. ncu: register count drop + occupancy increase.", "prior_related": ["e020", "e021", "e029", "e040"], "diff_vs_prior": "e020 tested scratch vs sel-matrix on A10G; this tests scratch vs 2D carry on L4. 2D carry overhead scales with NUM_N_BLOCKS, penalizing small NB. Key mechanism: enabling NB=2 at BL=512. L4 issue-bound profile benefits more from occupancy.", "run_ids": ["20261205-074030-check-e042", "20261205-075240-bench-e042"], "gates_passed": ["G0", "G1", "G2"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 1.0912, "geomean_vs_best": 0.9929, "worst_speedup": 0.84, "best_speedup": 1.2558, "worst_shape": "B1_D1536_L512_N16", "shapes_above_1x": 23, "total_shapes": 28}, "lesson": "Scratch carry for small-N NB-blocked path does not improve over 2D row-masked carry on L4. Geomean 1.0912x vs best 1.0990x (-0.71%). L1 load/store latency offsets FSEL savings from eliminating row-masked gather/scatter. NB=1 configs not selected by autotuner. Confirms e020 finding: at N=16, register-based carry mechanisms beat scratch even on issue-bound L4.", "status": "complete"}
+ {"exp_id": "e043", "date": "2026-12-05", "target_gpu": "NVIDIA L4", "parent_exp": "e040", "kernel_file": "kernels/scan_v039.py", "portability": "generic", "hypothesis": "Fuse delta+dbias (FADD) and delta*LOG2E (FMUL) into one FFMA: delta*LOG2E + dbias_log2e. Precompute dbias_log2e outside L-loop. Adjust softplus threshold to log2 domain (delta_log2e <= 20.0*LOG2E). Saves 1 instruction per L-element.", "tags": ["fusion", "precision"], "params": {"change": "FADD+FMUL to FFMA at softplus entry"}, "predicted_effect": "Timing: ~3-5% improvement. ncu: inst/elem 20.4 to ~19.4 (-1.0). FADD drops ~1/elem, FMUL drops ~1/elem, FFMA rises ~1/elem. Issue-bound: instruction savings = time savings. Geomean: 1.099x to ~1.13-1.15x.", "prior_related": ["e038", "e028"], "diff_vs_prior": "e038 is same idea on A10G (in_progress/paused, NB=16/BL=128). e028 was log2-domain fusion (different: eliminated LN2*LOG2E round-trip, not bias fusion). This targets L4 with NB=4/BL=512.", "run_ids": ["20261205-092716-check-e043", "20261205-093902-bench-e043"], "gates_passed": ["G0", "G1", "G2"], "verdict": "rejected", "metrics": {"geomean_speedup_vs_cuda": 1.1001, "geomean_vs_best": 1.0026, "worst_speedup": 0.9064, "worst_shape": "B1_D1536_L8192_N16", "shapes_regressed_beyond_noise": 12}, "lesson": "FFMA fusion of delta+dbias and delta*LOG2E does not help. Compiler already handles the pattern. 12 shapes regressed (worst -11.3%). Parallels e025 (explicit fma) and e006/e016 (hand-hoisting): do not retry arithmetic restructuring unless cross-domain cancellation.", "status": "complete"}
++{"exp_id": "e044", "date": "2026-12-05", "target_gpu": "NVIDIA L4", "parent_exp": "e040", "kernel_file": "kernels/scan_v040.py", "portability": "generic", "hypothesis": "Extend autotune config space with BLOCK_L={1024,2048} paired with num_warps={4,8}. Larger BLOCK_L reduces chunk count per L and total scan invocations. Prior multi-warp experiments (e001/e005/e035) kept BLOCK_L constant; this explores a region only reachable with multi-warp.", "tags": ["autotune", "num_warps", "chunk_L"], "params": {"new_configs": "NB={2,4,8} x BL={1024,2048} x nw={4,8}", "small_N_and_large_N": true}, "predicted_effect": "If autotuner selects larger BLOCK_L configs: fewer chunks reduces carry management overhead and total SHFL count. For L=2048 N=16 on L4: NB=4 BL=2048 nw=8 gives 1 chunk vs current 4 chunks. SHFL per thread drops ~75% (160 vs 640). Expected geomean improvement 1-3% if selected. If not selected: no change, rejected.", "prior_related": ["e001", "e005", "e035", "e042"], "diff_vs_prior": "e001/e005/e035 added warps at same BLOCK_L — no new config territory. e042 added NB=1 at same BLOCK_L. This extends BLOCK_L to 1024/2048, unreachable with 1 warp. Fewer chunks = genuinely different operating point.", "run_ids": [], "gates_passed": [], "verdict": null, "metrics": {}, "lesson": null, "status": "in_progress"}

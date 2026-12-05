@@ -2080,3 +2080,42 @@ G3(a) FAIL: geomean improvement +0.26% (within 2% noise). G3(b) FAIL: 12 shapes 
 
 ### Lesson
 FFMA fusion of `delta+dbias` and `delta*LOG2E` does not help. The compiler likely already fuses the original two-instruction sequence, or the changed operand order disrupts autotuning. The precomputed `dbias_log2e` adds register pressure that hurts large shapes. This parallels e025 (explicit tl.fma) and e006/e016 (hand-hoisting): Triton's compiler already handles these algebraic patterns. Don't retry arithmetic restructuring unless it eliminates instructions the compiler provably cannot (like e028's cross-domain cancellation).
+
+## e044 — Expanded autotune configs: larger BLOCK_L with multi-warp
+
+**Target GPU:** NVIDIA L4
+**Kernel:** kernels/scan_v040.py
+**Parent:** e040 (scan_v036.py)
+**Tags:** autotune, num_warps, chunk_L
+
+### Hypothesis
+Extend config space with BLOCK_L={1024,2048} paired with num_warps={4,8} for both small-N and large-N kernels. Prior multi-warp experiments (e001/e005/e035 on A10G) kept BLOCK_L constant and just added warps. Larger BLOCK_L reduces chunk count per L (fewer scans, fewer carry updates), and is only reachable with multi-warp execution due to register pressure.
+
+### Prior related
+- e001 (num_warps=4 on sequential kernel, A10G): 3.3x slower
+- e005 (num_warps={2,4} on v004 same BLOCK_L, A10G): rejected
+- e035 (num_warps=2 for NB=BLOCK_N path, A10G): rejected
+- e042 (NB=1 + scratch carry, L4): rejected
+Diff: all prior multi-warp experiments used same BLOCK_L. This extends BLOCK_L to 1024/2048.
+
+### Predicted effect
+Autotuner may select BLOCK_L=1024/2048 on large-L shapes, reducing chunk count and total SHFL. For L=2048: 1 chunk vs 4. Expected 1-3% if selected.
+
+### Results (G3)
+
+| Metric | e040 (best) | e044 |
+|--------|-------------|------|
+| Geomean vs CUDA | 1.099x | 1.084x |
+| Worst shape | B1_D1536_L8192_N16 0.869x | B1_D1536_L8192_N16 0.866x |
+| Shapes above 1.0x | 22/28 | 21/28 |
+
+run_id: 20261205-102539-bench-e044
+
+6 shapes regressed beyond 2% noise band. Worst: B8_D2048_L2048_N16 -9.8%, B8_D2048_L512_N16 -9.3%. Expanded config space disrupted autotuning stability without net benefit.
+
+### Verdict: REJECTED
+
+G3(a) FAIL: geomean 1.084x vs best 1.099x (-1.4%). G3(b) FAIL: 6 shapes regress >2%.
+
+### Lesson
+Multi-warp + larger BLOCK_L does not help on L4. The autotuner either does not select the new configs, or when it does, the inter-warp synchronization overhead in `tl.associative_scan` offsets the SHFL reduction from fewer chunks. Combined with e001/e005/e035/e042: all multi-warp, occupancy, and config-expansion approaches are exhausted. The 3.3 inst/elem gap vs CUDA on L4 is in Triton's scan lowering, not in the config space. Future progress requires algorithmic changes to the scan or Triton compiler improvements.
