@@ -20,7 +20,7 @@ Phase C: Triton kernel development. Harness locked.
 - 19 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-e030: COMPLETE. REJECTED. maxnreg={128,168} on BL=512 small-N configs. Geomean 1.087x vs best 1.091x (-0.37%, within noise). Autotuner did not prefer maxnreg variants.
+e031: COMPLETE. REJECTED. Branchless softplus (scan_v028.py). Geomean 1.0918x vs best 1.091x (tied). 2 regressions beyond noise band. Triton generates equivalent instructions for branchless form.
 
 ## In-Flight Runs
 None
@@ -34,6 +34,7 @@ None
 - e029 L4 referee still pending. Must wait for L4 worker.
 
 ## Last Completed
+- e031: REJECTED. Branchless softplus (scan_v028.py), A10G. Geomean 1.0918x vs best 1.091x (tied, +0.01%). 2 B1 L=8192 shapes regress -3%. Softplus branch not a productive target.
 - e030: REJECTED. maxnreg={128,168} on BL=512 configs, A10G. Geomean 1.087x vs best 1.091x (-0.37%). Autotuner did not prefer maxnreg variants.
 - e029-a10g: ACCEPTED via G3(a). Port of e029 (2D carry + log2 fusion) to A10G. Geomean 1.091x (+2.0% over e024-a10g). 26/28 above 1.0x. New A10G best. Mechanism: register reduction 255 to 127, occupancy doubled 16.4% to 32.3%.
 - e029: ACCEPTED via G3(b). 2D carry with row-masked gather/scatter. Total inst/elem 23.0 to 22.0. IPC 2.58 to 2.80. Geomean 1.050x (+4.6% over e028). New L4 best. G6 referee pending (needs L4 worker).
@@ -65,7 +66,7 @@ None
 - systemd-inhibit active (sleep/idle/lid-switch blocked)
 
 ## Next Step
-Both GPUs still use scan_v026.py (L4 1.050x, A10G 1.091x). e029 L4 referee still pending (needs L4 worker). e030 (maxnreg sweep) rejected on A10G. Ideas #0, #1, #3 done/rejected. Next for A10G: Idea #2 (instruction attribution at N=16) or Idea #7 (B1 N=16 regressions).
+Both GPUs still use scan_v026.py (L4 1.050x, A10G 1.091x). e029 L4 referee still pending (needs L4 worker). e030 (maxnreg sweep) rejected, e031 (branchless softplus) rejected on A10G. Ideas #0, #1, #2, #3 done/rejected. Next for A10G: Idea #6 (attribution round 2 — different approach: target non-softplus source lines) or Idea #7 (B1 N=16 regressions) or Idea #5 (scan SHFL reduction).
 
 ## Open Questions
 - **bench.py --best is broken** (ADR-013): `--best` defined in argparse but missing from if/elif dispatch. check.py --best works. Referee works around it via `--impl` from leaderboard.csv. Fix harness when next unlocked: add `elif args.best:` branch after line 294.

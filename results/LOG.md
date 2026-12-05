@@ -1615,3 +1615,46 @@ N=16 shapes +5-10% from fewer instructions at comparable occupancy. Geomean 1.09
 
 ### Lesson
 maxnreg={128,168} on BL=512 did not help on A10G. Autotuner did not prefer maxnreg variants over NB=16/BL=64 (which already has 33% occupancy at 127 regs). The BL=512 path's instruction savings (~22 vs ~32 inst/elem) are offset by its higher per-element memory traffic or different IPC characteristics. Combined with e026 (L4 rejection), register capping is counterproductive for this kernel on both architectures. Remove from ideas queue.
+
+## e031 — Branchless softplus to eliminate FSETP+FSEL
+
+**Target GPU:** NVIDIA A10G  
+**Parent:** e029-a10g (scan_v026.py, 1.091x geomean)  
+**Kernel:** scan_v028.py  
+**Ideas queue:** #2 (instruction attribution at N=16)
+
+### Evidence
+- e029-a10g profile (A10G, B8_D2048_L2048_N16): 31.8 inst/elem. FSEL 2.06/elem, FSETP 1.0/elem.
+- Softplus `tl.where(delta<=20, log2(1+exp2(x)), x)` contributes ~1 FSETP + ~1 FSEL from the conditional branch.
+- Identity: `log2(1+exp2(x)) = max(x,0) + log2(1+exp2(-|x|))`. Since exp2(-|x|) <= 1, no overflow.
+
+### Prediction
+FSEL -1.0/elem, FSETP -1.0/elem. Net -1 to -2 inst/elem. +3-6% on N=16 issue-bound shapes.
+
+### Change
+Replaced all 8 `tl.where` softplus sites with branchless `max(x,0) + log2(1+exp2(-abs(x)))`.
+
+### Results
+
+| Shape | e031 vs CUDA | best vs CUDA | vs best |
+|---|---|---|---|
+| Geomean (28 shapes) | 1.0918x | 1.091x | 1.0001x |
+| Worst: B1_D2048_L512_N16 | 0.932x | 0.921x | 1.012x |
+| B1_D1536_L8192_N16 | 1.047x | 1.080x | 0.970x (REGRESS) |
+| B1_D4096_L8192_N16 | 1.093x | 1.124x | 0.972x (REGRESS) |
+| B8_D2048_L2048_N32 | 1.251x | 1.172x | 1.067x (IMPROVE) |
+| Shapes above 1.0x | 26/28 | 26/28 | |
+
+### Gates
+
+| Gate | Result | run_id |
+|---|---|---|
+| G0 | PASS (diff: kernels/scan_v028.py + results only) | — |
+| G2 | PASS (28 shapes, 4 seeds) | 20261204-204816-check-e031 |
+| G1 | PASS (env_drift=false) | 20261204-210009-bench-e031 |
+| G3 | FAIL: geomean tied (1.0001x), 2 regressions beyond 2% band | 20261204-210009-bench-e031 |
+
+### Verdict: REJECTED
+
+### Lesson
+Branchless softplus (max+log2(1+exp2(-|x|))) does not help on A10G. Triton generates equivalent or more instructions for abs+max+correction vs FSETP+FSEL. The `tl.where` on a scalar-broadcast [BLOCK_L] value is already cheap. Two B1 L=8192 shapes regressed ~3% (likely autotuner divergence). N=32 improved +6.7% (large-N kernel) but insufficient for Pareto due to N=16 regressions. Softplus branch elimination is not a productive direction. The remaining FSEL ~1.0/elem likely comes from `tl.sigmoid`, which cannot be eliminated. Focus instruction reduction on the scan combine (FMUL+FFMA per step) or the SHFL pattern instead.
