@@ -47,30 +47,20 @@ Facts:
 - Dead ends, don't retry: maxnreg caps (e026 L4, e030 A10G); branchless softplus (e031: tl.where on the [BLOCK_L] vector is already cheap).
 - Dead ends, don't retry: num_stages>1 (e010, e033: autotuner never picks it); register carry in the large-N kernel (e032: its scratch carry is L1-resident and already cheap); maxnreg caps (e026, e030); branchless softplus (e031); hand-hoisting arithmetic (e006, e016); explicit tl.fma (e025); tl.reduce with tuple combine (e041: silently wrong in Triton 3.2); scratch carry for small-N NB-blocked path (e042: L1 latency offsets FSEL savings at N=16, confirmed on both A10G e020 and L4 e042).
 - e040 L4 attribution (B8_D2048_L2048_N16, e040 profile vs CUDA L4 profile): excess per-elem: SHF +2.15 (bf16 unpack), FSEL +1.38, SHFL +1.22, FFMA +1.17, FADD +0.78, FMUL +0.49. Total 20.4 vs 17.1. Main sources: associative_scan (SHFL, FSEL from lane masking, FFMA from combine+propagation) and carry extraction tl.where+tl.sum (FSEL + FADD). Carry extraction accounts for ~1.1 inst/elem. Cannot be optimized without warp shuffle intrinsics or Triton compiler changes.
+- Dead ends, don't retry: num_warps=2 for the NB==BLOCK_N path (e035); N separate 1D scans instead of one 2D scan (e036); wrapper-code trimming (e037: remaining pre-launch gap is inside Triton's dispatch); scratch carry in the small-N kernel (e042); fusing delta+dbias with LOG2E (e043).
+- tl.reduce needs a commutative combine; the scan combine is not. Never use tl.reduce with it (e041).
 Done: 0a (stability, human), 0 (NB-blocking retry = e012).
 
 Ideas, in order:
-1. Attribution round 2 (the e028/e029 pattern worked twice). Per-source-line SASS counts (FFMA, FMUL, FSEL, SHFL, FADD per element) for the leaderboard kernel at B8_D2048_L2048_N16 on the current GPU. Target the biggest remaining source that is not the bf16 unpack. 
-2. Scan layout rewrite to cut SHFL (2.12/elem vs CUDA 0.75), only if Idea #2's attribution shows the associative_scan line is a top source.
-   - Dump the TTGIR of the small-N kernel and log the scan operand's sizePerThread/threadsPerWarp.
-   - Then put a long contiguous L run in each thread: scan in-thread, scan the per-lane aggregates, apply the prefix with one FFMA.
-   - Small-N kernel only; keep a constexpr fallback to v022's code.
-3. A10G only, check first: compare the current A10G best vs e017 (run 20261203-201935-bench-e017) per shape. If no B1 shape is more than 3% below e017, mark this item done and skip it. Otherwise, ...
-4. Large-N kernel: try e029's 2D register carry for N=32 and N=64. Make carry mode a constexpr config kwarg in the large-N kernel only, keeping scratch carry for N=128. The small-N kernel stays untouched.
-5. Split the kernel by dstate (combines e019 + e021). Parent: e017 (v016).
-   - v016's kernel stays byte-identical and handles dstate < 32. No new args and no scratch allocation on that path.
-   - A second @triton.jit kernel handles dstate >= 32 when dstate is a power of 2 (the wrapper asserts this; anything else goes to v016). It uses the scratch-buffer carry from v019 for NB < BLOCK_N and no N masks anywhere, since dstate == BLOCK_N. It gets its own config list, built from v016's configs valid for that N.
-   - The wrapper dispatches on dstate only, never on other shape values.
-   - Expected: N=16 unchanged; N=32 ~+10%, N=64 ~+15%, N=128 ~+32%; geomean ~+1.8%. So it should pass via G3(b).
-1b. L4 diagnosis (verdict "info"; allowed despite the no-measurement rule; one experiment, L4 only).
-   - ncu-profile v016 and cuda on L4 at B8_D2048_L2048_N16 and B8_D2048_L2048_N128: inst/elem, top stalls, opcode table.
-   - During one bench of each impl, sample nvidia-smi every 100 ms (clocks.sm, power.draw, clocks_throttle_reasons.active). Report median SM clock and how often the power cap is active.
-   - Hypothesis to test: the L4 (72 W) throttles under sustained load, and the kernel with more instructions per element loses more.
-   - Also confirm whether BASELINE.md's within_CV is the CV of the 5 trial medians (the correct definition, ADR-010) or the CV over reps. If it's over reps, recompute the L4 noise bands.
-6. Instruction attribution at N=16. On the leaderboard kernel at B8_D2048_L2048_N16, report executed FSEL, SEL, SHFL, FMUL, FFMA and FADD per element for each source line. Then fix the biggest source. One experiment.
-7. maxnreg sweep (config-only, strict superset). For the small-N kernel's BL=512 configs, add variants with maxnreg in {128, 168} (Triton Config maxnreg). Reject any variant with n_spills > 0 (check with profile_driver). Hypothesis: occupancy goes from 16.5% to ~25% while keeping BL=512's instruction savings. Large-N kernel untouched.
-8. Wrapper launch path, only if host_overhead.py shows the leaderboard kernel's pre-launch overhead
-9. Current gap at L4: v026 22.0 vs CUDA 17.1 inst/elem. One experiment: diagnosis + fix.
+1. A10G only, check first (unchanged): compare the current A10G best vs e017 per shape; skip if no B1 shape is >3% below e017.
+2. Autotuner robustness.
+   (a) Diagnostic, in the same experiment: on B1_D2048_L512_N16, B1_D1536_L8192_N16 and B8_D2048_L2048_N16, time every valid small-N config with bench-style timing after a 30 s warmup load (so the L4 is at its throttled steady state). Report the autotuner's pick vs the true best per shape.
+   (b) If any pick is >2% off: raise the autotuner's timing (warmup/rep in triton.autotune, or a do_bench with more reps) and accept per G3. Keep total autotune time per shape under ~20 s.
+   Same configs, same kernel; only the selection changes. Never hard-code per-shape configs.
+3. D-blocking retry (unchanged from the last restock).
+4. Direct CompiledKernel launch for small shapes. After the first autotuned call per shape, cache the CompiledKernel and launch it directly (compiled[grid](*runtime_args)), keeping kernel.fn as the fallback if anything fails. Measure pre-launch with scripts/host_overhead.py before/after on all B1 shapes. Target: close the ~9 us gap to CUDA. check.py on every shape; the wrapper still allocates a fresh output per call.
+5. Large-N config re-tune: for the large-N kernel only, NB in {4,8,16,32} x BLOCK_L in {64,128,256,512}, strict superset of the current list, pruned to <=16 configs per shape.
+6. Last-column extraction via tl.reshape + tl.split (unchanged from the last restock).
 
 If pre-launch is still above CUDA's ~55 us after the basics, skip Triton's per-call argument processing: cache the CompiledKernel per shape after the first call and launch it directly (compiled[grid](*runtime_args)), with the original kernel.fn path kept as a fallback. Re-run check.py on every shape after this change.
 ## Environment
