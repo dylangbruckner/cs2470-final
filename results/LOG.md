@@ -1538,3 +1538,50 @@ Replace [NB, BLOCK_N] sel-matrix one-hot pattern with [NUM_N_BLOCKS, NB] 2D carr
 
 ### Lesson
 2D carry tensor with row-masked gather/scatter saves ~1.0 inst/elem. IPC jumps from 2.58 to 2.80, suggesting better instruction-level parallelism from simpler carry ops. FSEL reduction smaller than predicted (0.18 vs ~1.3) — compiler still uses FSEL for other purposes. FADD savings (0.28/elem) match removal of one-hot reductions. New L4 best at 1.050x.
+
+## e029-a10g — Port 2D carry + log2 fusion to A10G
+
+**Target GPU:** NVIDIA A10G
+**Kernel:** kernels/scan_v026.py (same file as L4 e029)
+**Parent:** e024-a10g (scan_v022.py)
+**Source:** e029 (L4), e028 (L4)
+**Tags:** registers, layout, fusion
+
+### Hypothesis
+Port e028 (log2-domain softplus fusion) + e029 (2D carry tensor) from L4 to A10G. Architecture-independent instruction elimination. scan_v026.py includes both changes.
+
+### Prior related
+- e029: accepted on L4 (1.050x, +4.6%)
+- e028: accepted on L4 (1.010x, +1.3%)
+- e024-a10g: current A10G best (1.070x)
+
+### Prediction
+N=16: +3-8% from log2 fusion + 2D carry. Geomean: 1.070x to ~1.10-1.13x.
+
+### Results (run 20261204-194136-bench-e029-a10g)
+- Geomean: 1.091x vs CUDA (+2.0% over e024-a10g at 1.070x)
+- 26/28 shapes above 1.0x (was 22)
+- Best: B8_D4096_L512_N16 at 1.255x, Worst: B1_D2048_L512_N16 at 0.921x
+- 11 shapes improved beyond per-shape noise, 5 regressed
+
+### G3 acceptance: (a) Geomean
+- Geomean ratio 1.0206 exceeds 2.0% global noise band
+
+### Profile (run 20261204-194733-profile-e029-a10g, B8_D2048_L2048_N16)
+Different mechanism than L4. Autotuner picked NB=16/BL=64 (vs L4's NB=4/BL=512).
+
+| Metric | v022 (e024-a10g) | v026 (e029-a10g) | Delta |
+|--------|-------------------|-------------------|-------|
+| Regs/thread | 255 | 127 | -128 |
+| Occupancy | 16.4% | 32.3% | +15.9pp |
+| FSEL/elem | 3.52 | 2.06 | -1.46 |
+| SEL/elem | 1.08 | 0.00 | -1.08 |
+| Thread inst/elem | 27.5 | 34.3 | +6.8 |
+| SM Throughput | 65.4% | 77.8% | +12.4pp |
+
+Instruction count rose due to different config path, but register reduction enabled 2x occupancy. Occupancy gain dominates.
+
+### Verdict: ACCEPTED via G3(a)
+
+### Lesson
+Port succeeds with different mechanism: on A10G, autotuner exploits the lower register pressure from v026 to pick a config (NB=16/BL=64, 127 regs) that doubles occupancy vs v022 (255 regs). L4 saw instruction reduction at same occupancy; A10G sees occupancy gain with more instructions. Both produce wall-time speedup. 5 B8 shapes regress 2-4% from autotuner divergence. New A10G best at 1.091x.

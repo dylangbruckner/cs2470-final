@@ -1,0 +1,105 @@
+diff --git a/results/agent_logs/loop_20261204-0644.log b/results/agent_logs/loop_20261204-0644.log
+index 3d9c985..9a30f53 100644
+--- a/results/agent_logs/loop_20261204-0644.log
++++ b/results/agent_logs/loop_20261204-0644.log
+@@ -274,3 +274,25 @@ Worker job 28514: state=R
+ [2026-12-04T15:44:55-05:00] Agent failed (rc=1), failure 3/6
+ [2026-12-04T15:44:55-05:00] Backing off 1800s
+ Results pulled to results/runs/
++[main d62b050] loop iter 11: agent failed (rc=1)
++ 17 files changed, 210 insertions(+)
++ create mode 100644 results/agent_logs/iter_20261204-154447.json
++ create mode 100644 results/runs/20261204-192100-check-referee-e029/cmd.sh
++ create mode 100644 results/runs/20261204-192100-check-referee-e029/code.diff
++ create mode 100644 results/runs/20261204-192100-check-referee-e029/meta.json
++ create mode 100644 results/runs/20261204-192100-check-referee-e029/status.json
++ rename results/{PAUSE => runs/20261204-192100-check-referee-e029/stderr.log} (100%)
++ create mode 100644 results/runs/20261204-192100-check-referee-e029/stdout.log
++ create mode 100644 results/runs/20261204-192210-bench-referee-e029/cmd.sh
++ create mode 100644 results/runs/20261204-192210-bench-referee-e029/code.diff
++ create mode 100644 results/runs/20261204-192210-bench-referee-e029/meta.json
++ create mode 100644 results/runs/20261204-192210-bench-referee-e029/status.json
++ create mode 100644 results/runs/20261204-192210-bench-referee-e029/stderr.log
++ create mode 100644 results/runs/20261204-192210-bench-referee-e029/stdout.log
++Checkpoint complete: loop iter 11: agent failed (rc=1)
++[2026-12-04T19:27:40-05:00] --- Iteration 12/15 ---
++Worker job 29473: state=R
++[2026-12-04T19:28:02-05:00] Waiting for worker to reach state R...
++[2026-12-04T19:28:18-05:00] Worker is RUNNING
++[2026-12-04T19:28:29-05:00] GPU model: NVIDIA A10G
++[2026-12-04T19:28:29-05:00] Starting agent iteration 12 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261204-192829.json)
+diff --git a/results/agent_logs/nohup.out b/results/agent_logs/nohup.out
+index 2fa0aff..0438f9a 100644
+--- a/results/agent_logs/nohup.out
++++ b/results/agent_logs/nohup.out
+@@ -664,3 +664,25 @@ Worker job 28514: state=R
+ [2026-12-04T15:44:55-05:00] Agent failed (rc=1), failure 3/6
+ [2026-12-04T15:44:55-05:00] Backing off 1800s
+ Results pulled to results/runs/
++[main d62b050] loop iter 11: agent failed (rc=1)
++ 17 files changed, 210 insertions(+)
++ create mode 100644 results/agent_logs/iter_20261204-154447.json
++ create mode 100644 results/runs/20261204-192100-check-referee-e029/cmd.sh
++ create mode 100644 results/runs/20261204-192100-check-referee-e029/code.diff
++ create mode 100644 results/runs/20261204-192100-check-referee-e029/meta.json
++ create mode 100644 results/runs/20261204-192100-check-referee-e029/status.json
++ rename results/{PAUSE => runs/20261204-192100-check-referee-e029/stderr.log} (100%)
++ create mode 100644 results/runs/20261204-192100-check-referee-e029/stdout.log
++ create mode 100644 results/runs/20261204-192210-bench-referee-e029/cmd.sh
++ create mode 100644 results/runs/20261204-192210-bench-referee-e029/code.diff
++ create mode 100644 results/runs/20261204-192210-bench-referee-e029/meta.json
++ create mode 100644 results/runs/20261204-192210-bench-referee-e029/status.json
++ create mode 100644 results/runs/20261204-192210-bench-referee-e029/stderr.log
++ create mode 100644 results/runs/20261204-192210-bench-referee-e029/stdout.log
++Checkpoint complete: loop iter 11: agent failed (rc=1)
++[2026-12-04T19:27:40-05:00] --- Iteration 12/15 ---
++Worker job 29473: state=R
++[2026-12-04T19:28:02-05:00] Waiting for worker to reach state R...
++[2026-12-04T19:28:18-05:00] Worker is RUNNING
++[2026-12-04T19:28:29-05:00] GPU model: NVIDIA A10G
++[2026-12-04T19:28:29-05:00] Starting agent iteration 12 (log: /home/dylangbruckner/Harvard/2026-27/Fall/CS 2470/cs2470-final/results/agent_logs/iter_20261204-192829.json)
+diff --git a/results/runs/20261204-193302-check-e029-a10g/status.json b/results/runs/20261204-193302-check-e029-a10g/status.json
+index bd2fbfe..42742f8 100644
+--- a/results/runs/20261204-193302-check-e029-a10g/status.json
++++ b/results/runs/20261204-193302-check-e029-a10g/status.json
+@@ -1 +1 @@
+-{"state": "RUNNING", "exit_code": null, "start": "2026-12-05T00:34:46+00:00", "end": null, "node": "gpu-dy-gpu-cr-14", "slurm_job_id": "29473", "attempt": 1}
++{"state": "DONE", "exit_code": 0, "start": "2026-12-05T00:34:46+00:00", "end": "2026-12-05T00:39:54+00:00", "node": "gpu-dy-gpu-cr-14", "slurm_job_id": "29473", "attempt": 1}
+diff --git a/results/runs/20261204-193302-check-e029-a10g/stdout.log b/results/runs/20261204-193302-check-e029-a10g/stdout.log
+index 5eefbf0..e1d7809 100644
+--- a/results/runs/20261204-193302-check-e029-a10g/stdout.log
++++ b/results/runs/20261204-193302-check-e029-a10g/stdout.log
+@@ -2,3 +2,33 @@ GPU: NVIDIA A10G
+ Checking: kernels/scan_v026.py
+ Shapes: 28
+ Tolerances loaded for NVIDIA A10G
++  PASS B=1 D=1536 L=512 N=16 (worst_abs_err=9.660339e-01)
++  PASS B=8 D=1536 L=512 N=16 (worst_abs_err=9.262695e-01)
++  PASS B=1 D=1536 L=2048 N=16 (worst_abs_err=1.907288e+00)
++  PASS B=8 D=1536 L=2048 N=16 (worst_abs_err=1.907532e+00)
++  PASS B=1 D=1536 L=8192 N=16 (worst_abs_err=2.039795e+00)
++  PASS B=8 D=1536 L=8192 N=16 (worst_abs_err=3.707153e+00)
++  PASS B=1 D=2048 L=512 N=16 (worst_abs_err=6.885681e-01)
++  PASS B=8 D=2048 L=512 N=16 (worst_abs_err=1.850281e+00)
++  PASS B=1 D=2048 L=2048 N=16 (worst_abs_err=3.060913e+00)
++  PASS B=8 D=2048 L=2048 N=16 (worst_abs_err=1.985413e+00)
++  PASS B=1 D=2048 L=8192 N=16 (worst_abs_err=2.679443e+00)
++  PASS B=8 D=2048 L=8192 N=16 (worst_abs_err=3.967163e+00)
++  PASS B=1 D=4096 L=512 N=16 (worst_abs_err=9.911804e-01)
++  PASS B=8 D=4096 L=512 N=16 (worst_abs_err=1.944336e+00)
++  PASS B=1 D=4096 L=2048 N=16 (worst_abs_err=2.795776e+00)
++  PASS B=8 D=4096 L=2048 N=16 (worst_abs_err=3.814331e+00)
++  PASS B=1 D=4096 L=8192 N=16 (worst_abs_err=4.054199e+00)
++  PASS B=8 D=4096 L=8192 N=16 (worst_abs_err=4.077148e+00)
++  PASS B=1 D=5120 L=512 N=16 (worst_abs_err=9.715271e-01)
++  PASS B=8 D=5120 L=512 N=16 (worst_abs_err=1.842957e+00)
++  PASS B=1 D=5120 L=2048 N=16 (worst_abs_err=1.915588e+00)
++  PASS B=8 D=5120 L=2048 N=16 (worst_abs_err=1.995972e+00)
++  PASS B=1 D=5120 L=8192 N=16 (worst_abs_err=3.950806e+00)
++  PASS B=8 D=5120 L=8192 N=16 (worst_abs_err=7.583740e+00)
++  PASS B=8 D=2048 L=2048 N=16 (worst_abs_err=1.985413e+00)
++  PASS B=8 D=2048 L=2048 N=32 (worst_abs_err=2.000427e+00)
++  PASS B=8 D=2048 L=2048 N=64 (worst_abs_err=3.408936e+00)
++  PASS B=8 D=2048 L=2048 N=128 (worst_abs_err=3.673584e+00)
++
++ALL PASSED (28 shapes, 4 seeds each)
