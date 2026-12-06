@@ -45,4 +45,8 @@ e040,NVIDIA L4,e029,kernels/scan_v036.py,accepted,a,1.0942,20261205-055413-bench
 e041,NVIDIA L4,e040,kernels/scan_v037.py,incorrect,none,,
 e042,NVIDIA L4,e040,kernels/scan_v038.py,rejected,none,1.0858,20261205-075240-bench-e042
 e043,NVIDIA L4,e040,kernels/scan_v039.py,rejected,none,1.0963,20261205-093902-bench-e043
-e044,NVIDIA L4,e040,kernels/scan_v040.py,,none,,
+e044,NVIDIA L4,e040,kernels/scan_v040.py,rejected,none,1.0832,20261205-102539-bench-e044
+e045,NVIDIA L4,e040,kernels/scan_v036.py,info,none,,
+e046,NVIDIA L4,e040,kernels/scan_v041.py,rejected,none,1.0932,20261205-111920-bench-e046
+e047,NVIDIA L4,e040,kernels/scan_v042.py,rejected,none,1.0927,20261205-120448-bench-e047
+e048,NVIDIA L4,e040,kernels/scan_v043.py,rejected,none,1.1124,20261205-133123-bench-e048

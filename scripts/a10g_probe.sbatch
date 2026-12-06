@@ -21,23 +21,40 @@ GPU_MODEL=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)
 NODE=$(hostname)
 echo "Node: $NODE  GPU: $GPU_MODEL"
 
+# Log node/GPU to nodes.txt for coordinator
+echo "$SLURM_JOB_ID $NODE $GPU_MODEL" >> "$RROOT/probe_logs/nodes.txt"
+
 if [[ "$GPU_MODEL" != *"A10G"* ]]; then
-    echo "Not an A10G ($GPU_MODEL on $NODE). Exiting."
-    exit 0
+    echo "Not an A10G ($GPU_MODEL on $NODE). Holding node..."
+    # Hold loop: wait for RELEASE or 30 min timeout
+    HOLD_START=$(date +%s)
+    while true; do
+        if [ -f "$RROOT/probe_logs/RELEASE" ]; then
+            echo "RELEASE file found. Exiting hold."
+            exit 0
+        fi
+        ELAPSED=$(( $(date +%s) - HOLD_START ))
+        if [ "$ELAPSED" -ge 1800 ]; then
+            echo "30 min hold timeout. Exiting."
+            exit 0
+        fi
+        sleep 15
+    done
 fi
 
-echo "=== A10G detected. Running e024-a10g probe ==="
+echo "=== A10G detected. Touching RELEASE, then running final-a10g probe ==="
+touch "$RROOT/probe_logs/RELEASE"
 
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)
-EXP_ID="e024-a10g"
-IMPL="kernels/scan_v022.py"
-GIT_SHA="__GIT_SHA__"
-SUBMIT_TIME="__SUBMIT_TIME__"
+EXP_ID="final-a10g"
+IMPL="kernels/scan_v036.py"
+GIT_SHA="db71d3abbd7f1922d63d97b679e3c4a567f70bd7"
+SUBMIT_TIME="$(date -Iseconds)"
 SLURM_JOB="$SLURM_JOB_ID"
 
 # ---- Helper: create run dir with meta.json and status.json ----
 create_run() {
-    local kind="$1" run_id="$2" cmd_str="$3"
+    local kind="$1" run_id="$2" cmd_str="$3" exp_label="${4:-$EXP_ID}"
     local run_dir="$RROOT/runs/$run_id"
     mkdir -p "$run_dir"
 
@@ -45,7 +62,7 @@ create_run() {
 {
   "run_id": "$run_id",
   "kind": "$kind",
-  "exp_id": "$EXP_ID",
+  "exp_id": "$exp_label",
   "cmd": "$cmd_str",
   "git_sha": "$GIT_SHA",
   "dirty": true,
@@ -83,7 +100,6 @@ CHECK_RUN_ID="${TIMESTAMP}-check-${EXP_ID}"
 CHECK_CMD="python -u harness/check.py --impl $IMPL"
 CHECK_DIR=$(create_run "check" "$CHECK_RUN_ID" "$CHECK_CMD")
 
-# Symlink the code snapshot
 ln -sfn "$CODE_DIR" "$CHECK_DIR/code" 2>/dev/null || cp -r "$CODE_DIR" "$CHECK_DIR/code"
 
 echo "--- Running check.py ---"
@@ -123,7 +139,7 @@ if [ "$rc" -ne 0 ]; then
 fi
 
 # ---- Step 3: bench.py (referee run) ----
-REF_RUN_ID="${TIMESTAMP}-bench-referee"
+REF_RUN_ID="${TIMESTAMP}-bench-referee-${EXP_ID}"
 REF_CMD="python -u harness/bench.py --impl $IMPL --kind bench --exp $EXP_ID"
 REF_DIR=$(create_run "bench" "$REF_RUN_ID" "$REF_CMD")
 ln -sfn "$CODE_DIR" "$REF_DIR/code" 2>/dev/null || cp -r "$CODE_DIR" "$REF_DIR/code"
@@ -138,9 +154,45 @@ rc=0
 finalize_run "$REF_DIR" "$rc"
 echo "bench.py (referee) exit code: $rc"
 
+# ---- Step 4: Transfer matrix (v021) ----
+XFER1_IMPL="kernels/scan_v021.py"
+XFER1_RUN_ID="${TIMESTAMP}-bench-transfer-v021"
+XFER1_CMD="python -u harness/bench.py --impl $XFER1_IMPL --kind bench --exp transfer"
+XFER1_DIR=$(create_run "bench" "$XFER1_RUN_ID" "$XFER1_CMD" "transfer")
+ln -sfn "$CODE_DIR" "$XFER1_DIR/code" 2>/dev/null || cp -r "$CODE_DIR" "$XFER1_DIR/code"
+
+echo "--- Running bench.py transfer v021 ---"
+rc=0
+(
+    export RUN_DIR="$XFER1_DIR" PYTHONPATH="$CODE_DIR"
+    cd "$CODE_DIR"
+    python -u harness/bench.py --impl "$XFER1_IMPL" --kind bench --exp transfer 2>&1
+) > "$XFER1_DIR/stdout.log" 2>"$XFER1_DIR/stderr.log" || rc=$?
+finalize_run "$XFER1_DIR" "$rc"
+echo "bench.py transfer v021 exit code: $rc"
+
+# ---- Step 5: Transfer matrix (v025) ----
+XFER2_IMPL="kernels/scan_v025.py"
+XFER2_RUN_ID="${TIMESTAMP}-bench-transfer-v025"
+XFER2_CMD="python -u harness/bench.py --impl $XFER2_IMPL --kind bench --exp transfer"
+XFER2_DIR=$(create_run "bench" "$XFER2_RUN_ID" "$XFER2_CMD" "transfer")
+ln -sfn "$CODE_DIR" "$XFER2_DIR/code" 2>/dev/null || cp -r "$CODE_DIR" "$XFER2_DIR/code"
+
+echo "--- Running bench.py transfer v025 ---"
+rc=0
+(
+    export RUN_DIR="$XFER2_DIR" PYTHONPATH="$CODE_DIR"
+    cd "$CODE_DIR"
+    python -u harness/bench.py --impl "$XFER2_IMPL" --kind bench --exp transfer 2>&1
+) > "$XFER2_DIR/stdout.log" 2>"$XFER2_DIR/stderr.log" || rc=$?
+finalize_run "$XFER2_DIR" "$rc"
+echo "bench.py transfer v025 exit code: $rc"
+
 echo ""
 echo "=== Probe complete ==="
-echo "Check run:    $CHECK_RUN_ID"
-echo "Bench run:    $BENCH_RUN_ID"
-echo "Referee run:  $REF_RUN_ID"
+echo "Check run:       $CHECK_RUN_ID"
+echo "Bench run:       $BENCH_RUN_ID"
+echo "Referee run:     $REF_RUN_ID"
+echo "Transfer v021:   $XFER1_RUN_ID"
+echo "Transfer v025:   $XFER2_RUN_ID"
 echo "GPU: $GPU_MODEL  Node: $NODE"

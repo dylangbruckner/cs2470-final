@@ -102,3 +102,9 @@ Worker job 29619: state=R
 [2026-12-05T13:42:49-05:00] Agent exited rc=0, classify=continue
 [2026-12-05T13:42:49-05:00] Last experiment not accepted, skipping referee
 Results pulled to results/runs/
+[main 5ee87bf] loop iter 8: e048: rejected
+ 3 files changed, 15 insertions(+)
+Checkpoint complete: loop iter 8: e048: rejected
+[2026-12-05T13:43:27-05:00] Iteration 8 complete: e048: rejected
+[2026-12-05T13:43:27-05:00] --- Iteration 9/12 ---
+[2026-12-05T13:43:27-05:00] PAUSED (results/PAUSE present)

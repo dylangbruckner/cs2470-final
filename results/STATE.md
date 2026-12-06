@@ -82,6 +82,7 @@ None
 ## Next Step
 L4: IDEAS EXHAUSTED. e048 rejected (last untried idea #6). Best still e040 (1.099x, scan_v036.py). Port to A10G pending. Last 7 L4 non-info after e040: e041 incorrect, e042-e044 rej, e046-e048 rej. All 6 Ideas queue items tried or N/A. PAUSE touched. Human must restock Ideas queue.
 A10G: e038 paused. Best e034 (1.115x). Last 5 A10G: e034 ACCEPTED, e035 rej, e036 rej, e037 rej, e038 in progress.
+A10G final probe: 11 attempts (jobs 29784-29799) all L4. Hold strategy (3 concurrent, nodes cr-7/cr-22/cr-23) also all L4. No A10G nodes in current cluster pool. 2026-12-05.
 
 ## Dead Ends (updated)
 - tl.reduce with tuple combine: silently wrong in Triton 3.2. Don't retry.
