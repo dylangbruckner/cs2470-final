@@ -2254,3 +2254,46 @@ G3(b): FAIL — 4 shapes regress beyond per-shape bands.
 
 ### Lesson
 tl.trans before carry extraction does not change Triton codegen meaningfully. The transpose likely just reshuffles registers without changing the reduction pattern. Carry extraction via tl.where+tl.sum cannot be optimized at the Triton IR level — confirmed alongside e040 attribution finding that carry extraction (~1.1 inst/elem) requires warp shuffle intrinsics or compiler changes. All Ideas queue items now exhausted on L4.
+
+---
+
+## e049 — Port e040 (broadcast strength reduction + boolean carry) to A10G
+
+**Target GPU:** NVIDIA A10G
+**Parent:** e034 (scan_v031.py, A10G best 1.115x)
+**Kernel:** scan_v036.py (same as L4 best e040)
+**Port from:** e040 (L4 1.099x)
+
+### Hypothesis
+scan_v036.py adds boolean carry extraction and broadcast strength reduction on top of v031. On L4 this gave +4.67% over e029. On A10G, e034 (v031) already has broadcast strength reduction but not the boolean carry mask. The boolean tl.where optimization and FMUL reduction should transfer.
+
+### Prediction
++1-3% over e034 on A10G. Boolean carry mask triggers better compiler codegen as seen on L4.
+
+### Results
+run_id: 20261206-030255-bench-final-a10g (node gpu-dy-gpu-cr-26)
+
+Geomean vs CUDA: 1.1386x. Best (e034): 1.1019x (measured on this node). Ratio: 1.0334 (+3.34%).
+Referee: 20261206-030255-bench-referee-final-a10g, geomean 1.1395x (consistent).
+
+25/27 shapes above 1.0x vs CUDA.
+Worst: B1_D2048_L512_N16 at 0.9259x.
+Best: B8_D4096_L512_N16 at 1.2642x.
+
+G3 per-shape check vs e034:
+- 1 shape regresses beyond band: B8_D2048_L2048_N32 (time_ratio 1.0419, band 2.0%)
+- All other shapes within or improved beyond band.
+
+| Gate | Result | Run |
+|------|--------|-----|
+| G0 | PASS | harness integrity OK |
+| G2 | PASS (28 shapes, 4 seeds) | 20261206-030255-check-final-a10g |
+| G1 | PASS (env_drift=false) | 20261206-030255-bench-final-a10g |
+| G3(a) | PASS — +3.34% exceeds 2% global noise band | 20261206-030255-bench-final-a10g |
+| G6 | PASS — referee 1.1395x consistent | 20261206-030255-bench-referee-final-a10g |
+
+### Verdict: ACCEPTED via G3(a)
+New A10G best. Geomean 1.1386x (+3.34% over e034).
+
+### Lesson
+Boolean carry extraction transfers from L4 to A10G. The compiler codegen improvement from tl.where with boolean mask is architecture-independent.

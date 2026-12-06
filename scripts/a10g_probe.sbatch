@@ -11,6 +11,14 @@ set -euo pipefail
 RROOT=/shared/home/dyb587/mamba-opt
 mkdir -p "$RROOT/probe_logs"
 
+# ---- Early exit if chain stopped or A10G already found ----
+if [ -f "$RROOT/probe_logs/STOP_PROBE" ] || [ -f "$RROOT/probe_logs/A10G_DONE" ]; then
+    echo "STOP_PROBE or A10G_DONE exists. Exiting."
+    exit 0
+fi
+
+ATTEMPT="${ATTEMPT:-1}"
+
 # ---- Env setup ----
 eval "$(conda shell.bash hook)"
 conda activate mamba-opt
@@ -21,29 +29,28 @@ GPU_MODEL=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)
 NODE=$(hostname)
 echo "Node: $NODE  GPU: $GPU_MODEL"
 
-# Log node/GPU to nodes.txt for coordinator
-echo "$SLURM_JOB_ID $NODE $GPU_MODEL" >> "$RROOT/probe_logs/nodes.txt"
+# Log node/GPU/attempt to nodes.txt
+echo "$(date -Iseconds) $SLURM_JOB_ID $NODE $GPU_MODEL attempt=$ATTEMPT" >> "$RROOT/probe_logs/nodes.txt"
 
 if [[ "$GPU_MODEL" != *"A10G"* ]]; then
-    echo "Not an A10G ($GPU_MODEL on $NODE). Holding node..."
-    # Hold loop: wait for RELEASE or 30 min timeout
-    HOLD_START=$(date +%s)
-    while true; do
-        if [ -f "$RROOT/probe_logs/RELEASE" ]; then
-            echo "RELEASE file found. Exiting hold."
-            exit 0
-        fi
-        ELAPSED=$(( $(date +%s) - HOLD_START ))
-        if [ "$ELAPSED" -ge 1800 ]; then
-            echo "30 min hold timeout. Exiting."
-            exit 0
-        fi
-        sleep 15
-    done
+    echo "Not an A10G ($GPU_MODEL on $NODE)."
+    if [ "$ATTEMPT" -lt 20 ]; then
+        NEXT=$((ATTEMPT + 1))
+        NEXT_JOB=$(sbatch --parsable --begin=now+30minutes --job-name=a10g-probe \
+            --exclude="$NODE" \
+            --export=ALL,ATTEMPT=$NEXT \
+            "$RROOT/probe_snapshot/a10g_probe.sbatch")
+        echo "Resubmitted as job $NEXT_JOB (attempt $NEXT, --begin=now+30min, --exclude=$NODE)"
+        echo "$(date -Iseconds) resubmit job=$NEXT_JOB attempt=$NEXT exclude=$NODE" >> "$RROOT/probe_logs/nodes.txt"
+    else
+        echo "Attempt $ATTEMPT >= 20. Giving up."
+        echo "$(date -Iseconds) GIVING_UP attempt=$ATTEMPT" >> "$RROOT/probe_logs/nodes.txt"
+    fi
+    exit 0
 fi
 
-echo "=== A10G detected. Touching RELEASE, then running final-a10g probe ==="
-touch "$RROOT/probe_logs/RELEASE"
+echo "=== A10G detected (attempt $ATTEMPT). Running final-a10g probe ==="
+touch "$RROOT/probe_logs/A10G_DONE"
 
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)
 EXP_ID="final-a10g"

@@ -4,11 +4,11 @@ All numbers recomputed from result.json using `speedup_vs_cuda_inrun` over 27 un
 
 ## Final Geomean Speedup vs CUDA
 
-- **NVIDIA A10G**: **1.1151x** (run_id: `20261204-233148-bench-e034`)
-  - Best shape: B8_D4096_L512_N16 at 1.2732x
-  - Worst shape: B1_D2048_L512_N16 at 0.9455x
+- **NVIDIA A10G**: **1.1485x** (leaderboard says 1.1386; differs because leaderboard uses 28 records including duplicate) (run_id: `20261206-030255-bench-final-a10g`)
+  - Best shape: B8_D4096_L512_N16 at 1.3327x
+  - Worst shape: B1_D2048_L512_N16 at 0.9626x
   - Shapes above 1.0x: 25/27
-  - Experiment: e034, kernel: kernels/scan_v031.py
+  - Experiment: e049, kernel: kernels/scan_v036.py
 - **NVIDIA L4**: **1.0942x** (leaderboard says 1.0990; differs because leaderboard uses 28 records including duplicate) (run_id: `20261205-055413-bench-e040`)
   - Best shape: B8_D5120_L2048_N16 at 1.2704x
   - Worst shape: B1_D1536_L8192_N16 at 0.8691x
@@ -39,7 +39,7 @@ from the same profile runs.
 
 ## N=128 Speedup (B8_D2048_L2048_N128)
 
-- **A10G** final: 1.1509x (run_id: `20261204-233148-bench-e034`)
+- **A10G** final: 1.1812x (run_id: `20261206-030255-bench-final-a10g`)
 - **L4** final: 1.1207x (run_id: `20261205-055413-bench-e040`)
 
 ## L4 Thermal Throttling (e027)

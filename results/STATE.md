@@ -6,14 +6,14 @@ NEEDS HUMAN: Ideas queue exhausted on NVIDIA L4
 Phase C: Triton kernel development. Harness locked.
 
 ## Worker
-- Job 29473, node gpu-dy-gpu-cr-14, GPU: NVIDIA A10G
-- sbatch runs `exec bash worker.sh`; successor auto-chains via sbatch
+- Job 29728 (NVIDIA L4, gpu-dy-gpu-cr-173) COMPLETED normally at 2026-12-06T02:28 UTC.
+- No active worker.
 
 ## Current Best (NVIDIA A10G)
-- e034, scan_v031.py, 1.115x geomean vs CUDA (+2.1% over e029-a10g)
-- run_id: 20261204-233148-bench-e034
-- Worst shape B1_D2048_L512_N16 at 0.946x; best B8_D4096_L512_N16 at 1.273x
-- 26 of 28 shapes exceed 1.0x vs CUDA
+- e049, scan_v036.py, 1.139x geomean vs CUDA (+3.34% over e034)
+- run_id: 20261206-030255-bench-final-a10g
+- Worst shape B1_D2048_L512_N16 at 0.926x; best B8_D4096_L512_N16 at 1.264x
+- 25 of 27 shapes exceed 1.0x vs CUDA
 
 ## Current Best (NVIDIA L4)
 - e040, scan_v036.py, 1.099x geomean vs CUDA (+4.67% over e029)
@@ -22,8 +22,7 @@ Phase C: Triton kernel development. Harness locked.
 - 22 of 28 shapes exceed 1.0x vs CUDA
 
 ## Current Experiment
-None. e048 completed (rejected).
-(e038 paused — requires A10G worker)
+None. e049 completed (accepted).
 
 ## In-Flight Runs
 None
@@ -32,6 +31,7 @@ None
 - L4 referee completed: check 20261205-042944, bench 20261205-043742. Geomean 1.060x (original 1.050x, within noise). G6 passed.
 
 ## Last Completed
+- e049: ACCEPTED via G3(a). Port of e040 (scan_v036.py) to A10G. Geomean 1.1386x (+3.34% over e034). Referee 1.1395x. 25/27 shapes above 1.0x. run_id: 20261206-030255-bench-final-a10g. New A10G best.
 - e048: REJECTED. Last-column extraction via tl.trans (scan_v043.py), L4. Geomean 1.1164x vs best 1.099x (+1.72%, within noise). 4 shapes regress beyond per-shape bands. tl.trans does not change carry codegen. run_id: 20261205-133123-bench-e048.
 - e047: REJECTED. Large-N config re-tune (scan_v042.py), L4. Geomean 1.0979x vs best 1.099x (0.999x). Config expansion (NB=32, larger BL) no help; autotuner already near-optimal. run_id: 20261205-120448-bench-e047.
 - e046: REJECTED. D-blocking retry (BLOCK_D=2 for B/C sharing), L4. Geomean 1.0979x vs best 1.099x (0.999x). Autotuner never picked BD=2: BL<=128 constraint uncompetitive with BL=512. run_id: 20261205-111920-bench-e046.

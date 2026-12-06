@@ -1,0 +1,33 @@
+GPU: NVIDIA A10G
+Measured bandwidth: 474.5 GB/s
+Shapes: 28
+  kernels/scan_v036.py B=1 D=1536 L=512 N=16... 103.4 us (62.2 GB/s, 0.990x vs CUDA)
+  kernels/scan_v036.py B=8 D=1536 L=512 N=16... 266.2 us (190.4 GB/s, 1.250x vs CUDA)
+  kernels/scan_v036.py B=1 D=1536 L=2048 N=16... 209.9 us (121.0 GB/s, 1.020x vs CUDA)
+  kernels/scan_v036.py B=8 D=1536 L=2048 N=16... 1076.2 us (188.1 GB/s, 1.149x vs CUDA)
+  kernels/scan_v036.py B=1 D=1536 L=8192 N=16... 646.1 us (156.8 GB/s, 1.096x vs CUDA)
+  kernels/scan_v036.py B=8 D=1536 L=8192 N=16... 4079.6 us (198.4 GB/s, 1.221x vs CUDA)
+  kernels/scan_v036.py B=1 D=2048 L=512 N=16... 110.6 us (77.4 GB/s, 0.963x vs CUDA)
+  kernels/scan_v036.py B=8 D=2048 L=512 N=16... 332.8 us (202.9 GB/s, 1.145x vs CUDA)
+  kernels/scan_v036.py B=1 D=2048 L=2048 N=16... 252.9 us (133.7 GB/s, 1.083x vs CUDA)
+  kernels/scan_v036.py B=8 D=2048 L=2048 N=16... 1407.5 us (191.6 GB/s, 1.160x vs CUDA)
+  kernels/scan_v036.py B=1 D=2048 L=8192 N=16... 809.0 us (166.7 GB/s, 1.183x vs CUDA)
+  kernels/scan_v036.py B=8 D=2048 L=8192 N=16... 5377.0 us (200.5 GB/s, 1.238x vs CUDA)
+  kernels/scan_v036.py B=1 D=4096 L=512 N=16... 142.3 us (120.0 GB/s, 1.130x vs CUDA)
+  kernels/scan_v036.py B=8 D=4096 L=512 N=16... 577.5 us (233.3 GB/s, 1.333x vs CUDA)
+  kernels/scan_v036.py B=1 D=4096 L=2048 N=16... 433.1 us (155.9 GB/s, 1.106x vs CUDA)
+  kernels/scan_v036.py B=8 D=4096 L=2048 N=16... 2784.3 us (193.3 GB/s, 1.130x vs CUDA)
+  kernels/scan_v036.py B=1 D=4096 L=8192 N=16... 1529.9 us (176.0 GB/s, 1.181x vs CUDA)
+  kernels/scan_v036.py B=8 D=4096 L=8192 N=16... 10956.8 us (196.4 GB/s, 1.200x vs CUDA)
+  kernels/scan_v036.py B=1 D=5120 L=512 N=16... 155.7 us (137.2 GB/s, 1.118x vs CUDA)
+  kernels/scan_v036.py B=8 D=5120 L=512 N=16... 718.8 us (234.2 GB/s, 1.135x vs CUDA)
+  kernels/scan_v036.py B=1 D=5120 L=2048 N=16... 500.7 us (168.5 GB/s, 1.168x vs CUDA)
+  kernels/scan_v036.py B=8 D=5120 L=2048 N=16... 3531.8 us (190.4 GB/s, 1.088x vs CUDA)
+  kernels/scan_v036.py B=1 D=5120 L=8192 N=16... 1783.8 us (188.6 GB/s, 1.242x vs CUDA)
+  kernels/scan_v036.py B=8 D=5120 L=8192 N=16... 13842.4 us (194.2 GB/s, 1.190x vs CUDA)
+  kernels/scan_v036.py B=8 D=2048 L=2048 N=16... 1409.0 us (191.4 GB/s, 1.159x vs CUDA)
+  kernels/scan_v036.py B=8 D=2048 L=2048 N=32... 2264.1 us (119.6 GB/s, 1.179x vs CUDA)
+  kernels/scan_v036.py B=8 D=2048 L=2048 N=64... 3923.4 us (69.6 GB/s, 1.206x vs CUDA)
+  kernels/scan_v036.py B=8 D=2048 L=2048 N=128... 7599.1 us (36.6 GB/s, 1.181x vs CUDA)
+
+Wrote /shared/home/dyb587/mamba-opt/runs/20261206-030255-bench-final-a10g/result.json
