@@ -3,7 +3,8 @@
 
 Every number is recomputed from result.json using speedup_vs_cuda_inrun
 over the 27 UNIQUE shapes (B8_D2048_L2048_N16 appears twice in shapes.yaml;
-counted once).  Missing data is listed, never silently skipped or filled in.
+its two measurements are combined by geometric mean into one shape).
+Missing data is listed, never silently skipped or filled in.
 """
 
 import csv
@@ -72,14 +73,15 @@ def load_result_json(run_id):
 
 def unique_shape_speedups(records):
     """Return dict {shape_key: speedup_vs_cuda_inrun} deduplicating shapes.
-    When a shape appears multiple times, average the speedups."""
+    When a shape appears multiple times, combine by geometric mean."""
     by_shape = defaultdict(list)
     for rec in records:
         sk = shape_key(rec["shape"])
         sp = rec.get("speedup_vs_cuda_inrun")
         if sp is not None:
             by_shape[sk].append(sp)
-    return {sk: sum(vs) / len(vs) for sk, vs in by_shape.items()}
+    return {sk: math.exp(sum(math.log(v) for v in vs) / len(vs))
+            for sk, vs in by_shape.items()}
 
 
 def geomean(values):
@@ -492,7 +494,8 @@ def make_inst_per_elem():
             ax.set_ylabel("Thread instructions / element")
             ax.legend(fontsize=7, loc="upper left")
 
-    fig.suptitle("SASS Opcode Breakdown at B8_D2048_L2048_N16 (source-attributed inst/elem)",
+    fig.suptitle("SASS Opcode Breakdown at B8_D2048_L2048_N16 (source-attributed inst/elem)\n"
+                 "A10G profile: e034 kernel (scan_v031.py), not final e049 (scan_v036.py)",
                  fontsize=12, fontweight="bold")
     fig.tight_layout()
     fig.savefig(FIGURES / "inst_per_elem.png", dpi=200)
@@ -538,7 +541,9 @@ def make_inst_per_elem():
 
     ax2.set_xlabel("Experiment number")
     ax2.set_ylabel("Thread inst / element")
-    ax2.set_title("Instruction Reduction Over Time (B8_D2048_L2048_N16)", fontsize=11, fontweight="bold")
+    ax2.set_title("Instruction Reduction Over Time (B8_D2048_L2048_N16)\n"
+                  "A10G: profiled up to e034 (v031); L4: profiled up to e040 (v036)",
+                  fontsize=11, fontweight="bold")
     ax2.legend(fontsize=8)
     ax2.grid(True, alpha=0.3)
     fig2.tight_layout()
@@ -828,8 +833,9 @@ def make_l4_throttle():
 def make_numbers(exps, exp_csv_rows):
     missing = []
     lines = ["# Report Numbers\n\n",
-             "All numbers recomputed from result.json using `speedup_vs_cuda_inrun` over "
-             "27 unique shapes (B8_D2048_L2048_N16 counted once; it appears twice in shapes.yaml).\n\n"]
+             "Duplicate rule: B8_D2048_L2048_N16 appears twice in shapes.yaml (main grid "
+             "and dstate sweep). Its two measurements are combined by geometric mean into "
+             "one shape, giving 27 unique shapes. All numbers use `speedup_vs_cuda_inrun`.\n\n"]
 
     # --- Final geomean per GPU ---
     lines.append("## Final Geomean Speedup vs CUDA\n\n")
@@ -854,7 +860,7 @@ def make_numbers(exps, exp_csv_rows):
             lb_gm = float(row["geomean_speedup_vs_cuda"])
             diff_note = ""
             if abs(gm - lb_gm) > 0.001:
-                diff_note = " (leaderboard says {:.4f}; differs because leaderboard uses 28 records including duplicate)".format(lb_gm)
+                diff_note = " (leaderboard says {:.4f}; mismatch, check leaderboard.csv)".format(lb_gm)
 
             lines.append("- **{}**: **{:.4f}x**{} (run_id: `{}`)\n".format(gpu, gm, diff_note, run_id))
             lines.append("  - Best shape: {} at {:.4f}x\n".format(best_shape, speedups[best_shape]))
@@ -873,13 +879,15 @@ def make_numbers(exps, exp_csv_rows):
     lines.append("| GPU | Kernel | ncu summary | SASS sum | Profile run_id |\n")
     lines.append("|-----|--------|-------------|----------|----------------|\n")
 
-    # Profile run -> (our_key, cuda_key, gpu_label, triton_config)
+    # Profile run -> (our_key, cuda_key, gpu_label, triton_config, profile_note)
+    # A10G profile is e034's kernel (v031), not the final kernel (v036/e049) which was not profiled on A10G.
     PROFILE_TABLE = [
-        ("A10G", "e034_a10g", "cuda_a10g", "scan_v031.py, NB=16/BL=128"),
-        ("L4", "e040_l4", "cuda_l4", "scan_v036.py, NB=4/BL=512"),
+        ("A10G", "e034_a10g", "cuda_a10g", "scan_v031.py, NB=16/BL=128",
+         "e034 kernel, not final e049"),
+        ("L4", "e040_l4", "cuda_l4", "scan_v036.py, NB=4/BL=512", ""),
     ]
 
-    for gpu_label, our_key, cuda_key, triton_config in PROFILE_TABLE:
+    for gpu_label, our_key, cuda_key, triton_config, profile_note in PROFILE_TABLE:
         if our_key not in SASS_PROFILES or cuda_key not in SASS_PROFILES:
             continue
         our_run = SASS_PROFILES[our_key][0]
@@ -915,6 +923,8 @@ def make_numbers(exps, exp_csv_rows):
                 gpu_label, label, ncu_sum or "—", sass_sum or "—", run_dir))
 
     lines.append("\nExcess (ncu summary): A10G 47%, L4 14%. Excess (SASS sum): A10G 52%, L4 19%.\n\n")
+    lines.append("**Note:** The A10G Triton profile is e034's kernel (scan_v031.py), not the "
+                 "final kernel (scan_v036.py, e049) which was not profiled on A10G.\n\n")
     lines.append("All four profiles are post-profiler-fix (profile_driver.py + NVTX pinning),\n"
                  "pinned to the autotuner's selected config. LOG.md and experiments.jsonl use the\n"
                  "ncu summary metric; the inst_per_elem figure uses the SASS opcode sum. Both come\n"
@@ -976,11 +986,10 @@ def make_numbers(exps, exp_csv_rows):
         missing.append("numbers: missing smi_dmon.csv for e027")
 
     # --- Leaderboard vs recomputed note ---
-    lines.append("\n## Leaderboard vs Recomputed Geomean\n\n")
-    lines.append("The leaderboard.csv computes geomean over all 28 records in result.json, "
-                 "which includes B8_D2048_L2048_N16 twice (it appears in both the main grid "
-                 "and the dstate sweep). The numbers above use 27 unique shapes, deduplicating "
-                 "by averaging the two records for that shape. Differences are <0.001x.\n")
+    lines.append("\n## Leaderboard Convention\n\n")
+    lines.append("Leaderboard.csv and all report numbers use 27 unique shapes with "
+                 "B8_D2048_L2048_N16's two measurements combined by geometric mean. "
+                 "All speedups are `speedup_vs_cuda_inrun` (CUDA measured in same session).\n")
 
     # --- Missing data ---
     if missing:

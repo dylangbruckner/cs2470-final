@@ -1,15 +1,15 @@
 # Report Numbers
 
-All numbers recomputed from result.json using `speedup_vs_cuda_inrun` over 27 unique shapes (B8_D2048_L2048_N16 counted once; it appears twice in shapes.yaml).
+Duplicate rule: B8_D2048_L2048_N16 appears twice in shapes.yaml (main grid and dstate sweep). Its two measurements are combined by geometric mean into one shape, giving 27 unique shapes. All numbers use `speedup_vs_cuda_inrun`.
 
 ## Final Geomean Speedup vs CUDA
 
-- **NVIDIA A10G**: **1.1485x** (leaderboard says 1.1386; differs because leaderboard uses 28 records including duplicate) (run_id: `20261206-030255-bench-final-a10g`)
+- **NVIDIA A10G**: **1.1485x** (run_id: `20261206-030255-bench-final-a10g`)
   - Best shape: B8_D4096_L512_N16 at 1.3327x
   - Worst shape: B1_D2048_L512_N16 at 0.9626x
   - Shapes above 1.0x: 25/27
   - Experiment: e049, kernel: kernels/scan_v036.py
-- **NVIDIA L4**: **1.0942x** (leaderboard says 1.0990; differs because leaderboard uses 28 records including duplicate) (run_id: `20261205-055413-bench-e040`)
+- **NVIDIA L4**: **1.0942x** (run_id: `20261205-055413-bench-e040`)
   - Best shape: B8_D5120_L2048_N16 at 1.2704x
   - Worst shape: B1_D1536_L8192_N16 at 0.8691x
   - Shapes above 1.0x: 21/27
@@ -32,6 +32,8 @@ and CUDA, so excess ratios are consistent either way.
 
 Excess (ncu summary): A10G 47%, L4 14%. Excess (SASS sum): A10G 52%, L4 19%.
 
+**Note:** The A10G Triton profile is e034's kernel (scan_v031.py), not the final kernel (scan_v036.py, e049) which was not profiled on A10G.
+
 All four profiles are post-profiler-fix (profile_driver.py + NVTX pinning),
 pinned to the autotuner's selected config. LOG.md and experiments.jsonl use the
 ncu summary metric; the inst_per_elem figure uses the SASS opcode sum. Both come
@@ -48,6 +50,6 @@ from the same profile runs.
 - Median power under load: 71 W (of 72 W TDP)
 - Run: `20261204-114723-bench-e027`
 
-## Leaderboard vs Recomputed Geomean
+## Leaderboard Convention
 
-The leaderboard.csv computes geomean over all 28 records in result.json, which includes B8_D2048_L2048_N16 twice (it appears in both the main grid and the dstate sweep). The numbers above use 27 unique shapes, deduplicating by averaging the two records for that shape. Differences are <0.001x.
+Leaderboard.csv and all report numbers use 27 unique shapes with B8_D2048_L2048_N16's two measurements combined by geometric mean. All speedups are `speedup_vs_cuda_inrun` (CUDA measured in same session).

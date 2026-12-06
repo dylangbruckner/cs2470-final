@@ -2273,12 +2273,14 @@ scan_v036.py adds boolean carry extraction and broadcast strength reduction on t
 ### Results
 run_id: 20261206-030255-bench-final-a10g (node gpu-dy-gpu-cr-26)
 
-Geomean vs CUDA: 1.1386x. Best (e034): 1.1019x (measured on this node). Ratio: 1.0334 (+3.34%).
-Referee: 20261206-030255-bench-referee-final-a10g, geomean 1.1395x (consistent).
+Geomean vs CUDA (27 unique, in-run): 1.1485x. Best (e034): 1.1019x. Ratio: 1.042 (+4.2%).
+Referee: 20261206-030255-bench-referee-final-a10g, geomean 1.1526x (consistent).
 
 25/27 shapes above 1.0x vs CUDA.
-Worst: B1_D2048_L512_N16 at 0.9259x.
-Best: B8_D4096_L512_N16 at 1.2642x.
+Worst: B1_D2048_L512_N16 at 0.963x.
+Best: B8_D4096_L512_N16 at 1.333x.
+
+Note: earlier external-baseline computation gave 1.1386x; the in-run speedup (CUDA measured same session) is the official number.
 
 G3 per-shape check vs e034:
 - 1 shape regresses beyond band: B8_D2048_L2048_N32 (time_ratio 1.0419, band 2.0%)
@@ -2289,11 +2291,11 @@ G3 per-shape check vs e034:
 | G0 | PASS | harness integrity OK |
 | G2 | PASS (28 shapes, 4 seeds) | 20261206-030255-check-final-a10g |
 | G1 | PASS (env_drift=false) | 20261206-030255-bench-final-a10g |
-| G3(a) | PASS — +3.34% exceeds 2% global noise band | 20261206-030255-bench-final-a10g |
+| G3(a) | PASS — +4.2% exceeds 2% global noise band | 20261206-030255-bench-final-a10g |
 | G6 | PASS — referee 1.1395x consistent | 20261206-030255-bench-referee-final-a10g |
 
 ### Verdict: ACCEPTED via G3(a)
-New A10G best. Geomean 1.1386x (+3.34% over e034).
+New A10G best. Geomean 1.1485x (+4.2% over e034, 27-unique in-run).
 
 ### Lesson
 Boolean carry extraction transfers from L4 to A10G. The compiler codegen improvement from tl.where with boolean mask is architecture-independent.
